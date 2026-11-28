@@ -1,7 +1,7 @@
 // Temporary production check (not committed): an anonymous browser opens the web app.
 import { chromium } from '@playwright/test'
 
-const base = 'https://chamedoon.bigde.li'
+const base = 'https://chamedoon.info'
 const out = process.argv[2] || '.'
 const browser = await chromium.launch()
 for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 900 }]]) {
