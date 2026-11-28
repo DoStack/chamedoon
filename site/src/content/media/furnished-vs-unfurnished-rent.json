@@ -1,0 +1,59 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-bedroom-1600.avif",
+  "ph-bedroom-1600.webp",
+  "ph-bedroom-800.avif",
+  "ph-bedroom-800.webp",
+  "ph-empty-1600.avif",
+  "ph-empty-1600.webp",
+  "ph-empty-800.avif",
+  "ph-empty-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "ij5",
+  "cover-800.webp": "ve4",
+  "cover.avif": "1qil",
+  "cover.jpg": "4oep",
+  "og.jpg": "2ldx",
+  "ph-bedroom-1600.avif": "1na5",
+  "ph-bedroom-1600.webp": "2gtm",
+  "ph-bedroom-800.avif": "j1m",
+  "ph-bedroom-800.webp": "v3s",
+  "ph-empty-1600.avif": "1ej9",
+  "ph-empty-1600.webp": "1z66",
+  "ph-empty-800.avif": "f8q",
+  "ph-empty-800.webp": "nza",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "اتاق نشیمن یک آپارتمان اجاره‌ای مبله با مبل، میز ناهارخوری و اتاق خواب در پس‌زمینه",
+   "ai": true
+  },
+  "inline": {
+   "bedroom": {
+    "alt": "اتاق خواب مبله اجاره‌ای با تخت یک‌نفره، میز تحریر و کمد چوبی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "empty": {
+    "alt": "اتاق خالی و بدون مبلمان با کف چوبی و چند کارتن اسباب‌کشی در گوشه",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

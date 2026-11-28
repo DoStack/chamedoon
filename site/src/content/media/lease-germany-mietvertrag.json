@@ -1,0 +1,59 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-meter-1600.avif",
+  "ph-meter-1600.webp",
+  "ph-meter-800.avif",
+  "ph-meter-800.webp",
+  "ph-viewing-1600.avif",
+  "ph-viewing-1600.webp",
+  "ph-viewing-800.avif",
+  "ph-viewing-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "e0w",
+  "cover-800.webp": "ly2",
+  "cover.avif": "14xv",
+  "cover.jpg": "3fro",
+  "og.jpg": "1x8y",
+  "ph-meter-1600.avif": "yq9",
+  "ph-meter-1600.webp": "16r2",
+  "ph-meter-800.avif": "cjp",
+  "ph-meter-800.webp": "h4o",
+  "ph-viewing-1600.avif": "17ge",
+  "ph-viewing-1600.webp": "1mo2",
+  "ph-viewing-800.avif": "f2r",
+  "ph-viewing-800.webp": "nns",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "برگه‌های قرارداد اجاره با خودکار و دسته‌کلید روی میز چوبی کنار رادیاتور",
+   "ai": true
+  },
+  "inline": {
+   "meter": {
+    "alt": "کنتور تقسیم هزینه گرمایش و شیر ترموستات روی رادیاتور سفید در یک آپارتمان اجاره‌ای",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "viewing": {
+    "alt": "مستأجری از پشت سر در حال بازدید از یک آپارتمان خالی قدیمی با سقف بلند و کف پارکت",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
