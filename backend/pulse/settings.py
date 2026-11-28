@@ -42,7 +42,7 @@ if "whitenoise.middleware.WhiteNoiseMiddleware" not in MIDDLEWARE:
 
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "pulse"}}
 
-PULSE_ADMIN_ORIGIN = os.environ.get("PULSE_ADMIN_ORIGIN", "https://chamed0on.vercel.app").rstrip("/")
+PULSE_ADMIN_ORIGIN = os.environ.get("PULSE_ADMIN_ORIGIN", "https://chamedoon.info").rstrip("/")
 
 LOGGING = {
     "version": 1,

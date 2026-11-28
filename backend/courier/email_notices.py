@@ -17,7 +17,7 @@ from users.identity import is_email_id
 logger = logging.getLogger("courier")
 
 # Public origin (PUBLIC_SITE_URL; domain move = env change only).
-APP_URL = (os.environ.get("PUBLIC_SITE_URL", "").strip().rstrip("/") or "https://chamedoon.bigde.li") + "/app/"
+APP_URL = (os.environ.get("PUBLIC_SITE_URL", "").strip().rstrip("/") or "https://chamedoon.info") + "/app/"
 SIGN = "\n\nچمدون، باربری\nChamedoon courier"
 
 

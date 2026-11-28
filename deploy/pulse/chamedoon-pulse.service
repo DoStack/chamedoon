@@ -13,7 +13,7 @@ EnvironmentFile=/etc/chamedoon-pulse/posthog.env
 Environment=DJANGO_SETTINGS_MODULE=pulse.settings
 Environment=PULSE_ALLOWED_HOSTS=chamedoon-pulse.bigde.li,127.0.0.1,localhost
 Environment=PULSE_STATIC_ROOT=/opt/chamedoon-pulse/static
-Environment=PULSE_ADMIN_ORIGIN=https://chamed0on.vercel.app
+Environment=PULSE_ADMIN_ORIGIN=https://chamedoon.info
 ExecStart=/opt/chamedoon-pulse/venv/bin/gunicorn pulse.wsgi:application --bind 127.0.0.1:8100 --workers 2 --threads 4 --timeout 90 --access-logfile -
 Restart=always
 RestartSec=5

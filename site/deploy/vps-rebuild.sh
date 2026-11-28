@@ -5,7 +5,7 @@
 set -eu
 BASE=/opt/chamedoon-site
 # Public origin of the site (site.config.mjs reads the same variable). Domain move: change it here and in the build env.
-SITE_URL=${SITE_URL:-https://chamedoon.bigde.li}
+SITE_URL=${SITE_URL:-https://chamedoon.info}
 export SITE_URL
 LOG=/var/log/chamedoon-site-build.log
 exec >>"$LOG" 2>&1

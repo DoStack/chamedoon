@@ -1,5 +1,5 @@
 // Site-wide constants. Public facts only (PLAN D16).
-export const SITE_URL = (import.meta.env.SITE as string | undefined)?.replace(/\/$/, '') || 'https://chamedoon.bigde.li';
+export const SITE_URL = (import.meta.env.SITE as string | undefined)?.replace(/\/$/, '') || 'https://chamedoon.info';
 export const abs = (path: string) => new URL(path, SITE_URL + '/').toString();
 
 export const BRAND = {
