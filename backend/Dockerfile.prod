@@ -11,8 +11,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-ENV SECRET_KEY=build-only-not-used-at-runtime
-RUN python manage.py collectstatic --noinput
+# Build step only: an ENV here would stay in the image and become the runtime key whenever .env lacks one.
+RUN SECRET_KEY=build-only-not-used-at-runtime python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
