@@ -9,6 +9,7 @@ MESSAGES_DIR = Path(__file__).resolve().parent / "messages"
 LOCALE_COOKIE = "chamedoon_locale"
 SESSION_LOCALE_KEY = "chamedoon_locale"
 LEGACY_LOCALE_KEY = "koolbar_locale"  # cookie and session key before the rename, still read
+UNSAFE_PATH_CHARS = ("\\", "\t", "\r", "\n")
 
 
 @lru_cache
@@ -42,7 +43,8 @@ def remember_locale(request, locale: str) -> None:
 
 def safe_next_path(value: str | None) -> str:
     path = (value or "").strip()
-    if not path.startswith("/") or path.startswith("//"):
+    # Browsers read "/\host" (and tabs or newlines inside it) as "//host", another site.
+    if not path.startswith("/") or path.startswith("//") or any(ch in path for ch in UNSAFE_PATH_CHARS):
         return "/app/"
     parsed = urlparse(path)
     if parsed.scheme or parsed.netloc:
