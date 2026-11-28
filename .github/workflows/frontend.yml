@@ -43,7 +43,7 @@ jobs:
   # Kill switch: repo variable CI_RUNNER=hosted sends everything back to GitHub.
   frontend:
     name: Typecheck, unit, budgets, smoke
-    runs-on: ${{ vars.CI_RUNNER != 'hosted' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","chamedoon"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER != 'hosted' && github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","chamedoon"]') || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: frontend
