@@ -275,6 +275,8 @@ elif os.environ.get("TRUST_PROXY", "").lower() in {"1", "true", "yes"} and not D
     # session cookie (web.session, HttpOnly, SameSite=Lax) sets Secure itself.
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Browsers keep to HTTPS for this host. No includeSubDomains or preload: other hosts of the domain are not ours.
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000") or 0)
 
 # Email for the web app's sign-in codes. Unset host: email sign-in stays unavailable (web.mail.ready()).
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()

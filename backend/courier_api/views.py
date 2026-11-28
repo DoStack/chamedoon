@@ -67,6 +67,12 @@ SAVED_SCREENS = {"courier", "courier_alerts", "demand", "supply", "requests", "m
 class ExchangeThrottle(AnonRateThrottle):
     rate = "30/min"
 
+    def get_ident(self, request) -> str:
+        # DRF's default reads the whole X-Forwarded-For, which the caller writes: a new value each call meant no limit.
+        from web.session import client_ip
+
+        return client_ip(request)
+
 
 class ReadThrottle(UserRateThrottle):
     scope = "courier_read"

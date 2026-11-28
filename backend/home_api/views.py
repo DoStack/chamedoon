@@ -148,9 +148,12 @@ class ExchangeThrottle(AnonRateThrottle):
     rate = "30/min"
 
     def get_ident(self, request) -> str:
-        # Measured on a Preview: REMOTE_ADDR is the client, and Vercel overwrites a sent X-Forwarded-For. Off Vercel
-        # that header is the caller's to write, so it never picks the bucket.
-        return request.META.get("REMOTE_ADDR", "")
+        # Measured on a Preview: REMOTE_ADDR is the client, and Vercel overwrites a sent X-Forwarded-For. Behind the
+        # VPS proxy (TRUST_PROXY) REMOTE_ADDR is the proxy, so every caller would share one bucket: there the address
+        # the proxy saw (the last X-Forwarded-For entry) picks it. A caller's own entries never do.
+        from web.session import client_ip
+
+        return client_ip(request)
 
 
 class WriteThrottle(UserRateThrottle):

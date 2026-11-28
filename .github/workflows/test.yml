@@ -24,11 +24,11 @@ jobs:
   # Kill switch: repo variable CI_RUNNER=hosted sends everything back to GitHub.
   backend:
     name: Golden paths and backend suite
-    runs-on: ${{ vars.CI_RUNNER != 'hosted' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","chamedoon"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER != 'hosted' && github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","chamedoon"]') || 'ubuntu-latest' }}
     services:
       postgres:
         # Empty image = no service container (the self-hosted runner has no Docker).
-        image: ${{ !(vars.CI_RUNNER != 'hosted' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && 'postgres:16' || '' }}
+        image: ${{ !(vars.CI_RUNNER != 'hosted' && github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && 'postgres:16' || '' }}
         env:
           POSTGRES_USER: chamedoon
           POSTGRES_PASSWORD: chamedoon
