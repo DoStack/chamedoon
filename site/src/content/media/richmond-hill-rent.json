@@ -1,0 +1,71 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-lake-1600.avif",
+  "ph-lake-1600.webp",
+  "ph-lake-800.avif",
+  "ph-lake-800.webp",
+  "ph-subdivision-1600.avif",
+  "ph-subdivision-1600.webp",
+  "ph-subdivision-800.avif",
+  "ph-subdivision-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "161i",
+  "cover-800.webp": "2ai2",
+  "cover.avif": "32bb",
+  "cover.jpg": "b56a",
+  "og.jpg": "5ba3",
+  "ph-lake-1600.avif": "2qz2",
+  "ph-lake-1600.webp": "6vw2",
+  "ph-lake-800.avif": "ti6",
+  "ph-lake-800.webp": "1e4o",
+  "ph-subdivision-1600.avif": "2y9t",
+  "ph-subdivision-1600.webp": "91k8",
+  "ph-subdivision-800.avif": "16j1",
+  "ph-subdivision-800.webp": "24l8",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "نمای هوایی خانه‌های تک‌خانواری و درختان در یک محله مسکونی ریچموند هیل",
+   "author": "Canmenwalker",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Richvale_South_2023.jpg",
+   "byRequired": true
+  },
+  "inline": {
+   "lake": {
+    "alt": "دریاچه ویلکاکس و خانه‌های اطراف آن در شمال ریچموند هیل",
+    "width": 1600,
+    "height": 1067,
+    "author": "Canmenwalker",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Lake_Wilcox_aerial_view_2024.jpg",
+    "byRequired": true
+   },
+   "subdivision": {
+    "alt": "نمای هوایی محله‌ای تازه‌ساز با خانه‌های ردیفی و تک‌خانواری در حاشیه ریچموند هیل",
+    "width": 1600,
+    "height": 1200,
+    "author": "Canmenwalker",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Temperanceville_2023.jpg",
+    "byRequired": true
+   }
+  }
+ }
+}
