@@ -53,7 +53,8 @@ const steps = fa
   .story { background: linear-gradient(180deg, var(--bg), var(--warm) 40%, var(--bg)); }
   .story-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 72px); align-items: start; }
   @media (max-width: 860px) { .story-grid { grid-template-columns: 1fr; } }
-  .steps { position: sticky; inset-block-start: 100px; }
+  /* Sticky only in the two-column layout; on one column it slid over the listing cards. */
+  @media (min-width: 861px) { .steps { position: sticky; inset-block-start: 100px; } }
   ol { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 18px; }
   .step { display: flex; gap: 16px; align-items: center; font-size: var(--step-1); font-weight: 700; }
   .step .n { flex: none; inline-size: 48px; block-size: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--orange); color: #fff; font-family: var(--font-display); font-size: 1.3rem; }
