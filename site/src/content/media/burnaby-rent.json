@@ -1,0 +1,67 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-station-1600.avif",
+  "ph-station-1600.webp",
+  "ph-station-800.avif",
+  "ph-station-800.webp",
+  "ph-suite-1600.avif",
+  "ph-suite-1600.webp",
+  "ph-suite-800.avif",
+  "ph-suite-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "10kk",
+  "cover-800.webp": "1wb0",
+  "cover.avif": "2upk",
+  "cover.jpg": "a30i",
+  "og.jpg": "4fbh",
+  "ph-station-1600.avif": "2xik",
+  "ph-station-1600.webp": "42r2",
+  "ph-station-800.avif": "pci",
+  "ph-station-800.webp": "13d8",
+  "ph-suite-1600.avif": "1y4f",
+  "ph-suite-1600.webp": "31bi",
+  "ph-suite-800.avif": "jcj",
+  "ph-suite-800.webp": "whg",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "برج‌های مسکونی محله برنت‌وود در برنابی با کوه‌های شمال ونکوور در پس‌زمینه",
+   "author": "Canmenwalker",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Brentwood_Town_Centre_Pano_2025_(cropped).jpg",
+   "byRequired": true
+  },
+  "inline": {
+   "station": {
+    "alt": "ایستگاه اسکای‌ترین برنت‌وود در برنابی با قطاری که از روی پل عبور می‌کند",
+    "width": 1600,
+    "height": 1200,
+    "author": "DennisTT at English Wikipedia",
+    "licence": "Public domain",
+    "licenceUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:BrentwoodSkytrainStation.jpg",
+    "byRequired": false
+   },
+   "suite": {
+    "alt": "نشیمن و آشپزخانه کوچک یک سوئیت طبقه همکف با پنجره رو به حیاط",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

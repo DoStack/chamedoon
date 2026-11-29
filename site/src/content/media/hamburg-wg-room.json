@@ -1,0 +1,67 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-kitchen-1600.avif",
+  "ph-kitchen-1600.webp",
+  "ph-kitchen-800.avif",
+  "ph-kitchen-800.webp",
+  "ph-street-1600.avif",
+  "ph-street-1600.webp",
+  "ph-street-800.avif",
+  "ph-street-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "ot0",
+  "cover-800.webp": "1a48",
+  "cover.avif": "2ni0",
+  "cover.jpg": "6srm",
+  "og.jpg": "377i",
+  "ph-kitchen-1600.avif": "1xxr",
+  "ph-kitchen-1600.webp": "2wtu",
+  "ph-kitchen-800.avif": "ndk",
+  "ph-kitchen-800.webp": "13m2",
+  "ph-street-1600.avif": "3erz",
+  "ph-street-1600.webp": "7mcg",
+  "ph-street-800.avif": "zzq",
+  "ph-street-800.webp": "1u1a",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "ساختمان‌های آپارتمانی با بالکن در یک خیابان مسکونی هامبورگ",
+   "author": "Phi",
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Homannstra%C3%9Fe.JPG",
+   "byRequired": false
+  },
+  "inline": {
+   "street": {
+    "alt": "خانه‌های آجری با سقف شیروانی در یک خیابان مسکونی هامبورگ",
+    "width": 1600,
+    "height": 1200,
+    "author": "Phi",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Hermesweg.JPG",
+    "byRequired": false
+   },
+   "kitchen": {
+    "alt": "آشپزخانه مشترک یک آپارتمان قدیمی با میز چوبی، صندلی‌های ناهمسان و قوری چای",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

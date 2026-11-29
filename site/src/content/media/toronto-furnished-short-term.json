@@ -1,0 +1,63 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-lease-1600.avif",
+  "ph-lease-1600.webp",
+  "ph-lease-800.avif",
+  "ph-lease-800.webp",
+  "ph-northyork-1600.avif",
+  "ph-northyork-1600.webp",
+  "ph-northyork-800.avif",
+  "ph-northyork-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "iy9",
+  "cover-800.webp": "w2y",
+  "cover.avif": "1w32",
+  "cover.jpg": "4vbz",
+  "og.jpg": "2jwd",
+  "ph-lease-1600.avif": "w0z",
+  "ph-lease-1600.webp": "19my",
+  "ph-lease-800.avif": "cvv",
+  "ph-lease-800.webp": "ifg",
+  "ph-northyork-1600.avif": "1okd",
+  "ph-northyork-1600.webp": "2qkk",
+  "ph-northyork-800.avif": "iok",
+  "ph-northyork-800.webp": "x10",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "یک استودیوی مبله کوچک با تخت، میز غذاخوری دونفره و چمدان کنار تخت در روز برفی",
+   "ai": true
+  },
+  "inline": {
+   "northyork": {
+    "alt": "ساختمان مرکز شهری نورث یورک و میدان جلوی آن در تورنتو",
+    "width": 1600,
+    "height": 876,
+    "author": "GTD Aquitaine",
+    "licence": "Public domain",
+    "licenceUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:North_York_Civic_Centre.jpg",
+    "byRequired": false
+   },
+   "lease": {
+    "alt": "قرارداد اجاره چاپی، خودکار و دسته‌کلید روی میز چوبی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
