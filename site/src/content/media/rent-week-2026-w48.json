@@ -1,0 +1,30 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "eoe",
+  "cover-800.webp": "li8",
+  "cover.avif": "15ew",
+  "cover.jpg": "3bju",
+  "og.jpg": "1x0x",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "کلید آپارتمان و تقویم هفتگی روی میز چوبی کنار یک فنجان چای",
+   "ai": true
+  },
+  "inline": {}
+ }
+}
