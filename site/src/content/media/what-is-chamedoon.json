@@ -1,5 +1,7 @@
 {
  "files": [
+  "audio.mp3",
+  "audio.vtt",
   "cover-800.avif",
   "cover-800.webp",
   "cover.avif",
@@ -19,6 +21,7 @@
   "video.vtt"
  ],
  "durations": {
+  "audio": 550,
   "video": 40
  },
  "cover": {
@@ -26,6 +29,8 @@
   "height": 900
  },
  "versions": {
+  "audio.mp3": "39ti7",
+  "audio.vtt": "9xa",
   "cover-800.avif": "f1x",
   "cover-800.webp": "log",
   "cover.avif": "16du",
@@ -41,7 +46,7 @@
   "ph-phone-800.webp": "1dq6",
   "photos": "0",
   "poster.jpg": "1o2g",
-  "video.mp4": "2dy0y",
+  "video.mp4": "2e0kp",
   "video.vtt": "qa"
  },
  "photos": {

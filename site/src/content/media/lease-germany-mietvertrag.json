@@ -13,9 +13,14 @@
   "ph-viewing-1600.webp",
   "ph-viewing-800.avif",
   "ph-viewing-800.webp",
-  "photos"
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
  ],
- "durations": {},
+ "durations": {
+  "video": 51
+ },
  "cover": {
   "width": 1600,
   "height": 900
@@ -34,7 +39,10 @@
   "ph-viewing-1600.webp": "1mo2",
   "ph-viewing-800.avif": "f2r",
   "ph-viewing-800.webp": "nns",
-  "photos": "0"
+  "photos": "0",
+  "poster.jpg": "1z97",
+  "video.mp4": "338mo",
+  "video.vtt": "xu"
  },
  "photos": {
   "hero": {

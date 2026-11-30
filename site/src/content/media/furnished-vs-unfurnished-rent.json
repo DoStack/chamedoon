@@ -13,9 +13,14 @@
   "ph-empty-1600.webp",
   "ph-empty-800.avif",
   "ph-empty-800.webp",
-  "photos"
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
  ],
- "durations": {},
+ "durations": {
+  "video": 45
+ },
  "cover": {
   "width": 1600,
   "height": 900
@@ -34,7 +39,10 @@
   "ph-empty-1600.webp": "1z66",
   "ph-empty-800.avif": "f8q",
   "ph-empty-800.webp": "nza",
-  "photos": "0"
+  "photos": "0",
+  "poster.jpg": "2la3",
+  "video.mp4": "357h9",
+  "video.vtt": "tp"
  },
  "photos": {
   "hero": {
