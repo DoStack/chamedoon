@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-hallway-1600.avif",
+  "ph-hallway-1600.webp",
+  "ph-hallway-800.avif",
+  "ph-hallway-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "ikd",
+  "cover-800.webp": "tr2",
+  "cover.avif": "1lm7",
+  "cover.jpg": "4dwr",
+  "og.jpg": "2d5g",
+  "ph-hallway-1600.avif": "1hbd",
+  "ph-hallway-1600.webp": "1xom",
+  "ph-hallway-800.avif": "fjv",
+  "ph-hallway-800.webp": "mfy",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "آشپزخانه مشترک یک WG در ساختمان قدیمی آلمانی با میز چوبی و صندلی‌های ناهمگون",
+   "ai": true
+  },
+  "inline": {
+   "hallway": {
+    "alt": "راهروی یک خانه اشتراکی با درهای اتاق‌های خصوصی و جاکفشی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

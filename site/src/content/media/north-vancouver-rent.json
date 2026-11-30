@@ -1,0 +1,67 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-quay-1600.avif",
+  "ph-quay-1600.webp",
+  "ph-quay-800.avif",
+  "ph-quay-800.webp",
+  "ph-suite-1600.avif",
+  "ph-suite-1600.webp",
+  "ph-suite-800.avif",
+  "ph-suite-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "t6y",
+  "cover-800.webp": "1iz2",
+  "cover.avif": "34mk",
+  "cover.jpg": "7mfh",
+  "og.jpg": "3so3",
+  "ph-quay-1600.avif": "355b",
+  "ph-quay-1600.webp": "5cno",
+  "ph-quay-800.avif": "sw0",
+  "ph-quay-800.webp": "1exe",
+  "ph-suite-1600.avif": "1kmv",
+  "ph-suite-1600.webp": "28ky",
+  "ph-suite-800.avif": "h5c",
+  "ph-suite-800.webp": "pk8",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "ساختمان‌های مسکونی روی شیب لانزدیل در نورث ونکوور، از آن سوی آب",
+   "author": "Robert Linsdell from St. Andrews, Canada",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:North_Vancouver,_British_Columbia_(470082)_(9444231138).jpg",
+   "byRequired": true
+  },
+  "inline": {
+   "suite": {
+    "alt": "یک سوئیت زیرزمینی کوچک با آشپزخانه و پنجره رو به حیاط",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "quay": {
+    "alt": "اسکله لانزدیل کی در نورث ونکوور با منظره مرکز شهر ونکوور در آن سوی آب",
+    "width": 1600,
+    "height": 1067,
+    "author": "GoToVan from Vancouver, Canada",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Lonsdale_Quay_Market_(25973515351).jpg",
+    "byRequired": true
+   }
+  }
+ }
+}
