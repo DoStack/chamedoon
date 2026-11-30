@@ -7,7 +7,7 @@ import Tilt3d from '../Tilt3d.astro';
 import Photo from '../Photo.astro';
 import CityBento from '../home/CityBento.astro';
 import MarketPulse from '../trends/MarketPulse.astro';
-import { postListing } from '../../lib/links';
+import { postListing, homeBot } from '../../lib/links';
 import { APP_HOME, HOME_BOT, tme, CITIES, VIDEOS, type Lang } from '../../lib/site';
 import { webPage, faqPage, ORG_ID } from '../../lib/seo';
 import { abs } from '../../lib/site';
@@ -68,7 +68,7 @@ const v = VIDEOS[0];
           : 'For Iranians looking for a home, a room or a roommate in Canada and Germany: listings from Persian-language groups and channels in six cities, tidy, spam-free and free.'}</p></div>
         <div class="btn-row">
           <a class="btn btn-primary" href={APP_HOME} rel="nofollow"><Icon name="home" />{fa ? 'آگهی‌ها را ببینید' : 'Browse listings'}</a>
-          <a class="btn btn-ghost" href={tme(HOME_BOT)} rel="noopener"><Icon name="telegram" /><span class="ltr">@{HOME_BOT}</span></a>
+          <a class="btn btn-ghost" href={homeBot()} rel="noopener"><Icon name="telegram" /><span class="ltr">@{HOME_BOT}</span></a>
         </div>
       </div>
       <a class="vid card-link" href={`/fa/videos/${v.slug}/`}>

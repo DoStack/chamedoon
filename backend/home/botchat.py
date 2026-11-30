@@ -193,7 +193,7 @@ def remember_city(telegram_id: int, channel: HomeChannel) -> None:
 
 def parse_start_payload(payload: str) -> dict | None:
     """alert_home_<cc>[_<city>][_g<f|m|c|x>][_m<max>][_t<r|c|s|a|x>][_s<l|s|t|x>] -> the answers it carries, or None."""
-    parts = (payload or "").strip().lower().split("_")
+    parts = [part for part in (payload or "").strip().lower().split("_") if not part.startswith("src-")]  # the link's source tag (home.entry)
     if len(parts) < 2 or parts[0] != "alert" or parts[1] != "home":
         return None
     found: dict = {"country": "", "channel": None, "answers": {}}
@@ -666,7 +666,10 @@ def outreach_hooks(update: dict) -> bool:
                 send(int(chat["id"]), answer)
             return answer is not None
         if chat.get("type") == "private" and text.startswith("/start") and sender.get("id"):
+            from home.entry import record_bot_start
             from outreach.housing import mark_bot_start
+
+            record_bot_start(sender, text)  # users.BotStart bot=housing, with its payload and source
 
             mark_bot_start(int(sender["id"]))
             payload = text[len("/start") :].strip()

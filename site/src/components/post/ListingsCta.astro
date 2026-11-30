@@ -1,6 +1,7 @@
 ---
 import Icon from '../Icon.astro';
 import { cityBySlug, tme, HOME_BOT, COURIER_BOT, APP_HOME, APP_COURIER } from '../../lib/site';
+import { homeBot } from '../../lib/links';
 import { medianOf, headlineType } from '../../lib/stats';
 import { money, typeLabel } from '../../lib/format';
 interface Props { city?: string; product?: 'khane' | 'barbari' | 'both' }
@@ -34,7 +35,7 @@ const m = c && t ? medianOf(c.slug, t) : null;
       <div><strong>{product === 'khane' ? 'همهٔ آگهی‌های خانهٔ فارسی، در یک‌جا' : 'خانه پیدا کنید، بار بفرستید'}</strong></div>
       <div class="btn-row">
         <a class="btn btn-primary" href={APP_HOME} rel="nofollow"><Icon name="home" />چمدونِ خانه</a>
-        {product === 'both' ? <a class="btn btn-navy" href={APP_COURIER} rel="nofollow"><Icon name="plane" />چمدونِ باربری</a> : <a class="btn btn-ghost" href={tme(HOME_BOT)} rel="noopener"><Icon name="telegram" /><span class="ltr">@{HOME_BOT}</span></a>}
+        {product === 'both' ? <a class="btn btn-navy" href={APP_COURIER} rel="nofollow"><Icon name="plane" />چمدونِ باربری</a> : <a class="btn btn-ghost" href={homeBot()} rel="noopener"><Icon name="telegram" /><span class="ltr">@{HOME_BOT}</span></a>}
       </div>
     </>
   )}

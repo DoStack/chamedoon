@@ -41,6 +41,8 @@ def record_bot_start(
     *,
     payload: str = "",
     started_at: datetime | None = None,
+    bot: str = "courier",
+    source: str = "",
 ) -> BotStart:
     user = upsert_telegram_user(identity)
     when = started_at or timezone.now()
@@ -48,6 +50,8 @@ def record_bot_start(
         user=user,
         telegram_user_id=identity.telegram_user_id,
         payload=(payload or "").strip()[:64],
+        bot=bot,
+        source=(source or "")[:32],
         started_at=when,
     )
     fields = ["start_count", "last_started_at", "updated_at"]

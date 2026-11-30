@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import { HOME_BOT, COURIER_BOT, tme, type Lang } from '../../lib/site';
+import { homeBot } from '../../lib/links';
 import { webPage, organization } from '../../lib/seo';
 import { totals } from '../../lib/stats';
 import { num } from '../../lib/format';
@@ -38,7 +39,7 @@ const T = totals();
         <h2>نویسندگان</h2>
         <p>محتوای وبلاگ و گزارش‌ها کار <a href="/fa/authors/tahririye/">تحریریهٔ چمدون</a> است.</p>
         <h2>تماس</h2>
-        <p>از طریق ربات‌های چمدون در تلگرام: <a href={tme(HOME_BOT)} dir="ltr">@{HOME_BOT}</a> و <a href={tme(COURIER_BOT)} dir="ltr">@{COURIER_BOT}</a>.</p>
+        <p>از طریق ربات‌های چمدون در تلگرام: <a href={homeBot()} dir="ltr">@{HOME_BOT}</a> و <a href={tme(COURIER_BOT)} dir="ltr">@{COURIER_BOT}</a>.</p>
       </>
     ) : (
       <>
@@ -56,7 +57,7 @@ const T = totals();
           <li>Transparency: every number on this site has a source, a date and a published method.</li>
         </ul>
         <h2>Contact</h2>
-        <p>Through the Chamedoon bots on Telegram: <a href={tme(HOME_BOT)}>@{HOME_BOT}</a> and <a href={tme(COURIER_BOT)}>@{COURIER_BOT}</a>.</p>
+        <p>Through the Chamedoon bots on Telegram: <a href={homeBot()}>@{HOME_BOT}</a> and <a href={tme(COURIER_BOT)}>@{COURIER_BOT}</a>.</p>
       </>
     )}
   </article>

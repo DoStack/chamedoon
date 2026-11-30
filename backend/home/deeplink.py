@@ -17,7 +17,8 @@ Parts are joined by `_`, so no part may contain one; everything is lower case:
             city slug for a city channel (`chtor`, `chmon`, `chvan`, `chber`, `chham`,
             `chcol`), or `ch` plus the country code for a country channel (`chca`, `chde`).
 
-The bot's alert link uses `start=alert_home_<cc>[_<city>]` (same slugs).
+The bot's alert link uses `start=alert_home_<cc>[_<city>][_src-<tag>]` (same slugs). The source of every start
+parameter, bot or Mini App, is read by home.entry.source_of.
 """
 
 from __future__ import annotations
@@ -132,10 +133,17 @@ def path(start: HomeStart) -> str:
     return "/app/home/list/?" + urlencode(pairs)
 
 
-def alert_start(country: str, city: str = "") -> str:
-    """Bot start parameter that asks for alerts on a city: `alert_home_<cc>[_<city>]`."""
+def strip_source(value: str) -> str:
+    """A start parameter without its `_src-<tag>` parts: the source is for counting (home.entry), not for routing."""
+    return "_".join(part for part in (value or "").strip().split("_") if not part.lower().startswith("src-"))
+
+
+def alert_start(country: str, city: str = "", source: str = "") -> str:
+    """Bot start parameter that asks for alerts on a city: `alert_home_<cc>[_<city>][_src-<tag>]`."""
     city_slug = slug(city)
-    return f"alert_home_{country.lower()}" + (f"_{city_slug}" if _CITY.match(city_slug) else "")
+    value = f"alert_home_{country.lower()}" + (f"_{city_slug}" if _CITY.match(city_slug) else "")
+    tagged = f"{value}_src-{source}" if source and _SOURCE.match(f"src-{source}") else value
+    return tagged if len(tagged) <= START_LIMIT else value
 
 
 def list_path(city_slug: str, filters: dict) -> str:

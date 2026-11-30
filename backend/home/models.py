@@ -1100,11 +1100,14 @@ class HomeContentPost(models.Model):
 
 
 class HomeEntry(models.Model):
-    """One Mini App open from a content link (dg_, deal_, wk_, mo_, cc_ start params)."""
+    """One Mini App open (home.entry.record_open): its signed start param and where that link came from.
+
+    Content links (dg_, deal_, wk_, mo_, cc_) since 2026-11-10; every other open, plain ones included, since 2026-11-30.
+    """
 
     telegram_user_id = models.BigIntegerField(null=True, blank=True, db_index=True)
-    start_param = models.CharField(max_length=64)
-    source = models.CharField(max_length=8, db_index=True, help_text="dg, deal, wk, mo, cc or home.")
+    start_param = models.CharField(max_length=64, blank=True)
+    source = models.CharField(max_length=32, db_index=True, help_text="home.entry.source_of: dg, wk, chtor, a-<code>, o, share, direct...")
     city = models.CharField(max_length=24, blank=True)
     action = models.CharField(max_length=8, blank=True, help_text="all, alert, post or blank.")
     first_open = models.BooleanField(default=False)

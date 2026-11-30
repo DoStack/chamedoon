@@ -1,6 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import { HOME_BOT, tme } from '../../../lib/site';
+import { HOME_BOT } from '../../../lib/site';
+import { homeBot } from '../../../lib/links';
 import { webPage } from '../../../lib/seo';
 const path = '/fa/privacy/';
 const title = 'حریم خصوصی در چمدون';
@@ -25,6 +26,6 @@ const description = 'این سایت چه اطلاعاتی از شما می‌گ
     <h2>ربات‌ها و مینی‌اپ</h2>
     <p>ورود به مینی‌اپ و نسخهٔ وب چمدون با حساب تلگرام انجام می‌شود. برای اطلاعاتی که در ربات یا مینی‌اپ وارد می‌کنید (مثل گوش‌به‌زنگ یا آگهی) همان‌جا توضیح داده می‌شود چه چیزی ذخیره می‌شود.</p>
     <h2>درخواست حذف</h2>
-    <p>اگر آگهی شما در چمدون نمایش داده می‌شود و می‌خواهید برداشته شود، در ربات <a href={tme(HOME_BOT)} dir="ltr">@{HOME_BOT}</a> به ما خبر دهید.</p>
+    <p>اگر آگهی شما در چمدون نمایش داده می‌شود و می‌خواهید برداشته شود، در ربات <a href={homeBot()} dir="ltr">@{HOME_BOT}</a> به ما خبر دهید.</p>
   </article>
 </Base>

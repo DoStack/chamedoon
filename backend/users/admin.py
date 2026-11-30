@@ -63,10 +63,11 @@ class UserAdmin(ModelAdmin):
         "from_market",
         "start_count",
         "first_started_at",
+        "is_team",
         "is_active",
         "created_at",
     )
-    list_filter = ("is_active", "from_market", StartedBotFilter, OriginFilter)
+    list_filter = ("is_active", "is_team", "from_market", StartedBotFilter, OriginFilter)
     search_fields = ("telegram_user_id", "telegram_username", "first_name", "last_name")
     readonly_fields = (
         "telegram_user_id",
@@ -101,8 +102,8 @@ class UserAdmin(ModelAdmin):
 
 @admin.register(BotStart)
 class BotStartAdmin(ModelAdmin):
-    list_display = ("id", "user", "telegram_user_id", "payload", "started_at")
-    list_filter = ("started_at",)
+    list_display = ("id", "user", "bot", "source", "telegram_user_id", "payload", "started_at")
+    list_filter = ("bot", "source", "started_at")
     search_fields = ("telegram_user_id", "payload", "user__telegram_username", "user__first_name")
-    readonly_fields = ("user", "telegram_user_id", "payload", "started_at")
+    readonly_fields = ("user", "telegram_user_id", "bot", "source", "payload", "started_at")
     ordering = ("-started_at",)

@@ -193,7 +193,7 @@ class ButtonTests(TestCase):
         rows = post_buttons(listing, HomeChannel.objects.get(city="Toronto"))
         self.assertEqual(rows[0][0], {"text": "📷 جزئیات و تماس", "url": f"https://t.me/chamedoon_home_bot?startapp=home_ca_toronto_l{listing.pk}_src-chtor"})
         self.assertEqual(rows[0][1], {"text": "🏘 مشابه‌ها", "url": "https://t.me/chamedoon_home_bot?startapp=home_ca_toronto_t-room_p750-1150_src-chtor"})
-        self.assertEqual(rows[1], [{"text": "🔔 آگهی‌های این‌شکلی رو خبرم کن", "url": "https://t.me/chamedoon_home_bot?start=alert_home_ca_toronto"}])
+        self.assertEqual(rows[1], [{"text": "🔔 آگهی‌های این‌شکلی رو خبرم کن", "url": "https://t.me/chamedoon_home_bot?start=alert_home_ca_toronto_src-chtor"}])
 
     def test_a_country_channel_post_still_names_the_metro(self) -> None:
         listing = ca_listing()
@@ -204,7 +204,7 @@ class ButtonTests(TestCase):
         listing = de_listing(city="Frankfurt", area="", price_amount=None, property_type="other")
         rows = post_buttons(listing, HomeChannel.objects.get(country="DE", city=""))
         self.assertTrue(rows[0][1]["url"].endswith("startapp=home_de_frankfurt_src-chde"))
-        self.assertTrue(rows[1][0]["url"].endswith("start=alert_home_de_frankfurt"))
+        self.assertTrue(rows[1][0]["url"].endswith("start=alert_home_de_frankfurt_src-chde"))
 
     def test_button_labels_fit_telegram_and_the_tone_guide(self) -> None:
         listing = ca_listing()

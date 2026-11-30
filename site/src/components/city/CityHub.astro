@@ -103,7 +103,7 @@ const ld = [
     <section class="section-tight">
       <div class="wrap">
         <h2>{fa ? `تازه‌ترین آگهی‌های ${c.fa}` : `Newest listings in ${c.en}`}</h2>
-        <ListingCards items={latest(slug)} lang={lang} />
+        <ListingCards items={latest(slug)} lang={lang} city={c} />
       </div>
     </section>
   )}

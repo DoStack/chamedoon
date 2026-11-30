@@ -319,7 +319,10 @@ def start(chat_id: int, user: dict, payload: str) -> None:
     """/start: the welcome, which also takes any old reply keyboard away. A channel's alert or search link starts that talk."""
     from home.botchat import parse_start_payload
 
+    from home.deeplink import strip_source
+
     telegram_id = int(user["id"])
+    payload = strip_source(payload)
     found = parse_start_payload(payload) if payload.startswith("alert_") else None
     if found is not None:
         state, data = reset(telegram_id, "alert")

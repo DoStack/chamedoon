@@ -1,7 +1,8 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
-import { VIDEOS, MEDIA_BASE, abs, APP_HOME, HOME_BOT, tme } from '../../../lib/site';
+import { VIDEOS, MEDIA_BASE, abs, APP_HOME, HOME_BOT } from '../../../lib/site';
+import { homeBot } from '../../../lib/links';
 import { webPage, ORG_ID } from '../../../lib/seo';
 import { dateFa, dateParts, num } from '../../../lib/format';
 import seeker from '../../../data/transcript-seeker.json';
@@ -49,7 +50,7 @@ const other = VIDEOS.find((x) => x.slug !== v.slug)!;
       <ol class="transcript">{lines.map((l) => <li>{l}</li>)}</ol>
       <div class="btn-row">
         <a class="btn btn-primary" href={APP_HOME} rel="nofollow"><Icon name="home" />چمدونِ خانه</a>
-        <a class="btn btn-ghost" href={tme(HOME_BOT)} rel="noopener"><Icon name="telegram" /><span class="ltr">@{HOME_BOT}</span></a>
+        <a class="btn btn-ghost" href={homeBot()} rel="noopener"><Icon name="telegram" /><span class="ltr">@{HOME_BOT}</span></a>
       </div>
       <p style="margin-block-start:24px">ویدیوی بعدی: <a href={`/fa/videos/${other.slug}/`}>{other.title_fa}</a></p>
     </div>
