@@ -119,7 +119,6 @@ from home_api.serializers import (
 from miniapp.auth import login_miniapp_user, startapp_path
 from miniapp.home_views import alert_filters, new_counts
 from users.exceptions import TelegramAuthError
-from users.models import User
 from users.services import is_blocked, upsert_telegram_user
 from users.telegram import parse_and_validate_init_data
 from users.tokens import issue_access_token
@@ -234,17 +233,11 @@ def _auth_failed(code: str) -> None:
     capture("miniapp_auth", source="api", side="housing", properties={"result": "failure", "code": code})
 
 
-def _record_content_entry(init_data: str, telegram_user_id: int | None) -> None:
-    """Spec §6 `home_entry`: the signed start_param of a channel digest link, one row per open. Never blocks sign-in."""
-    from urllib.parse import parse_qsl
+def _record_entry(init_data: str, identity, src: str) -> None:
+    """Spec §6 `home_entry`: every Mini App open with its signed start_param and source (home.entry). Never blocks sign-in."""
+    from home import entry
 
-    try:
-        start_param = dict(parse_qsl(init_data, keep_blank_values=True)).get("start_param", "")
-        if start_param and content_links.parse(start_param):
-            first = not User.objects.filter(telegram_user_id=telegram_user_id).exists() if telegram_user_id else False
-            content_links.record(telegram_user_id, start_param, first_open=first)
-    except Exception:  # noqa: BLE001
-        logger.exception("home_entry not written")
+    entry.record_open(identity.telegram_user_id, entry.start_param_of(init_data), src=src, username=identity.telegram_username)
 
 
 class ExchangeView(V1View):
@@ -284,7 +277,7 @@ class ExchangeView(V1View):
             _auth_failed("user_blocked")
             raise ApiError("user_blocked")
         src = clean_src(body.validated_data.get("src"))
-        _record_content_entry(init_data, identity.telegram_user_id)
+        _record_entry(init_data, identity, src)
         if not conf.miniapp_v2_for(identity.telegram_user_id):
             # Attribution does not wait for the flag, so a link tag is the one thing kept.
             if src:

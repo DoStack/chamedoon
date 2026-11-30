@@ -12,6 +12,8 @@ class User(models.Model):
     first_started_at = models.DateTimeField(null=True, blank=True, db_index=True)
     last_started_at = models.DateTimeField(null=True, blank=True)
     start_count = models.PositiveIntegerField(default=0)
+    # Our own people (team accounts, admins, testers): left out of growth numbers and sent to PostHog as is_team.
+    is_team = models.BooleanField(default=False, db_index=True)
     # Browser sign-in by email (web app). Lower case. An email-only account has a synthetic telegram_user_id
     # (users.identity); a Telegram account may carry an email too once it was verified while signed in.
     email = models.EmailField(max_length=254, null=True, blank=True)
@@ -53,14 +55,23 @@ class User(models.Model):
         return "Unknown"
 
 
+class BotKind(models.TextChoices):
+    COURIER = "courier", "Courier bot"
+    HOUSING = "housing", "Housing bot"
+
+
 class BotStart(models.Model):
+    """One /start in a private chat with one of our bots, with its payload (the link it came from)."""
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="bot_starts")
     telegram_user_id = models.BigIntegerField(db_index=True)
     payload = models.CharField(max_length=64, blank=True, default="")
+    bot = models.CharField(max_length=8, choices=BotKind.choices, default=BotKind.COURIER, db_index=True)
+    source = models.CharField(max_length=32, blank=True, default="", db_index=True, help_text="Where the link came from (home.entry.source_of).")
     started_at = models.DateTimeField(default=timezone.now, db_index=True)
 
     class Meta:
         ordering = ["-started_at"]
 
     def __str__(self) -> str:
-        return f"/start {self.telegram_user_id} @ {self.started_at}"
+        return f"/start {self.bot} {self.telegram_user_id} @ {self.started_at}"

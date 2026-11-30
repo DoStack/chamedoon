@@ -74,6 +74,6 @@ const d = dateParts(updatedDay);
     </div>
   </section>
   {sample.length > 0 && (
-    <section class="section-tight"><div class="wrap"><h2>{`تازه‌ترین آگهی‌های ${label} در ${c.fa}`}</h2><ListingCards items={sample} lang="fa" /></div></section>
+    <section class="section-tight"><div class="wrap"><h2>{`تازه‌ترین آگهی‌های ${label} در ${c.fa}`}</h2><ListingCards items={sample} lang="fa" city={c} /></div></section>
   )}
 </Base>

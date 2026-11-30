@@ -1,6 +1,7 @@
 ---
 import Icon from '../Icon.astro';
 import { APP_HOME, APP_COURIER, HOME_BOT, COURIER_BOT, tme, type Lang } from '../../lib/site';
+import { homeBot } from '../../lib/links';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const fa = lang === 'fa';
@@ -16,7 +17,7 @@ const fa = lang === 'fa';
         </div>
       </div>
       <ul class="links">
-        <li><a class="tel-link" href={tme(HOME_BOT)} rel="noopener"><span class="ico"><Icon name="bot" /></span><span><strong>{fa ? 'ربات چمدونِ خانه' : 'Chamedoon Home bot'}</strong><br /><span class="handle">@{HOME_BOT}</span></span></a></li>
+        <li><a class="tel-link" href={homeBot()} rel="noopener"><span class="ico"><Icon name="bot" /></span><span><strong>{fa ? 'ربات چمدونِ خانه' : 'Chamedoon Home bot'}</strong><br /><span class="handle">@{HOME_BOT}</span></span></a></li>
         <li><a class="tel-link navy" href={tme(COURIER_BOT)} rel="noopener"><span class="ico"><Icon name="bot" /></span><span><strong>{fa ? 'ربات چمدونِ باربری' : 'Chamedoon Courier bot'}</strong><br /><span class="handle">@{COURIER_BOT}</span></span></a></li>
         <li><a class="tel-link" href={fa ? '/fa/channels/' : '/en/channels/'}><span class="ico"><Icon name="telegram" /></span><span><strong>{fa ? 'همهٔ کانال‌ها و گروه‌ها' : 'All channels and groups'}</strong></span></a></li>
       </ul>

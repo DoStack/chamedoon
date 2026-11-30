@@ -527,7 +527,7 @@ def post_buttons(listing: HomeListing, channel: HomeChannel, metro: str | None =
             {"text": DETAILS_BUTTON, "url": conf.mini_app_link(start=details)},
             {"text": SIMILAR_BUTTON, "url": conf.mini_app_link(start=similar)},
         ],
-        [{"text": ALERT_BUTTON, "url": conf.bot_start_link(deeplink.alert_start(listing.country, metro))}],
+        [{"text": ALERT_BUTTON, "url": conf.bot_start_link(deeplink.alert_start(listing.country, metro, source=source))}],
     ]
 
 

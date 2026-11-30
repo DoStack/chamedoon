@@ -256,7 +256,7 @@ def post_buttons(listing: HomeListing, channel: HomeChannel, metro: str | None =
     similar = deeplink.build(listing.country, metro, type=property_type, band=price_band(listing), source=source)
     return [
         [{"text": DETAILS_BUTTON, "url": details}, {"text": SIMILAR_BUTTON, "url": conf.mini_app_link(start=similar)}],
-        [{"text": ALERT_BUTTON, "url": conf.bot_start_link(deeplink.alert_start(listing.country, metro))}],
+        [{"text": ALERT_BUTTON, "url": conf.bot_start_link(deeplink.alert_start(listing.country, metro, source=source))}],
     ]
 
 
@@ -283,8 +283,9 @@ def _currency(channel: HomeChannel) -> str:
 
 
 def _bot_buttons(channel: HomeChannel) -> tuple[dict, dict]:
-    start = deeplink.alert_start(channel.country, channel.city)
-    return {"text": SEARCH_BUTTON, "url": conf.bot_start_link("search")}, {"text": BOT_ALERT_BUTTON, "url": conf.bot_start_link(start)}
+    source = deeplink.source_tag(channel.country, channel.city)
+    start = deeplink.alert_start(channel.country, channel.city, source=source)
+    return {"text": SEARCH_BUTTON, "url": conf.bot_start_link(f"search_src-{source}")}, {"text": BOT_ALERT_BUTTON, "url": conf.bot_start_link(start)}
 
 
 def pinned_text(channel: HomeChannel) -> str:
@@ -320,7 +321,8 @@ def welcome_text(first_name: str, channel: HomeChannel) -> str:
 
 def welcome_buttons(channel: HomeChannel) -> list[list[dict]]:
     search, _alert = _bot_buttons(channel)
-    return [[search, {"text": POST_BUTTON, "url": conf.mini_app_link()}]]
+    home = conf.mini_app_link(start=deeplink.build(channel.country, channel.city or "", source=deeplink.source_tag(channel.country, channel.city)))
+    return [[search, {"text": POST_BUTTON, "url": home}]]
 
 
 def _week_rows(channel: HomeChannel, since: datetime) -> list[HomeListing]:
