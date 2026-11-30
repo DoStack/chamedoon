@@ -13,9 +13,14 @@
   "ph-northyork-1600.webp",
   "ph-northyork-800.avif",
   "ph-northyork-800.webp",
-  "photos"
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
  ],
- "durations": {},
+ "durations": {
+  "video": 47
+ },
  "cover": {
   "width": 1600,
   "height": 900
@@ -34,7 +39,10 @@
   "ph-northyork-1600.webp": "2qkk",
   "ph-northyork-800.avif": "iok",
   "ph-northyork-800.webp": "x10",
-  "photos": "0"
+  "photos": "0",
+  "poster.jpg": "2u5v",
+  "video.mp4": "3m16y",
+  "video.vtt": "yq"
  },
  "photos": {
   "hero": {
