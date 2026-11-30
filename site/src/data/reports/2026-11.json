@@ -1,6 +1,7 @@
 {
- "generated_at": "2026-11-22T15:46:28Z",
- "method_version": "1",
+ "generated_at": "2026-11-30T13:32:05.241315+00:00",
+ "method_version": "1-feed",
+ "source": "feeds",
  "cities": [
   {
    "slug": "toronto",
@@ -9,109 +10,175 @@
    "country": "CA",
    "currency": "CAD",
    "live": {
-    "offers": 475,
-    "wanted": 16
+    "offers": 466,
+    "wanted": 10
    },
-   "new_24h": 17,
-   "new_7d": 129,
-   "new_30d": 620,
+   "new_24h": 7,
+   "new_7d": 108,
+   "new_30d": 354,
    "medians_30d": [
     {
      "type": "room",
-     "n": 107,
+     "n": 75,
      "median": 1000,
-     "p25": 850,
+     "p25": 900,
      "p75": 1150
     },
     {
-     "type": "basement",
-     "n": 106,
-     "median": 1550,
-     "p25": 1450,
-     "p75": 1788
+     "type": "studio",
+     "n": 8,
+     "median": 1225,
+     "p25": 1175,
+     "p75": 1465
     },
     {
-     "type": "studio",
-     "n": 14,
-     "median": 1500,
-     "p25": 1113,
-     "p75": 1600
+     "type": "basement",
+     "n": 62,
+     "median": 1550,
+     "p25": 1400,
+     "p75": 1740
     },
     {
      "type": "apartment",
-     "n": 66,
-     "median": 2225,
-     "p25": 1588,
-     "p75": 2550
+     "n": 43,
+     "median": 2350,
+     "p25": 2100,
+     "p75": 2590
     },
     {
      "type": "house",
-     "n": 47,
+     "n": 40,
      "median": 3200,
-     "p25": 2850,
-     "p75": 3450
+     "p25": 2900,
+     "p75": 3600
     }
    ],
    "weekly": [
     {
      "week_start": "2026-11-02",
-     "new": 150,
+     "new": 58,
+     "new_wanted": 0,
      "medians": [
       {
        "type": "room",
-       "n": 23,
-       "median": 1000
-      },
-      {
-       "type": "basement",
-       "n": 24,
-       "median": 1575
-      },
-      {
-       "type": "studio",
        "n": 7,
        "median": null
       },
       {
+       "type": "studio",
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 12,
+       "median": 1525
+      },
+      {
        "type": "apartment",
-       "n": 15,
-       "median": 2100
+       "n": 7,
+       "median": null
       },
       {
        "type": "house",
-       "n": 4,
+       "n": 3,
        "median": null
       }
      ]
     },
     {
      "week_start": "2026-11-09",
-     "new": 159,
+     "new": 55,
+     "new_wanted": 2,
      "medians": [
       {
        "type": "room",
-       "n": 25,
-       "median": 950
-      },
-      {
-       "type": "basement",
-       "n": 26,
-       "median": 1625
+       "n": 11,
+       "median": 1000
       },
       {
        "type": "studio",
-       "n": 3,
+       "n": 2,
        "median": null
+      },
+      {
+       "type": "basement",
+       "n": 14,
+       "median": 1575
+      },
+      {
+       "type": "apartment",
+       "n": 7,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 1,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-16",
+     "new": 126,
+     "new_wanted": 5,
+     "medians": [
+      {
+       "type": "room",
+       "n": 28,
+       "median": 1000
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 23,
+       "median": 1500
+      },
+      {
+       "type": "apartment",
+       "n": 12,
+       "median": 2350
+      },
+      {
+       "type": "house",
+       "n": 19,
+       "median": 3200
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-23",
+     "new": 109,
+     "new_wanted": 3,
+     "medians": [
+      {
+       "type": "room",
+       "n": 28,
+       "median": 1000
+      },
+      {
+       "type": "studio",
+       "n": 4,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 11,
+       "median": 1600
       },
       {
        "type": "apartment",
        "n": 16,
-       "median": 2250
+       "median": 2500
       },
       {
        "type": "house",
        "n": 17,
-       "median": 3200
+       "median": 3600
       }
      ]
     }
@@ -119,67 +186,67 @@
    "daily": [
     {
      "date": "2026-11-02",
-     "new": 25
+     "new": 10
     },
     {
      "date": "2026-11-03",
-     "new": 23
+     "new": 9
     },
     {
      "date": "2026-11-04",
-     "new": 21
+     "new": 12
     },
     {
      "date": "2026-11-05",
-     "new": 24
+     "new": 11
     },
     {
      "date": "2026-11-06",
-     "new": 21
+     "new": 9
     },
     {
      "date": "2026-11-07",
-     "new": 15
+     "new": 5
     },
     {
      "date": "2026-11-08",
-     "new": 21
+     "new": 2
     },
     {
      "date": "2026-11-09",
-     "new": 21
+     "new": 4
     },
     {
      "date": "2026-11-10",
-     "new": 25
+     "new": 10
     },
     {
      "date": "2026-11-11",
-     "new": 22
+     "new": 7
     },
     {
      "date": "2026-11-12",
-     "new": 27
+     "new": 9
     },
     {
      "date": "2026-11-13",
-     "new": 20
+     "new": 9
     },
     {
      "date": "2026-11-14",
-     "new": 15
+     "new": 7
     },
     {
      "date": "2026-11-15",
-     "new": 27
+     "new": 11
     },
     {
      "date": "2026-11-16",
-     "new": 19
+     "new": 18
     },
     {
      "date": "2026-11-17",
-     "new": 20
+     "new": 19
     },
     {
      "date": "2026-11-18",
@@ -187,7 +254,7 @@
     },
     {
      "date": "2026-11-19",
-     "new": 15
+     "new": 11
     },
     {
      "date": "2026-11-20",
@@ -195,52 +262,84 @@
     },
     {
      "date": "2026-11-21",
-     "new": 23
+     "new": 21
+    },
+    {
+     "date": "2026-11-22",
+     "new": 31
+    },
+    {
+     "date": "2026-11-23",
+     "new": 17
+    },
+    {
+     "date": "2026-11-24",
+     "new": 22
+    },
+    {
+     "date": "2026-11-25",
+     "new": 13
+    },
+    {
+     "date": "2026-11-26",
+     "new": 26
+    },
+    {
+     "date": "2026-11-27",
+     "new": 15
+    },
+    {
+     "date": "2026-11-28",
+     "new": 12
+    },
+    {
+     "date": "2026-11-29",
+     "new": 7
     }
    ],
    "areas_30d": [
     {
-     "name": "North York",
-     "n": 77,
+     "name_fa": "نورث یورک",
+     "name": "نورث یورک",
+     "n": 42,
      "median_room": 1000
     },
     {
-     "name": "Richmond Hill",
-     "n": 39,
-     "median_room": 1150
-    },
-    {
-     "name": "Thornhill",
-     "n": 14,
-     "median_room": null
-    },
-    {
-     "name": "Bayview Village",
-     "n": 9,
-     "median_room": 1050
-    },
-    {
-     "name": "Midtown",
+     "name_fa": "نیومارکت",
+     "name": "Newmarket, Davis St near Upper Canada Mall between Young and Peters",
      "n": 6,
      "median_room": null
     },
     {
-     "name": "Aurora",
+     "name_fa": "ریچموند هیل",
+     "name": "ریچموند هیل",
      "n": 5,
+     "median_room": null
+    },
+    {
+     "name_fa": "بیویو ویلیج",
+     "name": "Bayview and Sheppard",
+     "n": 4,
+     "median_room": null
+    },
+    {
+     "name_fa": "تورنهیل",
+     "name": "تورنهیل",
+     "n": 4,
      "median_room": null
     }
    ],
    "by_weekday": [
-    89,
-    89,
-    80,
-    86,
-    105,
-    79,
-    92
+    49,
+    59,
+    45,
+    56,
+    49,
+    41,
+    55
    ],
-   "with_photo_share": 0.333,
-   "furnished_share": 0.536
+   "with_photo_share": 0.35,
+   "furnished_share": 0.564
   },
   {
    "slug": "montreal",
@@ -249,40 +348,40 @@
    "country": "CA",
    "currency": "CAD",
    "live": {
-    "offers": 186,
-    "wanted": 25
+    "offers": 182,
+    "wanted": 16
    },
    "new_24h": 9,
-   "new_7d": 60,
-   "new_30d": 343,
+   "new_7d": 70,
+   "new_30d": 171,
    "medians_30d": [
     {
      "type": "room",
-     "n": 36,
-     "median": 760,
-     "p25": 700,
-     "p75": 838
+     "n": 26,
+     "median": 770,
+     "p25": 715,
+     "p75": 845
+    },
+    {
+     "type": "studio",
+     "n": 38,
+     "median": 1085,
+     "p25": 965,
+     "p75": 1225
     },
     {
      "type": "basement",
-     "n": 5,
+     "n": 3,
      "median": null,
      "p25": null,
      "p75": null
     },
     {
-     "type": "studio",
-     "n": 64,
-     "median": 1000,
-     "p25": 900,
-     "p75": 1200
-    },
-    {
      "type": "apartment",
-     "n": 144,
-     "median": 1383,
-     "p25": 1196,
-     "p75": 1600
+     "n": 73,
+     "median": 1520,
+     "p25": 1300,
+     "p75": 1690
     },
     {
      "type": "house",
@@ -295,27 +394,28 @@
    "weekly": [
     {
      "week_start": "2026-11-02",
-     "new": 94,
+     "new": 21,
+     "new_wanted": 0,
      "medians": [
       {
        "type": "room",
-       "n": 11,
-       "median": 850
-      },
-      {
-       "type": "basement",
-       "n": 1,
+       "n": 4,
        "median": null
       },
       {
        "type": "studio",
-       "n": 14,
-       "median": 1092
+       "n": 4,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
       },
       {
        "type": "apartment",
-       "n": 42,
-       "median": 1495
+       "n": 9,
+       "median": 1515
       },
       {
        "type": "house",
@@ -326,12 +426,18 @@
     },
     {
      "week_start": "2026-11-09",
-     "new": 71,
+     "new": 16,
+     "new_wanted": 6,
      "medians": [
       {
        "type": "room",
-       "n": 10,
-       "median": 770
+       "n": 3,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 5,
+       "median": null
       },
       {
        "type": "basement",
@@ -339,18 +445,109 @@
        "median": null
       },
       {
+       "type": "apartment",
+       "n": 7,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-16",
+     "new": 55,
+     "new_wanted": 6,
+     "medians": [
+      {
+       "type": "room",
+       "n": 7,
+       "median": null
+      },
+      {
        "type": "studio",
-       "n": 13,
-       "median": 1070
+       "n": 11,
+       "median": 1000
+      },
+      {
+       "type": "basement",
+       "n": 2,
+       "median": null
       },
       {
        "type": "apartment",
-       "n": 31,
-       "median": 1266
+       "n": 25,
+       "median": 1380
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-23",
+     "new": 72,
+     "new_wanted": 3,
+     "medians": [
+      {
+       "type": "room",
+       "n": 12,
+       "median": 720
+      },
+      {
+       "type": "studio",
+       "n": 15,
+       "median": 1085
+      },
+      {
+       "type": "basement",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 30,
+       "median": 1585
       },
       {
        "type": "house",
        "n": 1,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-30",
+     "new": 1,
+     "new_wanted": 0,
+     "medians": [
+      {
+       "type": "room",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
        "median": null
       }
      ]
@@ -359,108 +556,136 @@
    "daily": [
     {
      "date": "2026-11-02",
-     "new": 14
+     "new": 3
     },
     {
      "date": "2026-11-03",
-     "new": 13
-    },
-    {
-     "date": "2026-11-04",
-     "new": 15
-    },
-    {
-     "date": "2026-11-05",
-     "new": 13
-    },
-    {
-     "date": "2026-11-06",
-     "new": 11
-    },
-    {
-     "date": "2026-11-07",
-     "new": 7
-    },
-    {
-     "date": "2026-11-08",
-     "new": 21
-    },
-    {
-     "date": "2026-11-09",
-     "new": 20
-    },
-    {
-     "date": "2026-11-10",
-     "new": 8
-    },
-    {
-     "date": "2026-11-11",
-     "new": 11
-    },
-    {
-     "date": "2026-11-12",
-     "new": 14
-    },
-    {
-     "date": "2026-11-13",
-     "new": 7
-    },
-    {
-     "date": "2026-11-14",
      "new": 4
     },
     {
-     "date": "2026-11-15",
-     "new": 7
+     "date": "2026-11-04",
+     "new": 4
     },
     {
-     "date": "2026-11-16",
-     "new": 10
+     "date": "2026-11-05",
+     "new": 4
     },
     {
-     "date": "2026-11-17",
+     "date": "2026-11-06",
+     "new": 1
+    },
+    {
+     "date": "2026-11-07",
+     "new": 1
+    },
+    {
+     "date": "2026-11-08",
+     "new": 4
+    },
+    {
+     "date": "2026-11-09",
+     "new": 5
+    },
+    {
+     "date": "2026-11-10",
+     "new": 3
+    },
+    {
+     "date": "2026-11-11",
+     "new": 4
+    },
+    {
+     "date": "2026-11-12",
      "new": 6
     },
     {
+     "date": "2026-11-13",
+     "new": 2
+    },
+    {
+     "date": "2026-11-14",
+     "new": 0
+    },
+    {
+     "date": "2026-11-15",
+     "new": 2
+    },
+    {
+     "date": "2026-11-16",
+     "new": 9
+    },
+    {
+     "date": "2026-11-17",
+     "new": 7
+    },
+    {
      "date": "2026-11-18",
-     "new": 8
+     "new": 9
     },
     {
      "date": "2026-11-19",
-     "new": 8
+     "new": 9
     },
     {
      "date": "2026-11-20",
-     "new": 12
+     "new": 13
     },
     {
      "date": "2026-11-21",
+     "new": 7
+    },
+    {
+     "date": "2026-11-22",
+     "new": 7
+    },
+    {
+     "date": "2026-11-23",
+     "new": 16
+    },
+    {
+     "date": "2026-11-24",
+     "new": 12
+    },
+    {
+     "date": "2026-11-25",
+     "new": 12
+    },
+    {
+     "date": "2026-11-26",
+     "new": 10
+    },
+    {
+     "date": "2026-11-27",
      "new": 8
+    },
+    {
+     "date": "2026-11-28",
+     "new": 8
+    },
+    {
+     "date": "2026-11-29",
+     "new": 9
     }
    ],
    "areas_30d": [
     {
-     "name": "Longueuil",
-     "n": 11,
-     "median_room": 770
-    },
-    {
-     "name": "Cote Des Neiges",
-     "n": 5,
-     "median_room": null
+     "name_fa": "لانگوی",
+     "name": "لانگوی",
+     "n": 9,
+     "median_room": 750
     }
    ],
    "by_weekday": [
-    58,
-    39,
-    41,
-    48,
-    47,
-    43,
-    67
+    33,
+    23,
+    26,
+    26,
+    22,
+    15,
+    26
    ],
-   "with_photo_share": 0.332,
-   "furnished_share": 0.592
+   "with_photo_share": 0.401,
+   "furnished_share": 0.626
   },
   {
    "slug": "vancouver",
@@ -469,44 +694,44 @@
    "country": "CA",
    "currency": "CAD",
    "live": {
-    "offers": 205,
+    "offers": 186,
     "wanted": 21
    },
-   "new_24h": 6,
-   "new_7d": 73,
-   "new_30d": 308,
+   "new_24h": 5,
+   "new_7d": 63,
+   "new_30d": 168,
    "medians_30d": [
     {
      "type": "room",
-     "n": 78,
-     "median": 1050,
-     "p25": 938,
-     "p75": 1200
+     "n": 52,
+     "median": 1000,
+     "p25": 890,
+     "p75": 1150
+    },
+    {
+     "type": "studio",
+     "n": 23,
+     "median": 1650,
+     "p25": 1500,
+     "p75": 1800
     },
     {
      "type": "basement",
      "n": 8,
-     "median": 1825,
-     "p25": 1730,
-     "p75": 1975
-    },
-    {
-     "type": "studio",
-     "n": 25,
-     "median": 1580,
-     "p25": 1425,
-     "p75": 1700
+     "median": 1725,
+     "p25": 1700,
+     "p75": 2000
     },
     {
      "type": "apartment",
-     "n": 69,
-     "median": 2275,
-     "p25": 2000,
-     "p75": 2525
+     "n": 53,
+     "median": 2175,
+     "p25": 1895,
+     "p75": 2320
     },
     {
      "type": "house",
-     "n": 7,
+     "n": 6,
      "median": null,
      "p25": null,
      "p75": null
@@ -515,43 +740,82 @@
    "weekly": [
     {
      "week_start": "2026-11-02",
-     "new": 77,
+     "new": 12,
+     "new_wanted": 2,
      "medians": [
       {
        "type": "room",
-       "n": 17,
-       "median": 1050
-      },
-      {
-       "type": "basement",
-       "n": 1,
+       "n": 4,
        "median": null
       },
       {
        "type": "studio",
-       "n": 5,
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
        "median": null
       },
       {
        "type": "apartment",
-       "n": 18,
-       "median": 2238
+       "n": 5,
+       "median": null
       },
       {
        "type": "house",
-       "n": 2,
+       "n": 1,
        "median": null
       }
      ]
     },
     {
      "week_start": "2026-11-09",
-     "new": 80,
+     "new": 23,
+     "new_wanted": 4,
      "medians": [
       {
        "type": "room",
-       "n": 21,
-       "median": 980
+       "n": 9,
+       "median": 1000
+      },
+      {
+       "type": "studio",
+       "n": 3,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 5,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-16",
+     "new": 68,
+     "new_wanted": 6,
+     "medians": [
+      {
+       "type": "room",
+       "n": 18,
+       "median": 1000
+      },
+      {
+       "type": "studio",
+       "n": 8,
+       "median": 1615
       },
       {
        "type": "basement",
@@ -559,14 +823,41 @@
        "median": null
       },
       {
+       "type": "apartment",
+       "n": 25,
+       "median": 2300
+      },
+      {
+       "type": "house",
+       "n": 3,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-23",
+     "new": 63,
+     "new_wanted": 8,
+     "medians": [
+      {
+       "type": "room",
+       "n": 20,
+       "median": 950
+      },
+      {
        "type": "studio",
-       "n": 9,
-       "median": 1500
+       "n": 10,
+       "median": 1575
+      },
+      {
+       "type": "basement",
+       "n": 3,
+       "median": null
       },
       {
        "type": "apartment",
-       "n": 14,
-       "median": 2175
+       "n": 17,
+       "median": 2200
       },
       {
        "type": "house",
@@ -579,55 +870,55 @@
    "daily": [
     {
      "date": "2026-11-02",
-     "new": 10
+     "new": 2
     },
     {
      "date": "2026-11-03",
-     "new": 14
+     "new": 0
     },
     {
      "date": "2026-11-04",
-     "new": 11
+     "new": 1
     },
     {
      "date": "2026-11-05",
-     "new": 11
+     "new": 0
     },
     {
      "date": "2026-11-06",
-     "new": 4
+     "new": 2
     },
     {
      "date": "2026-11-07",
-     "new": 16
+     "new": 6
     },
     {
      "date": "2026-11-08",
-     "new": 11
+     "new": 3
     },
     {
      "date": "2026-11-09",
-     "new": 13
+     "new": 3
     },
     {
      "date": "2026-11-10",
-     "new": 15
+     "new": 4
     },
     {
      "date": "2026-11-11",
-     "new": 13
+     "new": 4
     },
     {
      "date": "2026-11-12",
-     "new": 18
+     "new": 6
     },
     {
      "date": "2026-11-13",
-     "new": 5
+     "new": 3
     },
     {
      "date": "2026-11-14",
-     "new": 10
+     "new": 1
     },
     {
      "date": "2026-11-15",
@@ -635,72 +926,92 @@
     },
     {
      "date": "2026-11-16",
-     "new": 13
-    },
-    {
-     "date": "2026-11-17",
-     "new": 14
-    },
-    {
-     "date": "2026-11-18",
-     "new": 8
-    },
-    {
-     "date": "2026-11-19",
      "new": 12
     },
     {
+     "date": "2026-11-17",
+     "new": 12
+    },
+    {
+     "date": "2026-11-18",
+     "new": 9
+    },
+    {
+     "date": "2026-11-19",
+     "new": 11
+    },
+    {
      "date": "2026-11-20",
-     "new": 15
+     "new": 14
     },
     {
      "date": "2026-11-21",
+     "new": 2
+    },
+    {
+     "date": "2026-11-22",
+     "new": 14
+    },
+    {
+     "date": "2026-11-23",
+     "new": 12
+    },
+    {
+     "date": "2026-11-24",
+     "new": 12
+    },
+    {
+     "date": "2026-11-25",
+     "new": 11
+    },
+    {
+     "date": "2026-11-26",
+     "new": 13
+    },
+    {
+     "date": "2026-11-27",
      "new": 3
+    },
+    {
+     "date": "2026-11-28",
+     "new": 13
+    },
+    {
+     "date": "2026-11-29",
+     "new": 7
     }
    ],
    "areas_30d": [
     {
-     "name": "North Vancouver",
-     "n": 47,
-     "median_room": 1050
+     "name_fa": "نورث ونکوور",
+     "name": "نورث ونکوور",
+     "n": 15,
+     "median_room": 1100
     },
     {
-     "name": "Coquitlam",
-     "n": 21,
-     "median_room": 900
+     "name_fa": "کوکیتلام",
+     "name": "کوکیتلام",
+     "n": 12,
+     "median_room": 885
     },
     {
-     "name": "Burnaby",
-     "n": 13,
-     "median_room": null
-    },
-    {
-     "name": "Downtown",
-     "n": 8,
-     "median_room": null
-    },
-    {
-     "name": "Port Moody",
-     "n": 6,
-     "median_room": null
-    },
-    {
-     "name": "West Vancouver",
-     "n": 6,
+     "name_fa": "برنابی",
+     "name": "برنابی",
+     "n": 7,
      "median_room": null
     }
    ],
    "by_weekday": [
-    43,
-    53,
-    40,
-    49,
-    40,
-    41,
-    42
+    26,
+    25,
+    23,
+    25,
+    22,
+    22,
+    25
    ],
-   "with_photo_share": 0.234,
-   "furnished_share": 0.673
+   "with_photo_share": 0.258,
+   "furnished_share": 0.634
   },
   {
    "slug": "berlin",
@@ -709,21 +1020,28 @@
    "country": "DE",
    "currency": "EUR",
    "live": {
-    "offers": 182,
-    "wanted": 184
+    "offers": 147,
+    "wanted": 204
    },
-   "new_24h": 12,
-   "new_7d": 135,
-   "new_30d": 577,
+   "new_24h": 8,
+   "new_7d": 61,
+   "new_30d": 144,
    "medians_30d": [
     {
      "type": "room",
-     "n": 59,
-     "median": 550,
+     "n": 39,
+     "median": 525,
      "p25": 450,
      "p75": 600
     },
     {
+     "type": "studio",
+     "n": 17,
+     "median": 750,
+     "p25": 700,
+     "p75": 960
+    },
+    {
      "type": "basement",
      "n": 0,
      "median": null,
@@ -731,36 +1049,35 @@
      "p75": null
     },
     {
-     "type": "studio",
-     "n": 25,
-     "median": 875,
-     "p25": 735,
-     "p75": 1102
-    },
-    {
      "type": "apartment",
-     "n": 77,
-     "median": 1100,
-     "p25": 693,
+     "n": 36,
+     "median": 1050,
+     "p25": 800,
      "p75": 1200
     },
     {
      "type": "house",
-     "n": 8,
-     "median": 1100,
-     "p25": 925,
-     "p75": 1223
+     "n": 2,
+     "median": null,
+     "p25": null,
+     "p75": null
     }
    ],
    "weekly": [
     {
      "week_start": "2026-11-02",
-     "new": 117,
+     "new": 4,
+     "new_wanted": 2,
      "medians": [
       {
        "type": "room",
-       "n": 12,
-       "median": 500
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 1,
+       "median": null
       },
       {
        "type": "basement",
@@ -768,14 +1085,73 @@
        "median": null
       },
       {
+       "type": "apartment",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-09",
+     "new": 9,
+     "new_wanted": 59,
+     "medians": [
+      {
+       "type": "room",
+       "n": 2,
+       "median": null
+      },
+      {
        "type": "studio",
-       "n": 6,
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
        "median": null
       },
       {
        "type": "apartment",
-       "n": 18,
-       "median": 1045
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-16",
+     "new": 66,
+     "new_wanted": 66,
+     "medians": [
+      {
+       "type": "room",
+       "n": 16,
+       "median": 475
+      },
+      {
+       "type": "studio",
+       "n": 9,
+       "median": 800
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 16,
+       "median": 1105
       },
       {
        "type": "house",
@@ -785,496 +1161,22 @@
      ]
     },
     {
-     "week_start": "2026-11-09",
-     "new": 153,
+     "week_start": "2026-11-23",
+     "new": 63,
+     "new_wanted": 69,
      "medians": [
       {
        "type": "room",
-       "n": 18,
+       "n": 19,
        "median": 550
       },
       {
-       "type": "basement",
-       "n": 0,
-       "median": null
-      },
-      {
        "type": "studio",
-       "n": 4,
-       "median": null
-      },
-      {
-       "type": "apartment",
-       "n": 23,
-       "median": 1100
-      },
-      {
-       "type": "house",
        "n": 5,
        "median": null
-      }
-     ]
-    }
-   ],
-   "daily": [
-    {
-     "date": "2026-11-02",
-     "new": 14
-    },
-    {
-     "date": "2026-11-03",
-     "new": 18
-    },
-    {
-     "date": "2026-11-04",
-     "new": 14
-    },
-    {
-     "date": "2026-11-05",
-     "new": 14
-    },
-    {
-     "date": "2026-11-06",
-     "new": 24
-    },
-    {
-     "date": "2026-11-07",
-     "new": 16
-    },
-    {
-     "date": "2026-11-08",
-     "new": 17
-    },
-    {
-     "date": "2026-11-09",
-     "new": 14
-    },
-    {
-     "date": "2026-11-10",
-     "new": 33
-    },
-    {
-     "date": "2026-11-11",
-     "new": 25
-    },
-    {
-     "date": "2026-11-12",
-     "new": 29
-    },
-    {
-     "date": "2026-11-13",
-     "new": 18
-    },
-    {
-     "date": "2026-11-14",
-     "new": 15
-    },
-    {
-     "date": "2026-11-15",
-     "new": 18
-    },
-    {
-     "date": "2026-11-16",
-     "new": 17
-    },
-    {
-     "date": "2026-11-17",
-     "new": 25
-    },
-    {
-     "date": "2026-11-18",
-     "new": 34
-    },
-    {
-     "date": "2026-11-19",
-     "new": 9
-    },
-    {
-     "date": "2026-11-20",
-     "new": 17
-    },
-    {
-     "date": "2026-11-21",
-     "new": 17
-    }
-   ],
-   "areas_30d": [
-    {
-     "name": "Spandau",
-     "n": 14,
-     "median_room": null
-    },
-    {
-     "name": "Charlottenburg",
-     "n": 9,
-     "median_room": null
-    },
-    {
-     "name": "Marzahn",
-     "n": 8,
-     "median_room": null
-    },
-    {
-     "name": "Prenzlauer Berg",
-     "n": 7,
-     "median_room": null
-    },
-    {
-     "name": "Zehlendorf",
-     "n": 6,
-     "median_room": null
-    },
-    {
-     "name": "Hellersdorf",
-     "n": 5,
-     "median_room": null
-    },
-    {
-     "name": "Reinickendorf",
-     "n": 5,
-     "median_room": null
-    }
-   ],
-   "by_weekday": [
-    71,
-    99,
-    95,
-    67,
-    83,
-    89,
-    73
-   ],
-   "with_photo_share": 0.04,
-   "furnished_share": 0.52
-  },
-  {
-   "slug": "hamburg",
-   "name_fa": "هامبورگ",
-   "name_en": "Hamburg",
-   "country": "DE",
-   "currency": "EUR",
-   "live": {
-    "offers": 105,
-    "wanted": 97
-   },
-   "new_24h": 11,
-   "new_7d": 75,
-   "new_30d": 305,
-   "medians_30d": [
-    {
-     "type": "room",
-     "n": 54,
-     "median": 500,
-     "p25": 480,
-     "p75": 550
-    },
-    {
-     "type": "basement",
-     "n": 0,
-     "median": null,
-     "p25": null,
-     "p75": null
-    },
-    {
-     "type": "studio",
-     "n": 4,
-     "median": null,
-     "p25": null,
-     "p75": null
-    },
-    {
-     "type": "apartment",
-     "n": 60,
-     "median": 1200,
-     "p25": 960,
-     "p75": 1500
-    },
-    {
-     "type": "house",
-     "n": 4,
-     "median": null,
-     "p25": null,
-     "p75": null
-    }
-   ],
-   "weekly": [
-    {
-     "week_start": "2026-11-02",
-     "new": 69,
-     "medians": [
-      {
-       "type": "room",
-       "n": 14,
-       "median": 500
       },
       {
        "type": "basement",
-       "n": 0,
-       "median": null
-      },
-      {
-       "type": "studio",
-       "n": 1,
-       "median": null
-      },
-      {
-       "type": "apartment",
-       "n": 13,
-       "median": 1080
-      },
-      {
-       "type": "house",
-       "n": 2,
-       "median": null
-      }
-     ]
-    },
-    {
-     "week_start": "2026-11-09",
-     "new": 88,
-     "medians": [
-      {
-       "type": "room",
-       "n": 20,
-       "median": 500
-      },
-      {
-       "type": "basement",
-       "n": 0,
-       "median": null
-      },
-      {
-       "type": "studio",
-       "n": 1,
-       "median": null
-      },
-      {
-       "type": "apartment",
-       "n": 14,
-       "median": 1125
-      },
-      {
-       "type": "house",
-       "n": 1,
-       "median": null
-      }
-     ]
-    }
-   ],
-   "daily": [
-    {
-     "date": "2026-11-02",
-     "new": 12
-    },
-    {
-     "date": "2026-11-03",
-     "new": 12
-    },
-    {
-     "date": "2026-11-04",
-     "new": 5
-    },
-    {
-     "date": "2026-11-05",
-     "new": 6
-    },
-    {
-     "date": "2026-11-06",
-     "new": 12
-    },
-    {
-     "date": "2026-11-07",
-     "new": 9
-    },
-    {
-     "date": "2026-11-08",
-     "new": 13
-    },
-    {
-     "date": "2026-11-09",
-     "new": 9
-    },
-    {
-     "date": "2026-11-10",
-     "new": 11
-    },
-    {
-     "date": "2026-11-11",
-     "new": 11
-    },
-    {
-     "date": "2026-11-12",
-     "new": 13
-    },
-    {
-     "date": "2026-11-13",
-     "new": 11
-    },
-    {
-     "date": "2026-11-14",
-     "new": 7
-    },
-    {
-     "date": "2026-11-15",
-     "new": 24
-    },
-    {
-     "date": "2026-11-16",
-     "new": 8
-    },
-    {
-     "date": "2026-11-17",
-     "new": 8
-    },
-    {
-     "date": "2026-11-18",
-     "new": 12
-    },
-    {
-     "date": "2026-11-19",
-     "new": 9
-    },
-    {
-     "date": "2026-11-20",
-     "new": 5
-    },
-    {
-     "date": "2026-11-21",
-     "new": 9
-    }
-   ],
-   "areas_30d": [
-    {
-     "name": "Schnelsen",
-     "n": 7,
-     "median_room": null
-    },
-    {
-     "name": "Wandsbek",
-     "n": 6,
-     "median_room": null
-    },
-    {
-     "name": "Billstedt",
-     "n": 4,
-     "median_room": null
-    },
-    {
-     "name": "Großhansdorf",
-     "n": 4,
-     "median_room": null
-    }
-   ],
-   "by_weekday": [
-    38,
-    41,
-    42,
-    35,
-    46,
-    47,
-    56
-   ],
-   "with_photo_share": 0.016,
-   "furnished_share": 0.463
-  },
-  {
-   "slug": "cologne",
-   "name_fa": "کلن",
-   "name_en": "Cologne",
-   "country": "DE",
-   "currency": "EUR",
-   "live": {
-    "offers": 86,
-    "wanted": 96
-   },
-   "new_24h": 6,
-   "new_7d": 52,
-   "new_30d": 252,
-   "medians_30d": [
-    {
-     "type": "room",
-     "n": 18,
-     "median": 520,
-     "p25": 500,
-     "p75": 573
-    },
-    {
-     "type": "basement",
-     "n": 0,
-     "median": null,
-     "p25": null,
-     "p75": null
-    },
-    {
-     "type": "studio",
-     "n": 7,
-     "median": null,
-     "p25": null,
-     "p75": null
-    },
-    {
-     "type": "apartment",
-     "n": 57,
-     "median": 1000,
-     "p25": 848,
-     "p75": 1300
-    },
-    {
-     "type": "house",
-     "n": 5,
-     "median": null,
-     "p25": null,
-     "p75": null
-    }
-   ],
-   "weekly": [
-    {
-     "week_start": "2026-11-02",
-     "new": 67,
-     "medians": [
-      {
-       "type": "room",
-       "n": 3,
-       "median": null
-      },
-      {
-       "type": "basement",
-       "n": 0,
-       "median": null
-      },
-      {
-       "type": "studio",
-       "n": 4,
-       "median": null
-      },
-      {
-       "type": "apartment",
-       "n": 18,
-       "median": 950
-      },
-      {
-       "type": "house",
-       "n": 0,
-       "median": null
-      }
-     ]
-    },
-    {
-     "week_start": "2026-11-09",
-     "new": 67,
-     "medians": [
-      {
-       "type": "room",
-       "n": 8,
-       "median": 500
-      },
-      {
-       "type": "basement",
-       "n": 0,
-       "median": null
-      },
-      {
-       "type": "studio",
        "n": 0,
        "median": null
       },
@@ -1289,64 +1191,781 @@
        "median": null
       }
      ]
+    },
+    {
+     "week_start": "2026-11-30",
+     "new": 2,
+     "new_wanted": 3,
+     "medians": [
+      {
+       "type": "room",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
     }
    ],
    "daily": [
     {
      "date": "2026-11-02",
-     "new": 11
+     "new": 0
     },
     {
      "date": "2026-11-03",
-     "new": 7
+     "new": 0
     },
     {
      "date": "2026-11-04",
-     "new": 6
+     "new": 1
     },
     {
      "date": "2026-11-05",
-     "new": 14
+     "new": 2
     },
     {
      "date": "2026-11-06",
-     "new": 9
+     "new": 0
     },
     {
      "date": "2026-11-07",
-     "new": 11
+     "new": 2
     },
     {
      "date": "2026-11-08",
-     "new": 9
+     "new": 1
     },
     {
      "date": "2026-11-09",
-     "new": 6
+     "new": 4
     },
     {
      "date": "2026-11-10",
-     "new": 9
-    },
-    {
-     "date": "2026-11-11",
-     "new": 17
-    },
-    {
-     "date": "2026-11-12",
      "new": 13
     },
     {
+     "date": "2026-11-11",
+     "new": 12
+    },
+    {
+     "date": "2026-11-12",
+     "new": 8
+    },
+    {
      "date": "2026-11-13",
-     "new": 10
+     "new": 11
     },
     {
      "date": "2026-11-14",
-     "new": 6
+     "new": 10
     },
     {
      "date": "2026-11-15",
+     "new": 10
+    },
+    {
+     "date": "2026-11-16",
+     "new": 13
+    },
+    {
+     "date": "2026-11-17",
+     "new": 24
+    },
+    {
+     "date": "2026-11-18",
+     "new": 34
+    },
+    {
+     "date": "2026-11-19",
+     "new": 9
+    },
+    {
+     "date": "2026-11-20",
+     "new": 18
+    },
+    {
+     "date": "2026-11-21",
+     "new": 17
+    },
+    {
+     "date": "2026-11-22",
+     "new": 17
+    },
+    {
+     "date": "2026-11-23",
+     "new": 20
+    },
+    {
+     "date": "2026-11-24",
+     "new": 23
+    },
+    {
+     "date": "2026-11-25",
+     "new": 16
+    },
+    {
+     "date": "2026-11-26",
+     "new": 16
+    },
+    {
+     "date": "2026-11-27",
+     "new": 29
+    },
+    {
+     "date": "2026-11-28",
+     "new": 15
+    },
+    {
+     "date": "2026-11-29",
+     "new": 13
+    }
+   ],
+   "areas_30d": [],
+   "by_weekday": [
+    22,
+    28,
+    17,
+    15,
+    24,
+    19,
+    19
+   ],
+   "with_photo_share": 0.068,
+   "furnished_share": 0.463
+  },
+  {
+   "slug": "hamburg",
+   "name_fa": "هامبورگ",
+   "name_en": "Hamburg",
+   "country": "DE",
+   "currency": "EUR",
+   "live": {
+    "offers": 106,
+    "wanted": 101
+   },
+   "new_24h": 8,
+   "new_7d": 48,
+   "new_30d": 91,
+   "medians_30d": [
+    {
+     "type": "room",
+     "n": 33,
+     "median": 500,
+     "p25": 490,
+     "p75": 550
+    },
+    {
+     "type": "studio",
+     "n": 1,
+     "median": null,
+     "p25": null,
+     "p75": null
+    },
+    {
+     "type": "basement",
+     "n": 0,
+     "median": null,
+     "p25": null,
+     "p75": null
+    },
+    {
+     "type": "apartment",
+     "n": 29,
+     "median": 1100,
+     "p25": 850,
+     "p75": 1460
+    },
+    {
+     "type": "house",
+     "n": 7,
+     "median": null,
+     "p25": null,
+     "p75": null
+    }
+   ],
+   "weekly": [
+    {
+     "week_start": "2026-11-02",
+     "new": 3,
+     "new_wanted": 1,
+     "medians": [
+      {
+       "type": "room",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 1,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-09",
+     "new": 7,
+     "new_wanted": 30,
+     "medians": [
+      {
+       "type": "room",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 4,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-16",
+     "new": 30,
+     "new_wanted": 33,
+     "medians": [
+      {
+       "type": "room",
+       "n": 11,
+       "median": 490
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 8,
+       "median": 1650
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-23",
+     "new": 48,
+     "new_wanted": 32,
+     "medians": [
+      {
+       "type": "room",
+       "n": 19,
+       "median": 500
+      },
+      {
+       "type": "studio",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 15,
+       "median": 990
+      },
+      {
+       "type": "house",
+       "n": 6,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-30",
+     "new": 3,
+     "new_wanted": 3,
+     "medians": [
+      {
+       "type": "room",
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    }
+   ],
+   "daily": [
+    {
+     "date": "2026-11-02",
+     "new": 0
+    },
+    {
+     "date": "2026-11-03",
+     "new": 0
+    },
+    {
+     "date": "2026-11-04",
+     "new": 1
+    },
+    {
+     "date": "2026-11-05",
+     "new": 1
+    },
+    {
+     "date": "2026-11-06",
+     "new": 1
+    },
+    {
+     "date": "2026-11-07",
+     "new": 0
+    },
+    {
+     "date": "2026-11-08",
+     "new": 1
+    },
+    {
+     "date": "2026-11-09",
+     "new": 3
+    },
+    {
+     "date": "2026-11-10",
      "new": 6
+    },
+    {
+     "date": "2026-11-11",
+     "new": 2
+    },
+    {
+     "date": "2026-11-12",
+     "new": 3
+    },
+    {
+     "date": "2026-11-13",
+     "new": 3
+    },
+    {
+     "date": "2026-11-14",
+     "new": 5
+    },
+    {
+     "date": "2026-11-15",
+     "new": 15
+    },
+    {
+     "date": "2026-11-16",
+     "new": 8
+    },
+    {
+     "date": "2026-11-17",
+     "new": 8
+    },
+    {
+     "date": "2026-11-18",
+     "new": 12
+    },
+    {
+     "date": "2026-11-19",
+     "new": 9
+    },
+    {
+     "date": "2026-11-20",
+     "new": 5
+    },
+    {
+     "date": "2026-11-21",
+     "new": 8
+    },
+    {
+     "date": "2026-11-22",
+     "new": 13
+    },
+    {
+     "date": "2026-11-23",
+     "new": 10
+    },
+    {
+     "date": "2026-11-24",
+     "new": 3
+    },
+    {
+     "date": "2026-11-25",
+     "new": 11
+    },
+    {
+     "date": "2026-11-26",
+     "new": 18
+    },
+    {
+     "date": "2026-11-27",
+     "new": 9
+    },
+    {
+     "date": "2026-11-28",
+     "new": 15
+    },
+    {
+     "date": "2026-11-29",
+     "new": 14
+    }
+   ],
+   "areas_30d": [
+    {
+     "name_fa": "واندسبک",
+     "name": "واندسبک",
+     "n": 7,
+     "median_room": null
+    }
+   ],
+   "by_weekday": [
+    11,
+    3,
+    12,
+    17,
+    11,
+    18,
+    19
+   ],
+   "with_photo_share": 0.009,
+   "furnished_share": 0.406
+  },
+  {
+   "slug": "cologne",
+   "name_fa": "کلن",
+   "name_en": "Cologne",
+   "country": "DE",
+   "currency": "EUR",
+   "live": {
+    "offers": 75,
+    "wanted": 89
+   },
+   "new_24h": 3,
+   "new_7d": 34,
+   "new_30d": 73,
+   "medians_30d": [
+    {
+     "type": "room",
+     "n": 14,
+     "median": 520,
+     "p25": 500,
+     "p75": 650
+    },
+    {
+     "type": "studio",
+     "n": 7,
+     "median": null,
+     "p25": null,
+     "p75": null
+    },
+    {
+     "type": "basement",
+     "n": 0,
+     "median": null,
+     "p25": null,
+     "p75": null
+    },
+    {
+     "type": "apartment",
+     "n": 34,
+     "median": 1000,
+     "p25": 800,
+     "p75": 1240
+    },
+    {
+     "type": "house",
+     "n": 1,
+     "median": null,
+     "p25": null,
+     "p75": null
+    }
+   ],
+   "weekly": [
+    {
+     "week_start": "2026-11-02",
+     "new": 6,
+     "new_wanted": 2,
+     "medians": [
+      {
+       "type": "room",
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 2,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-09",
+     "new": 7,
+     "new_wanted": 25,
+     "medians": [
+      {
+       "type": "room",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 6,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-16",
+     "new": 24,
+     "new_wanted": 32,
+     "medians": [
+      {
+       "type": "room",
+       "n": 5,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 5,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 8,
+       "median": 965
+      },
+      {
+       "type": "house",
+       "n": 1,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-23",
+     "new": 35,
+     "new_wanted": 23,
+     "medians": [
+      {
+       "type": "room",
+       "n": 7,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 17,
+       "median": 900
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    },
+    {
+     "week_start": "2026-11-30",
+     "new": 1,
+     "new_wanted": 2,
+     "medians": [
+      {
+       "type": "room",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "studio",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "basement",
+       "n": 0,
+       "median": null
+      },
+      {
+       "type": "apartment",
+       "n": 1,
+       "median": null
+      },
+      {
+       "type": "house",
+       "n": 0,
+       "median": null
+      }
+     ]
+    }
+   ],
+   "daily": [
+    {
+     "date": "2026-11-02",
+     "new": 2
+    },
+    {
+     "date": "2026-11-03",
+     "new": 0
+    },
+    {
+     "date": "2026-11-04",
+     "new": 0
+    },
+    {
+     "date": "2026-11-05",
+     "new": 4
+    },
+    {
+     "date": "2026-11-06",
+     "new": 0
+    },
+    {
+     "date": "2026-11-07",
+     "new": 2
+    },
+    {
+     "date": "2026-11-08",
+     "new": 0
+    },
+    {
+     "date": "2026-11-09",
+     "new": 5
+    },
+    {
+     "date": "2026-11-10",
+     "new": 1
+    },
+    {
+     "date": "2026-11-11",
+     "new": 7
+    },
+    {
+     "date": "2026-11-12",
+     "new": 5
+    },
+    {
+     "date": "2026-11-13",
+     "new": 6
+    },
+    {
+     "date": "2026-11-14",
+     "new": 4
+    },
+    {
+     "date": "2026-11-15",
+     "new": 4
     },
     {
      "date": "2026-11-16",
@@ -1366,282 +1985,74 @@
     },
     {
      "date": "2026-11-20",
-     "new": 6
+     "new": 7
     },
     {
      "date": "2026-11-21",
-     "new": 5
+     "new": 4
+    },
+    {
+     "date": "2026-11-22",
+     "new": 9
+    },
+    {
+     "date": "2026-11-23",
+     "new": 10
+    },
+    {
+     "date": "2026-11-24",
+     "new": 6
+    },
+    {
+     "date": "2026-11-25",
+     "new": 6
+    },
+    {
+     "date": "2026-11-26",
+     "new": 12
+    },
+    {
+     "date": "2026-11-27",
+     "new": 12
+    },
+    {
+     "date": "2026-11-28",
+     "new": 8
+    },
+    {
+     "date": "2026-11-29",
+     "new": 4
     }
    ],
    "areas_30d": [
     {
-     "name": "Porz",
-     "n": 9,
-     "median_room": null
-    },
-    {
-     "name": "Weiden",
-     "n": 8,
+     "name_fa": "وایدن",
+     "name": "وایدن",
+     "n": 6,
      "median_room": null
     }
    ],
    "by_weekday": [
-    33,
-    36,
-    40,
-    44,
-    30,
-    34,
-    35
+    13,
+    10,
+    7,
+    16,
+    12,
+    9,
+    6
    ],
-   "with_photo_share": 0.022,
-   "furnished_share": 0.4
+   "with_photo_share": 0.053,
+   "furnished_share": 0.44
   }
  ],
  "courier": {
-  "live_trips": 78,
-  "live_requests": 11,
-  "routes_30d": [
-   {
-    "from": "Dusseldorf",
-    "to": "Isfahan",
-    "trips": 19,
-    "requests": 0
-   },
-   {
-    "from": "Toronto",
-    "to": "Tehran",
-    "trips": 2,
-    "requests": 7
-   },
-   {
-    "from": "Los Angeles",
-    "to": "Tehran",
-    "trips": 3,
-    "requests": 3
-   },
-   {
-    "from": "Hanover",
-    "to": "Tehran",
-    "trips": 4,
-    "requests": 1
-   },
-   {
-    "from": "Berlin",
-    "to": "Tehran",
-    "trips": 4,
-    "requests": 0
-   },
-   {
-    "from": "Istanbul",
-    "to": "Tehran",
-    "trips": 3,
-    "requests": 0
-   },
-   {
-    "from": "Tehran",
-    "to": "Berlin",
-    "trips": 3,
-    "requests": 0
-   },
-   {
-    "from": "Tehran",
-    "to": "Istanbul",
-    "trips": 3,
-    "requests": 0
-   },
-   {
-    "from": "Tehran",
-    "to": "Los Angeles",
-    "trips": 3,
-    "requests": 0
-   },
-   {
-    "from": "Toronto",
-    "to": "Istanbul",
-    "trips": 1,
-    "requests": 2
-   },
-   {
-    "from": "Berlin",
-    "to": "Isfahan",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Berlin",
-    "to": "Mashhad",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Cologne",
-    "to": "Isfahan",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Cologne",
-    "to": "Tehran",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Dusseldorf",
-    "to": "Tehran",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Frankfurt",
-    "to": "Tehran",
-    "trips": 1,
-    "requests": 1
-   },
-   {
-    "from": "Hamburg",
-    "to": "Tabriz",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Hanover",
-    "to": "Shiraz",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Istanbul",
-    "to": "Dusseldorf",
-    "trips": 2,
-    "requests": 0
-   },
-   {
-    "from": "Munich",
-    "to": "Shiraz",
-    "trips": 2,
-    "requests": 0
-   }
-  ],
-  "weekly": [
-   {
-    "week_start": "2026-11-02",
-    "trips": 8,
-    "requests": 5
-   },
-   {
-    "week_start": "2026-11-09",
-    "trips": 35,
-    "requests": 4
-   }
-  ],
-  "daily": [
-   {
-    "date": "2026-11-02",
-    "trips": 0,
-    "requests": 1
-   },
-   {
-    "date": "2026-11-03",
-    "trips": 0,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-04",
-    "trips": 0,
-    "requests": 1
-   },
-   {
-    "date": "2026-11-05",
-    "trips": 1,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-06",
-    "trips": 1,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-07",
-    "trips": 3,
-    "requests": 1
-   },
-   {
-    "date": "2026-11-08",
-    "trips": 3,
-    "requests": 2
-   },
-   {
-    "date": "2026-11-09",
-    "trips": 3,
-    "requests": 1
-   },
-   {
-    "date": "2026-11-10",
-    "trips": 14,
-    "requests": 1
-   },
-   {
-    "date": "2026-11-11",
-    "trips": 5,
-    "requests": 1
-   },
-   {
-    "date": "2026-11-12",
-    "trips": 7,
-    "requests": 1
-   },
-   {
-    "date": "2026-11-13",
-    "trips": 0,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-14",
-    "trips": 0,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-15",
-    "trips": 6,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-16",
-    "trips": 9,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-17",
-    "trips": 9,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-18",
-    "trips": 5,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-19",
-    "trips": 8,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-20",
-    "trips": 4,
-    "requests": 0
-   },
-   {
-    "date": "2026-11-21",
-    "trips": 7,
-    "requests": 2
-   }
-  ]
+  "live_trips": null,
+  "live_requests": null,
+  "routes_30d": []
  },
  "totals": {
-  "sources_read": 58,
-  "posts_reviewed_30d": 90670,
-  "listings_live": 1678
- },
- "source": "endpoint"
+  "sources_read": null,
+  "posts_reviewed_30d": null,
+  "listings_live": 1603
+ }
 }

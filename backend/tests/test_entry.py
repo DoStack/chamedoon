@@ -215,6 +215,7 @@ class GrowthWeekTests(TestCase):
         HomeEntry.objects.create(telegram_user_id=94004, start_param="", source="direct")
         from home.management.commands.growth_week import weeks
 
+        cache.clear()  # the team list is cached for five minutes; the /starts above filled it before 94004 joined
         this_week = weeks(1, team=False)[0]
         self.assertEqual((this_week["people"], this_week["new"], this_week["returning"]), (3, 2, 1))
         self.assertEqual((this_week["bot"], this_week["bot_new"], this_week["app"], this_week["app_new"]), (2, 2, 1, 0))
