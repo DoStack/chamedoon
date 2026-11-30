@@ -253,6 +253,26 @@ Sources are seeded by migration: Germany and Canada, each with a few channels sw
 - **Run now** (`/admin/ops/run/`): one button per cron job: courier market extract, convert and publish; outreach build; the housing job and each of its steps (read, review, photos, read photos, post, alerts). Each runs the same function as its cron inside the admin request (housing steps get a 240 s budget) and shows the JSON result. POST with CSRF, staff only. Switches still apply. Code: `backend/api/admin_ops.py`.
 - **Numbers by city** (`/admin/ops/numbers/`): per city, per UTC day, last 14 days: housing listings accepted, housing posts to channels, alerts saved, courier requests (by origin city) and courier matches (by the demand's origin city). Plain tables, busiest cities first, the rest folded into one row after 30.
 
+## Where people come from (home/entry.py)
+
+- Every housing-bot `/start` in a private chat writes `users_botstart` (`bot=housing`, `payload`, `source`) and sets the
+  user's `first_started_at` / `last_started_at` / `start_count`. Courier-bot rows keep `bot=courier`. Before 2026-11-30
+  the housing bot wrote nothing (only the courier webhook called `record_bot_start`).
+- Every Mini App sign-in (`/api/v1/auth/exchange/`) writes one `home_homeentry` row (30-minute repeat window) with the
+  signed `start_param`, its `source` and city; `first_open` = the person was not in `users_user` yet.
+- `source_of` tags: `direct`, `dg wk mo deal cc`, `ch<city>`/`ch<cc>` (channel posts), `a-<code>` (adminyar), `o`
+  (outreach), `share`, `site` (website), `alert`, `bot`, `nosrc` (old untagged links), `board`, `courier`, `other`.
+  Every published link carries one: channel alert/search buttons use `_src-ch…`, website buttons `start=site` or
+  `_src-site`. Routing ignores `_src-` parts (`deeplink.strip_source`).
+- PostHog: `bot_start` / `app_entry` events; person `initial_src`, `initial_city`, `initial_via` (set once), `last_src`,
+  `is_team`. Team = `User.is_team` (Admin), adminyar team accounts and admins, `PULSE_TEAM_USERNAMES` (`users/team.py`).
+  Cohort 689777 «Internal / Test users» (the project's test-account filter) matches `is_team = true`; after changing
+  the team run `python manage.py team_to_posthog`.
+- Weekly numbers: `python manage.py growth_week [--weeks N] [--team]` (read only): people = new + returning, bot vs Mini
+  App, new by source, opens by source. On the VPS: `sudo docker exec chamedoon-web python manage.py growth_week`.
+- Not backfilled: PostHog housing-bot events start 2026-11-04 and are not `/start`; history before 2026-11-30 is in
+  PostHog only (`bot_command`/`bot_button`/`bot_message`, `initial_src` empty for those persons).
+
 ## Not built yet
 
 Saved (bookmarked) listings in the Mini App, editing a post when the listing expires, freshness checks against the source (edited or deleted messages), matching wanted posts to offers, photo-only posts (an album with no text anywhere), and video or voice posts.
