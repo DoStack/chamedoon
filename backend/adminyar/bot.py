@@ -11,8 +11,9 @@ import urllib.request
 
 from django.utils import timezone
 
-from adminyar import attribution, conf, listings, posts, tasks
-from adminyar.models import AdminRole, AdminUser, AuditLog
+from adminyar import attribution, conf, forwards, listings, posts, report, tasks
+from adminyar.models import AdminRole, AdminUser, AuditLog, TargetGroup
+from home.models import HomeChannel
 from home.bot import BotError, call
 from home.models import HomeListing
 
@@ -24,8 +25,9 @@ LISTINGS = "🏠 آگهی‌های یک نفر"
 LIMITED = "⛔ اکانت محدود شد"
 MY_DAY = "📊 امروز من"
 READY = "📚 پست‌های آماده"
+FORWARD = "📌 فوروارد در گروه"
 
-MENU_ROWS = [[NEXT_PERSON, READY], [PHOTOS, LISTINGS], [LIMITED, MY_DAY]]
+MENU_ROWS = [[NEXT_PERSON, READY], [FORWARD, MY_DAY], [PHOTOS, LISTINGS], [LIMITED]]
 KEYBOARD = {"keyboard": [[{"text": label} for label in row] for row in MENU_ROWS], "resize_keyboard": True, "is_persistent": True}
 
 T_HELLO = "سلام {name}. از منوی پایین کار را انتخاب کنید."
@@ -64,6 +66,20 @@ T_READY_PLACE = "کدام شهر؟"
 T_READY_NONE = "هنوز پستی در این دسته منتشر نشده."
 T_READY_GONE = "این پست دیگر در دسترس نیست. از منو دوباره شروع کنید."
 T_READY_FWD_FAIL = "فوروارد از کانال نشد. از لینک بالا پست را باز کنید و از همان‌جا فوروارد کنید."
+T_FWD_GROUP = "کدوم گروه؟ از دکمه‌ها انتخاب کنید، یا آیدی یا لینک گروه جدید را بفرستید (مثلا @group یا t.me/group)."
+T_FWD_BAD_GROUP = "این آیدی یا لینک گروه نیست. مثل @group یا t.me/group بفرستید. برای گروه خصوصی، لینک یک پیام همان گروه را بفرستید."
+T_FWD_CITY = "این گروه بیشتر برای کدوم شهر است؟ پست‌های کانال همان شهر را آنجا فوروارد می‌کنیم."
+T_FWD_CARD = (
+    "گروه: {group}\n\n"
+    "۱. یک پست از کانال {place} را در این گروه فوروارد کنید (از «📚 پست‌های آماده» یا مستقیم از کانال). فقط فوروارد، بدون هیچ متنی کنارش.\n"
+    "۲. بعد از ارسال، روی پیام فورواردشده در گروه نگه دارید، Copy Link را بزنید و لینک را همین‌جا بفرستید."
+)
+T_FWD_BUSY = "\n\n⏳ {ago} پیش پستی از همین کانال در {other} فوروارد شده. اگر می‌شود، {left} دیگر یا برای گروه شهر دیگری بفرستید؛ وگرنه نتیجه این دو گروه از هم جدا نمی‌شود."
+T_FWD_BAD_LINK = "این لینک پیام نیست. روی پیام فورواردشده در گروه نگه دارید، Copy Link را بزنید و همان را بفرستید (مثل t.me/group/123)."
+T_FWD_OTHER_GROUP = "این لینک مال گروه دیگری است ({got}). اگر در آن گروه فوروارد کردید، اول از «📌 فوروارد در گروه» همان گروه را انتخاب کنید."
+T_FWD_DONE = "✅ ثبت شد · {group}\nفردا نتیجه را برایتان می‌فرستم: پیام هنوز هست یا نه، ویوی پست چقدر رفت بالا، و حدود چند نفر بعدش آمدند."
+T_FWD_AGAIN = "این فوروارد قبلا ثبت شده بود. ✅"
+T_FWD_NO_CHANNEL = "کانال‌های شهر هنوز تنظیم نشده‌اند. به محمد خبر بدهید."
 B_SEND_ME = "📤 بفرست برای من"
 B_OPEN = "🔗 باز کردن در کانال"
 RESULT_BUTTONS = [("sent", "ارسال شد"), ("flood", "PEER_FLOOD"), ("notfound", "پیدا نشد"), ("blocked", "بلاک / خطا")]
@@ -152,6 +168,16 @@ class Bot:
             self.state.pop(uid, None)
             self.ready_categories(admin, chat)
             return
+        if text == FORWARD:
+            self.state.pop(uid, None)
+            self.fwd_start(admin, chat)
+            return
+        if text.split()[:1] == ["/groups"] and admin.role == AdminRole.OWNER:
+            self.state.pop(uid, None)
+            period = (text.split() + ["w"])[1][:1]
+            self.log(admin, "groups_report", {"period": period})
+            self.send_html(chat, report.groups_card(period))
+            return
         if text in (LISTINGS, PHOTOS):
             mode = "listings" if text == LISTINGS else "photos"
             self.state[uid] = {"wait": f"{mode}_username"}
@@ -169,6 +195,10 @@ class Bot:
             self.pick_listing(admin, chat, text)
         elif wait == "photos_link":
             self.from_link(admin, chat, text)
+        elif wait == "fwd_group":
+            self.fwd_group_text(admin, chat, text)
+        elif wait == "fwd_link":
+            self.fwd_link(admin, chat, text)
         else:
             self.send(chat, T_USE_MENU)
 
@@ -235,6 +265,9 @@ class Bot:
             return
         if data.startswith("pc:") or data.startswith("pp:") or data.startswith("pf:"):
             self.on_ready(admin, chat, data)
+            return
+        if data.startswith("fg:") or data.startswith("fc:"):
+            self.on_fwd(admin, chat, data)
             return
         if not data.startswith("ph:"):
             return
@@ -307,6 +340,96 @@ class Bot:
                 self.send(chat, T_READY_FWD_FAIL)
                 return
             self.log(admin, "ready_forward", {"ref": rest, "link": item.link}, "forwarded")
+
+    # --- forwards into outside groups (adminyar.forwards) ------------------------
+    def send_html(self, chat_id: int, text: str, markup: dict | None = None) -> None:
+        self.api("sendMessage", {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True, "reply_markup": markup or KEYBOARD})
+
+    def fwd_start(self, admin: AdminUser, chat: int) -> None:
+        self.log(admin, "fwd_open")
+        self.state[admin.telegram_user_id] = {"wait": "fwd_group"}
+        rows = [[{"text": f"{g.label} · {posts.place(g.channel)}"[:60], "callback_data": f"fg:{g.pk}"}] for g in forwards.recent_groups()]
+        self.send(chat, T_FWD_GROUP, {"inline_keyboard": rows} if rows else None)
+
+    def fwd_group_text(self, admin: AdminUser, chat: int, text: str) -> None:
+        ref = forwards.parse_group(text)
+        if ref is None:
+            self.send(chat, T_FWD_BAD_GROUP)
+            return
+        group = forwards.find_group(ref)
+        if group:
+            self.fwd_card(admin, chat, group)
+            return
+        channels = list(HomeChannel.objects.filter(enabled=True).exclude(username="").order_by("country", "city"))
+        if not channels:
+            self.send(chat, T_FWD_NO_CHANNEL)
+            return
+        self.state[admin.telegram_user_id] = {"wait": "fwd_city", "username": ref.username, "chat_id": ref.chat_id}
+        buttons = [{"text": posts.place(c), "callback_data": f"fc:{c.pk}"} for c in channels]
+        self.send(chat, T_FWD_CITY, {"inline_keyboard": [buttons[i : i + 3] for i in range(0, len(buttons), 3)]})
+
+    def on_fwd(self, admin: AdminUser, chat: int, data: str) -> None:
+        kind, _, rest = data.partition(":")
+        if not rest.isdigit():
+            return
+        if kind == "fg":
+            group = TargetGroup.objects.select_related("channel").filter(pk=int(rest)).first()
+            if group is None:
+                self.send(chat, T_GONE)
+                return
+            self.fwd_card(admin, chat, group)
+            return
+        state = self.state.get(admin.telegram_user_id, {})
+        channel = HomeChannel.objects.filter(pk=int(rest)).first()
+        if state.get("wait") != "fwd_city" or channel is None:
+            self.send(chat, T_GONE)
+            return
+        ref = forwards.MessageRef(username=state.get("username") or "", chat_id=state.get("chat_id"))
+        group = forwards.create_group(ref, channel, admin)
+        self.log(admin, "fwd_group_new", {"group": group.pk, "username": group.username, "chat_id": group.chat_id})
+        self.fwd_card(admin, chat, group)
+
+    def fwd_card(self, admin: AdminUser, chat: int, group: TargetGroup) -> None:
+        import html
+
+        self.state[admin.telegram_user_id] = {"wait": "fwd_link", "group": group.pk}
+        self.log(admin, "fwd_card", {"group": group.pk})
+        text = T_FWD_CARD.format(group=html.escape(group.label), place=html.escape(posts.place(group.channel)))
+        busy = forwards.recent_forward(group.channel)
+        if busy and busy.group_id != group.pk:
+            ago = timezone.now() - busy.posted_at
+            left = forwards.SPACING - ago
+            text += T_FWD_BUSY.format(ago=self._span(ago), other=html.escape(busy.group.label), left=self._span(left))
+        self.send_html(chat, text)
+
+    @staticmethod
+    def _span(delta) -> str:
+        minutes = max(1, int(delta.total_seconds() // 60))
+        return f"{posts.fa(minutes // 60)} ساعت" if minutes >= 60 else f"{posts.fa(minutes)} دقیقه"
+
+    def fwd_link(self, admin: AdminUser, chat: int, text: str) -> None:
+        state = self.state.get(admin.telegram_user_id, {})
+        group = TargetGroup.objects.filter(pk=state.get("group")).first()
+        ref = forwards.parse_message_link(text)
+        if group is None:
+            self.send(chat, T_GONE)
+            return
+        if ref is None:
+            self.send(chat, T_FWD_BAD_LINK)
+            return
+        if group.username and ref.username and ref.username.lower() != group.username.lower():
+            self.send(chat, T_FWD_OTHER_GROUP.format(got="@" + ref.username))
+            return
+        if ref.chat_id and group.chat_id and ref.chat_id != group.chat_id:
+            self.send(chat, T_FWD_OTHER_GROUP.format(got=f"c/{ref.chat_id}"))
+            return
+        if ref.chat_id and not group.chat_id:
+            group.chat_id = ref.chat_id
+            group.save(update_fields=["chat_id"])
+        row, created = forwards.record_forward(group, ref.message_id, admin)
+        self.log(admin, "fwd_logged", {"group": group.pk, "message": ref.message_id}, "new" if created else "again")
+        self.state.pop(admin.telegram_user_id, None)
+        self.send(chat, T_FWD_DONE.format(group=group.label) if created else T_FWD_AGAIN)
 
     # --- next person / result / limited / my day ---------------------------
     def _local(self, when) -> str:

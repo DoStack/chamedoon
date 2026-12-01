@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from django import forms
 
-from adminyar.models import AdminInvite, AdminTouch, AdminUser, AuditLog, ReadyPost
+from adminyar.models import AdminInvite, AdminTouch, AdminUser, AuditLog, ChannelAdminEvent, ChannelDayStats, ForwardLog, ReadyPost, TargetGroup
 from adminyar.posts import blocked
 
 
@@ -66,6 +66,44 @@ class AdminInviteAdmin(admin.ModelAdmin):
     list_display = ("admin_user", "channel", "link", "name", "created_at")
     list_filter = ("admin_user",)
     readonly_fields = ("admin_user", "channel", "link", "name", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(TargetGroup)
+class TargetGroupAdmin(admin.ModelAdmin):
+    list_display = ("username", "chat_id", "title", "channel", "created_by", "created_at")
+    search_fields = ("username", "title")
+    readonly_fields = ("created_by", "created_at")
+
+
+@admin.register(ForwardLog)
+class ForwardLogAdmin(admin.ModelAdmin):
+    list_display = ("posted_at", "group", "admin_user", "channel", "channel_message_id", "views_start", "views_24h", "views_48h", "alive", "check_note")
+    list_filter = ("source", "alive", "admin_user")
+    search_fields = ("group__username", "group__title")
+    readonly_fields = [f.name for f in ForwardLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(ChannelAdminEvent)
+class ChannelAdminEventAdmin(admin.ModelAdmin):
+    list_display = ("date", "channel", "kind", "invite_title", "telegram_user_id")
+    list_filter = ("channel", "kind")
+    readonly_fields = [f.name for f in ChannelAdminEvent._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(ChannelDayStats)
+class ChannelDayStatsAdmin(admin.ModelAdmin):
+    list_display = ("day", "channel", "views_by_source", "new_followers_by_source", "joined", "left")
+    list_filter = ("channel",)
+    readonly_fields = [f.name for f in ChannelDayStats._meta.fields]
 
     def has_add_permission(self, request):
         return False

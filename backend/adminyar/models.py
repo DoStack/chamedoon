@@ -119,3 +119,115 @@ class AdminInvite(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} {self.link}"
+
+
+# --- forwards into outside groups (projects/chamedoon/exec/FORWARD-ATTRIBUTION-PROPOSAL-2026-12-01.md) ----------
+class TargetGroup(models.Model):
+    """An outside Telegram group our admins forward channel posts into (only the forward, no extra message)."""
+
+    username = models.CharField(max_length=64, blank=True, db_index=True, help_text="Public username without @; blank for a private group.")
+    chat_id = models.BigIntegerField(null=True, blank=True, help_text="Internal id of a private group (from a t.me/c/<id>/<msg> link).")
+    title = models.CharField(max_length=128, blank=True)
+    channel = models.ForeignKey("home.HomeChannel", on_delete=models.PROTECT, related_name="+", help_text="Our channel whose posts go there (its city).")
+    created_by = models.ForeignKey(AdminUser, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["username"]
+
+    def __str__(self) -> str:
+        return self.label
+
+    @property
+    def label(self) -> str:
+        return f"@{self.username}" if self.username else (self.title or f"c/{self.chat_id}")
+
+
+class ForwardLog(models.Model):
+    """One forward of a channel post into an outside group, as the admin reported it (message link) or an agent ran it.
+    Views: the forwarded copy shows the channel post's own counter, so the numbers are the post's views at that time."""
+
+    group = models.ForeignKey(TargetGroup, on_delete=models.CASCADE, related_name="forwards")
+    group_message_id = models.BigIntegerField()
+    admin_user = models.ForeignKey(AdminUser, null=True, blank=True, on_delete=models.SET_NULL, related_name="forwards")
+    account = models.CharField(max_length=32, blank=True, help_text="Team account that sent it, when known.")
+    source = models.CharField(max_length=8, default="human", help_text="human (adminyar) or agent (missions).")
+    channel = models.ForeignKey("home.HomeChannel", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="Channel of the forwarded post (read from the message).")
+    channel_message_id = models.BigIntegerField(null=True, blank=True)
+    posted_at = models.DateTimeField(db_index=True)
+    views_start = models.PositiveIntegerField(null=True, blank=True, help_text="Post views when the forward was first read.")
+    views_start_at = models.DateTimeField(null=True, blank=True)
+    views_24h = models.PositiveIntegerField(null=True, blank=True)
+    views_48h = models.PositiveIntegerField(null=True, blank=True)
+    alive = models.BooleanField(null=True, blank=True, help_text="Still in the group at the last check; None: not checked or not readable.")
+    checked_at = models.DateTimeField(null=True, blank=True)
+    check_note = models.CharField(max_length=120, blank=True)
+    reported_at = models.DateTimeField(null=True, blank=True, help_text="When the admin got the 24 h result.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-posted_at"]
+        constraints = [models.UniqueConstraint(fields=["group", "group_message_id"], name="adminyar_forward_once")]
+
+    def __str__(self) -> str:
+        return f"{self.group.code} #{self.group_message_id}"
+
+    @property
+    def link(self) -> str:
+        g = self.group
+        return f"https://t.me/{g.username}/{self.group_message_id}" if g.username else f"https://t.me/c/{g.chat_id}/{self.group_message_id}"
+
+
+# --- our own copy of Telegram channel data (Telegram keeps the admin log only 48 h) ---------------------------------
+class ChannelAdminEvent(models.Model):
+    """One admin-log event of our channel: join, leave, join by invite link, post deleted or edited."""
+
+    channel = models.ForeignKey("home.HomeChannel", on_delete=models.CASCADE, related_name="+")
+    event_id = models.BigIntegerField()
+    date = models.DateTimeField(db_index=True)
+    kind = models.CharField(max_length=48, db_index=True)
+    telegram_user_id = models.BigIntegerField(null=True, blank=True, help_text="The member (joins/leaves) or the admin who acted.")
+    invite_title = models.CharField(max_length=64, blank=True, help_text="Name of the invite link used to join, e.g. g:hamburg3.")
+    invite_link = models.CharField(max_length=128, blank=True)
+    message_id = models.BigIntegerField(null=True, blank=True)
+    captured_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date"]
+        constraints = [models.UniqueConstraint(fields=["channel", "event_id"], name="adminyar_adminevent_once")]
+
+    def __str__(self) -> str:
+        return f"{self.channel_id} {self.kind} {self.date:%Y-%m-%d %H:%M}"
+
+
+class ChannelDayStats(models.Model):
+    """One day of Telegram's channel statistics graphs, kept so the history outlives Telegram's window."""
+
+    channel = models.ForeignKey("home.HomeChannel", on_delete=models.CASCADE, related_name="+")
+    day = models.DateField(db_index=True)
+    views_by_source = models.JSONField(default=dict, blank=True, help_text='e.g. {"Groups": 40, "Followers": 25}')
+    new_followers_by_source = models.JSONField(default=dict, blank=True)
+    joined = models.IntegerField(null=True, blank=True)
+    left = models.IntegerField(null=True, blank=True)
+    captured_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-day"]
+        constraints = [models.UniqueConstraint(fields=["channel", "day"], name="adminyar_channelday_once")]
+
+    def __str__(self) -> str:
+        return f"{self.channel_id} {self.day}"
+
+
+class PostViewSnapshot(models.Model):
+    """Views and forwards of one channel post at one time. A row is written only when the numbers changed."""
+
+    channel = models.ForeignKey("home.HomeChannel", on_delete=models.CASCADE, related_name="+")
+    message_id = models.BigIntegerField()
+    views = models.PositiveIntegerField()
+    forwards = models.PositiveIntegerField(default=0)
+    at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["-at"]
+        indexes = [models.Index(fields=["channel", "message_id", "at"], name="adminyar_snap_post_at")]
