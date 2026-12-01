@@ -363,6 +363,32 @@ def search(alert: HomeAlert, *, limit: int = 300, days: int = SEARCH_DAYS) -> li
     return found
 
 
+# A rent this low a month is a bed, a per-night price read as monthly, or a typo: never shown as a fit (rule 207).
+PROVABLE_MIN_MONTHLY = Decimal("150")
+
+
+def provable_matches(alert: HomeAlert, *, limit: int = 3, days: int = 14) -> list[HomeListing]:
+    """The offers that provably fit a seeker, best first: `matches` plus a known monthly price at or under the
+    budget (never above, never unknown, never under PROVABLE_MIN_MONTHLY), a known type that fits, the same currency
+    and their stated area. Used where we name listings to a person (outreach v2 matching), so nothing is guessed."""
+    found = []
+    for listing in search(alert, limit=200, days=days):
+        price = monthly_price(listing)
+        if price is None or listing.price_period not in ("", "month") or price < PROVABLE_MIN_MONTHLY:
+            continue
+        if alert.max_price and price > alert.max_price:
+            continue
+        if alert.currency and listing.price_currency != alert.currency:
+            continue
+        kind = physical_type(listing)
+        if not kind or (alert.property_types and not type_fits(alert.property_types, listing)):
+            continue
+        found.append(listing)
+        if len(found) >= limit:
+            break
+    return found
+
+
 def common_areas(country: str, city: str, *, limit: int = 8, days: int = SEARCH_DAYS) -> list[tuple[str, str, int]]:
     """The neighbourhoods with the most listings in a metro lately: (label, value, count), most first.
 

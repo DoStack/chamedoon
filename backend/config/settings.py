@@ -386,7 +386,7 @@ MARKET_LLM_RETRY_HOURS = int(os.environ.get("MARKET_LLM_RETRY_HOURS", "6") or "6
 # Off unless someone says otherwise: the admin row (Outreach settings) is the switch Mohammad uses.
 OUTREACH_ENABLED = os.environ.get("OUTREACH_ENABLED", "false").lower() in {"1", "true", "yes"}
 OUTREACH_SENDING_ENABLED = os.environ.get("OUTREACH_SENDING_ENABLED", "false").lower() in {"1", "true", "yes"}
-OUTREACH_ENABLED_KINDS = os.environ.get("OUTREACH_ENABLED_KINDS", "S1,S1B,S2,P1,P1Q").strip()
+OUTREACH_ENABLED_KINDS = os.environ.get("OUTREACH_ENABLED_KINDS", "S1,S1B,P1,P1Q").strip()
 OUTREACH_VERCEL_SENDER = os.environ.get("OUTREACH_VERCEL_SENDER", "false").lower() in {"1", "true", "yes"}
 OUTREACH_SERVICE_SECRET = os.environ.get("OUTREACH_SERVICE_SECRET", "").strip()
 # Fallback when OUTREACH_SERVICE_SECRET is unset: SHA-256 of the worker's secret. Only the hash is public.

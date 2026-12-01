@@ -140,7 +140,8 @@ def build(result, *, now: datetime | None = None, dry_run: bool = False) -> None
         offers = list(owned_listings(telegram_id).filter(status=ListingStatus.ACTIVE, kind=ListingKind.OFFER))
         for listing in offers:
             plan = None
-            if _p5_due(listing, now) and not superseded(listing, offers):
+            # P5 is switched on by name only (review 2026-12-01 §7.8: 0 of 7 answered).
+            if OutreachKind.P5 in conf.enabled_kinds() and _p5_due(listing, now) and not superseded(listing, offers):
                 plan = (OutreachKind.P5, None)
             elif not _recent(listing, OutreachKind.P3, now - P3_EVERY):
                 numbers = _p3_numbers(listing, telegram_id, now)

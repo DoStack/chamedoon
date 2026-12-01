@@ -13,8 +13,9 @@ from django.conf import settings
 
 from outreach.models import OutreachAccount, OutreachKind, OutreachSettings
 
-# Wave 1 and 2. P6 and the courier models exist but are switched on by name.
-DEFAULT_KINDS = "S1,S1B,S2,P1,P1Q"
+# Wave 1 and 2. P6 and the courier models exist but are switched on by name. P5 and S2 stay in the code but are off by
+# default: 0 of 7 P5 got a reply and no S2 person came in (outreach review 2026-12-01 §7.8, approved by Mohammad).
+DEFAULT_KINDS = "S1,S1B,P1,P1Q"
 
 
 def row() -> OutreachSettings:
@@ -87,6 +88,36 @@ def auto_queue() -> bool:
 
 def agent_enabled() -> bool:
     return bool(row().agent_enabled)
+
+
+# ---------------------------------------------------------------- outreach v2 (review 2026-12-01, approved by Mohammad)
+# Each part is switched on by name in the OUTREACH_V2 environment value (comma separated), so nothing changes in
+# production until it is named there. Guardrail 2: dry run, Mohammad sees it, his yes, then the name goes in.
+V2_PARTS = {
+    "replies",  # replies v2: R1-R8, U1-U17 (REVIEW-2026-11-27 §4-§6)
+    "first",  # first messages v2 (§5): persona name and one phrase that says what Chamedoon is
+    "seeker_first",  # at least half of each account's cold DMs go to wanted posts, Germany first
+    "matching",  # seekers get their top 3 provable matches and the alert
+    "build_cap",  # the builder makes at most 2x today's caps, ranked by source and freshness
+    "warm",  # one warm follow-up 24 h after a reply with no open and no bot start
+    "value_card",  # the second message: one image and one link with its preview on top
+}
+
+
+def v2_parts() -> set[str]:
+    import os
+
+    raw = getattr(settings, "OUTREACH_V2", None)
+    if raw is None:
+        raw = os.environ.get("OUTREACH_V2", "")
+    wanted = {part.strip().lower() for part in str(raw or "").split(",") if part.strip()}
+    if "all" in wanted:
+        return set(V2_PARTS)
+    return wanted & V2_PARTS
+
+
+def v2(part: str) -> bool:
+    return part in v2_parts()
 
 
 def operator_ids() -> set[int]:

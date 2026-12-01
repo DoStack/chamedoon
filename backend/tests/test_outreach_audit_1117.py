@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.test import override_settings
 from django.utils import timezone
 
 from home.models import HomeListing
@@ -146,6 +147,8 @@ class Audit20261117LastSentTests(AgentTestCase):
         self.assertEqual(self.account.last_sent_at, real)
 
 
+# P5 is off by default since the 2026-12-01 review; these tests switch it on by name.
+@override_settings(OUTREACH_ENABLED_KINDS="S1,S1B,S2,P1,P1Q,P5,P6")
 class Audit20261117P5RepostTests(HousingOutreachTestCase):
     def setUp(self) -> None:
         super().setUp()

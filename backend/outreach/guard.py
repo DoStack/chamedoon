@@ -39,11 +39,16 @@ def _same(a: str, b: str) -> bool:
 SMALL_COUNT = re.compile(r"(?<![\d۰-۹٠-٩.,/])[0-2۰-۲٠-٢]\s*(?:نفر|بازدید|بار(?=\s|$)|تا(?=\s|$)|درخواست|پیام|آگهی)")
 
 
-def check(text: str, *, earlier: list[str] | None = None) -> str:
-    """The text as it may go out, or `Blocked`. `earlier` are the texts already sent in this chat."""
+def check(text: str, *, earlier: list[str] | None = None, bare_url: bool = False) -> str:
+    """The text as it may go out, or `Blocked`. `earlier` are the texts already sent in this chat.
+
+    `bare_url`: they asked for the link alone, with no Persian words around it (replies v2, U11): one URL and nothing
+    else passes; anything more is checked as usual."""
     cleaned = no_emoji(plain_links(text or ""))
     if not cleaned.strip():
         raise Blocked("empty")
+    if bare_url and URL.fullmatch(cleaned.strip()):
+        return cleaned.strip()
     words = URL.sub("", cleaned)
     if not PERSIAN.search(words) or len(LATIN.findall(words)) > len(PERSIAN.findall(words)):
         raise Blocked("not_persian")
