@@ -181,3 +181,14 @@ a.rowlink{color:inherit;text-decoration:none}
 .dr-quick{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .dr-pop .primary{grid-column:1/-1}
 @media (max-width:760px){.range{width:100%;position:relative}.dr{position:static}.dr-pop{left:0;right:0;width:auto}}
+/* promo page: Persian, right to left */
+.fa{direction:rtl;font-family:Vazirmatn,var(--sans),Tahoma,sans-serif}
+.fa th,.fa td{text-align:right}
+.fa .num{unicode-bidi:isolate}
+.fa .ch{direction:ltr}
+.tag{display:inline-block;font-size:10.5px;font-weight:600;border-radius:4px;padding:0 5px;margin-inline-start:4px;vertical-align:middle}
+.tag.ex{background:var(--ok-soft);color:var(--ok)}
+.tag.es{background:var(--warn-soft);color:var(--warn)}
+.fa .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.fa .filters select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.fa .note{font-size:12.5px;color:var(--ink2);line-height:1.8}

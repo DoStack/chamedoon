@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="{% static 'pulse/pulse.css' %}">
+{% if page == 'promo' %}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&display=swap">{% endif %}
 </head>
 <body data-refresh="{% if auto_refresh %}1{% else %}0{% endif %}">
 <div class="app">
@@ -20,6 +21,7 @@
     <a href="/admin/pulse/users/" class="{% if page == 'users' or page == 'user' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/></svg>Users</a>
     <a href="/admin/pulse/flows/" class="{% if page == 'flows' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 5h18l-6 7v6l-6 3v-9z"/></svg>Flows</a>
     <a href="/admin/pulse/outreach/" class="{% if page == 'outreach' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Outreach{% if waiting_badge %}<span class="cnt">{{ waiting_badge }}</span>{% endif %}</a>
+    <a href="/admin/pulse/promo/" class="{% if page == 'promo' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg>Promo &amp; admins</a>
     <span class="grp">Supply</span>
     <a href="/admin/pulse/pipeline/" class="{% if page == 'pipeline' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 4h16l-5 8v6l-6 2v-8z"/></svg>Crawler &amp; AI</a>
     <a href="/admin/pulse/posts/" class="{% if page == 'posts' or page == 'post' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Posts</a>

@@ -900,3 +900,56 @@ def health(request):
     }
     charts = {"events": {"type": "hbars", "y": [e["key"] for e in events], "series": [{"name": "Events", "data": [e["n"] for e in events]}], "mono": True, "color": "--s5"}}
     return _render(request, "health.html", "health", "Health", charts, jobs=_jobs(), recent=recent, gaps=gaps)
+
+
+# ---------------------------------------------------------------- promo: forwards into groups, admins, channel posts
+
+
+def _int(raw) -> int | None:
+    try:
+        return int(raw) if raw else None
+    except ValueError:
+        return None
+
+
+@staff_only
+def promo(request):
+    from pulse import promo as p
+
+    w = Window(request)
+    admin_id, channel_id = _int(request.GET.get("admin")), _int(request.GET.get("city"))
+    post_channel = p.default_post_channel(_int(request.GET.get("pch")) or channel_id)
+    days = w.day_list(7)
+    groups = p.group_table(w.start, w.end, admin_id, channel_id)
+    team = p.admin_table(w.start, w.end, admin_id)
+    views_chart, follows_chart, src_totals = p.channel_sources(days, w.start, w.end, channel_id)
+    post_chart, post_rows = p.post_views(days, w.start, w.end, TZ, post_channel)
+    feed = p.feed(w.start, w.end, admin_id, channel_id)
+    for row in feed:
+        row["local"] = _fmt(row["at"].astimezone(TZ))
+        row["shamsi"] = p.shamsi(row["at"].astimezone(TZ))
+    for row in groups:
+        row["last_local"] = _fmt(row["last"].astimezone(TZ)) if row["last"] else ""
+    chans = p.channels()
+    charts = {
+        "fwd-day": p.forwards_by_day(days, w.start, w.end, TZ, admin_id, channel_id),
+        "src-views": views_chart,
+        "src-follows": follows_chart,
+        "post-views": post_chart,
+    }
+    totals = {
+        "forwards": sum(g["forwards"] for g in groups),
+        "gone": sum(g["gone"] for g in groups),
+        "views": sum(g["views"] or 0 for g in groups),
+        "joins": round(sum(g["joins"] for g in groups), 1),
+        "starts": round(sum(g["starts"] for g in groups), 1),
+        "opens": round(sum(g["opens"] for g in groups), 1),
+    }
+    return _render(
+        request, "promo.html", "promo", "Promo · فوروارد و ادمین‌ها", charts,
+        groups=groups, team=team, feed=feed, totals=totals, src=src_totals, posts=post_rows,
+        chans=[(c.pk, p.place(c), c.username) for c in chans], admins=[(a.pk, a.name or a.telegram_user_id) for a in p.admins()],
+        sel_admin=admin_id, sel_city=channel_id, post_channel=post_channel,
+        post_channel_name=next((p.place(c) for c in chans if c.pk == post_channel), ""),
+        fake_members=p.FAKE_SPONSOR_MEMBERS, last_forward=p.last_forward_at(),
+    )
