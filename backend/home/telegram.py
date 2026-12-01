@@ -240,7 +240,7 @@ class HomeHistoryReader(HistoryReader):
         if before:
             kwargs["offset_id"] = int(before)
         messages = await asyncio.wait_for(
-            self._client.get_messages(entity, **kwargs),
+            self._client_for(username).get_messages(entity, **kwargs),
             timeout=PAGE_TIMEOUT_SECONDS,
         )
         rows = []
@@ -259,13 +259,13 @@ class HomeHistoryReader(HistoryReader):
         if entity is None:
             return None
         message = await asyncio.wait_for(
-            self._client.get_messages(entity, ids=int(message_id)), timeout=PAGE_TIMEOUT_SECONDS
+            self._client_for(username).get_messages(entity, ids=int(message_id)), timeout=PAGE_TIMEOUT_SECONDS
         )
         if message is None or not getattr(message, "photo", None):
             return None
         thumb = pick_thumb(message.photo)
         data = await asyncio.wait_for(
-            self._client.download_media(message, file=bytes, thumb=thumb),
+            self._client_for(username).download_media(message, file=bytes, thumb=thumb),
             timeout=DOWNLOAD_TIMEOUT_SECONDS,
         )
         return bytes(data) if data else None

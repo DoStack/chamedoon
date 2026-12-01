@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from datetime import timezone as dt_timezone
 
 from django.conf import settings
@@ -39,6 +40,33 @@ def history_credentials() -> tuple[int, str, str, str] | None:
     outreach_session = (getattr(settings, "OUTREACH_TG_SESSION", "") or "").strip()
     if outreach_id and outreach_hash and outreach_session:
         return outreach_id, outreach_hash, outreach_session, DEVICE_MODEL
+    return None
+
+
+def source_readers() -> dict[str, str]:
+    """Map a source key to the name of the member account that reads it instead of the main reader."""
+    raw = (getattr(settings, "MARKET_SOURCE_READERS", "") or "").strip()
+    readers: dict[str, str] = {}
+    for item in raw.split(","):
+        key, _, name = item.partition(":")
+        key, name = key.strip().lstrip("@"), name.strip().lower()
+        if key and name:
+            readers[key] = name
+    return readers
+
+
+def reader_credentials(name: str) -> tuple[int, str, str] | None:
+    """api id, api hash and session of a named reader, or None when its session is not set."""
+    suffix = name.strip().upper()
+
+    def value(key: str) -> str:
+        return str(getattr(settings, key, "") or os.environ.get(key, "") or "").strip()
+
+    session = value(f"MARKET_TG_SESSION_{suffix}")
+    api_id = int(value(f"MARKET_TG_API_ID_{suffix}") or getattr(settings, "MARKET_TG_API_ID", 0) or 0)
+    api_hash = value(f"MARKET_TG_API_HASH_{suffix}") or (getattr(settings, "MARKET_TG_API_HASH", "") or "").strip()
+    if session and api_id and api_hash:
+        return api_id, api_hash, session
     return None
 
 
@@ -129,16 +157,22 @@ class HistoryReader:
     def __init__(self) -> None:
         self._loop = asyncio.new_event_loop()
         self._client = None
+        # Other member accounts, by reader name, for the sources in MARKET_SOURCE_READERS.
+        self._readers: dict = {}
         self._entities: dict = {}
         self._labels: dict[str, tuple[str, int | None]] = {}
         self._errors: dict[str, str] = {}
         self._opened = False
+        # Invite map read once, outside the event loop: it can come from the database, and Django refuses
+        # database calls from async code (SynchronousOnlyOperation), which broke every group read since 2026-11-11.
+        self._invite_cache: dict[str, str] | None = None
         # Seconds Telegram asked this account to wait (FloodWait), and for which request. Once set, the run reads nothing more:
         # every further call would be refused too, and calling through a wait is what keeps it long.
         self.flood_wait = 0
         self.flood_request = ""
 
     def open(self) -> None:
+        self._invite_cache = self._invites()
         self._loop.run_until_complete(self._open())
         self._opened = True
 
@@ -150,6 +184,7 @@ class HistoryReader:
             logger.exception("Telegram history disconnect failed")
         finally:
             self._client = None
+            self._readers = {}
             if not self._loop.is_closed():
                 self._loop.close()
 
@@ -169,14 +204,27 @@ class HistoryReader:
         entity = await self._entity(username)
         if entity is None:
             raise LookupError(self._errors.get(username) or "source not readable")
-        found = await asyncio.wait_for(self._client.get_messages(entity, ids=list(ids)), timeout=PAGE_TIMEOUT_SECONDS)
+        found = await asyncio.wait_for(self._client_for(username).get_messages(entity, ids=list(ids)), timeout=PAGE_TIMEOUT_SECONDS)
         return list(found)
+
+    def clients(self) -> list:
+        """Every connected client: the main reader first."""
+        return [client for client in (self._client, *self._readers.values()) if client is not None]
+
+    def _client_for(self, username: str):
+        """The client that is a member of this source: its own reader when one is set and connected, else the main one."""
+        name = source_readers().get(username)
+        return self._readers.get(name, self._client) if name else self._client
 
     def chat_id(self, username: str) -> int | None:
         return self._labels.get(username, ("", None))[1]
 
     def _invites(self) -> dict[str, str]:
         return market_invite_sources()
+
+    def _known_invites(self) -> dict[str, str]:
+        """The invite map taken in open(). Async code uses this, never _invites(), which may query the database."""
+        return self._invite_cache if self._invite_cache is not None else self._invites()
 
     async def _open(self) -> None:
         from telethon import TelegramClient
@@ -199,8 +247,47 @@ class HistoryReader:
         await self._client.connect()
         if not await self._client.is_user_authorized():
             raise RuntimeError("telegram session is not authorized")
+        for name in sorted(set(source_readers().values())):
+            await self._open_reader(name)
+
+    async def _open_reader(self, name: str) -> None:
+        """Connect one extra reader. A missing or broken session leaves its sources on the main reader."""
+        from telethon import TelegramClient
+        from telethon.sessions import StringSession
+
+        credentials = reader_credentials(name)
+        if credentials is None:
+            logger.warning("Telegram reader %s has no session (MARKET_TG_SESSION_%s); its sources use the main reader", name, name.upper())
+            return
+        api_id, api_hash, session_value = credentials
+        client = TelegramClient(
+            StringSession(session_value),
+            api_id,
+            api_hash,
+            device_model=MARKET_DEVICE_MODEL,
+            connection_retries=1,
+            retry_delay=1,
+            timeout=8,
+        )
+        try:
+            await client.connect()
+            if not await client.is_user_authorized():
+                raise RuntimeError("session is not authorized")
+        except Exception as exc:
+            logger.error("Telegram reader %s not opened: %s", name, exc)
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
+            return
+        self._readers[name] = client
 
     async def _close(self) -> None:
+        for client in self._readers.values():
+            try:
+                await client.disconnect()
+            except Exception:
+                logger.exception("Telegram reader disconnect failed")
         await self._client.disconnect()
 
     async def _page(self, username: str, before: int | None) -> list | None:
@@ -216,11 +303,11 @@ class HistoryReader:
             try:
                 return await self._read(username, entity, before)
             except Exception as exc:
-                if not _is_private(exc) or username in self._invites():
+                if not _is_private(exc) or username in self._known_invites():
                     raise
                 from telethon.tl.functions.channels import JoinChannelRequest
 
-                await self._client(JoinChannelRequest(entity))
+                await self._client_for(username)(JoinChannelRequest(entity))
                 logger.info("Joined Telegram source @%s", username)
                 return await self._read(username, entity, before)
         except Exception as exc:
@@ -256,7 +343,7 @@ class HistoryReader:
         if before:
             kwargs["offset_id"] = int(before)
         messages = await asyncio.wait_for(
-            self._client.get_messages(entity, **kwargs),
+            self._client_for(username).get_messages(entity, **kwargs),
             timeout=PAGE_TIMEOUT_SECONDS,
         )
         posts = []
@@ -275,13 +362,14 @@ class HistoryReader:
         from telethon.tl.functions.messages import CheckChatInviteRequest, ImportChatInviteRequest
         from telethon.tl.types import Channel, Chat, ChatInviteAlready, User
 
-        invites = self._invites()
+        client = self._client_for(username)
+        invites = self._known_invites()
         if username in invites:
-            checked = await self._client(CheckChatInviteRequest(invites[username]))
+            checked = await client(CheckChatInviteRequest(invites[username]))
             if isinstance(checked, ChatInviteAlready):
                 entity = checked.chat
             else:
-                updates = await self._client(ImportChatInviteRequest(invites[username]))
+                updates = await client(ImportChatInviteRequest(invites[username]))
                 chats = list(getattr(updates, "chats", None) or [])
                 if not chats:
                     self._errors[username] = "join did not return a chat; an admin may need to approve the account"
@@ -289,7 +377,7 @@ class HistoryReader:
                 entity = chats[0]
                 logger.info("Joined Telegram source %s", username)
         else:
-            entity = await self._client.get_entity(username)
+            entity = await client.get_entity(username)
             if isinstance(entity, User):
                 self._errors[username] = "not a group or channel"
                 return None

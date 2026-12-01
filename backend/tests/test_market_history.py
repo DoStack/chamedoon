@@ -5,13 +5,20 @@ from datetime import datetime, timezone as dt_timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from market.ingest import ingest_all_market_channels, ingest_market_channel, market_ingest_usernames
 from market.models import MarketIngestState, MarketPost, MarketRole
 from market.parse import preview_is_members_only
-from market.telegram_history import history_credentials, market_invite_sources, message_to_raw
+from market.telegram_history import (
+    HistoryReader,
+    history_credentials,
+    market_invite_sources,
+    message_to_raw,
+    reader_credentials,
+    source_readers,
+)
 
 
 class MigrationHistoryTests(TestCase):
@@ -172,3 +179,51 @@ class TelegramHistoryTests(TestCase):
         reader.close.assert_called_once()
         self.assertEqual(result["created"], 1)
         self.assertTrue(MarketPost.objects.filter(channel_username="koolbarcanada-group", telegram_message_id=42).exists())
+
+
+class SourceReaderTests(SimpleTestCase):
+    @override_settings(MARKET_SOURCE_READERS=" koolbarcanada-group : Sara , bad, :x ")
+    def test_source_readers_parse(self) -> None:
+        self.assertEqual(source_readers(), {"koolbarcanada-group": "sara"})
+
+    @override_settings(MARKET_TG_API_ID=9, MARKET_TG_API_HASH="market-hash", MARKET_TG_SESSION_SARA="sara-session")
+    def test_reader_uses_the_market_app_keys_by_default(self) -> None:
+        self.assertEqual(reader_credentials("sara"), (9, "market-hash", "sara-session"))
+
+    @override_settings(MARKET_TG_API_ID=9, MARKET_TG_API_HASH="market-hash")
+    def test_reader_without_session_is_not_configured(self) -> None:
+        with patch.dict("os.environ", {}, clear=False):
+            self.assertIsNone(reader_credentials("nobody"))
+
+    @override_settings(MARKET_SOURCE_READERS="koolbarcanada-group:sara")
+    def test_mapped_source_uses_its_reader_and_others_the_main_one(self) -> None:
+        reader = HistoryReader()
+        main, sara = object(), object()
+        reader._client = main
+        reader._readers = {"sara": sara}
+        self.assertIs(reader._client_for("koolbarcanada-group"), sara)
+        self.assertIs(reader._client_for("koolbarcanada"), main)
+        self.assertEqual(reader.clients(), [main, sara])
+        reader._loop.close()
+
+    @override_settings(MARKET_SOURCE_READERS="koolbarcanada-group:sara")
+    def test_mapped_source_falls_back_when_its_reader_is_not_open(self) -> None:
+        reader = HistoryReader()
+        main = object()
+        reader._client = main
+        self.assertIs(reader._client_for("koolbarcanada-group"), main)
+        reader._loop.close()
+
+    def test_invites_are_read_before_the_event_loop(self) -> None:
+        """Async code must not query the database (SynchronousOnlyOperation broke every group read)."""
+        reader = HistoryReader()
+
+        async def fake_open() -> None:
+            return None
+
+        with patch("market.telegram_history.market_invite_sources", return_value={"koolbarcanada-group": "hash"}):
+            with patch.object(reader, "_open", fake_open):
+                reader.open()
+        with patch("market.telegram_history.market_invite_sources", side_effect=AssertionError("database read in async")):
+            self.assertEqual(reader._known_invites(), {"koolbarcanada-group": "hash"})
+        reader._loop.close()

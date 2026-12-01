@@ -10,6 +10,10 @@ code and the 2FA password. The session is written to .env:
   python login.py --account x --qr -> log in by QR code instead of phone + code:
                                the account owner scans it in Telegram ->
                                Settings -> Devices -> Link Desktop Device
+  python login.py --reader sara --qr -> MARKET_TG_SESSION_SARA, a separate
+                               session that only reads the listing groups this
+                               account is a member of (server env, next to
+                               MARKET_TG_SESSION); never the sender's session
   python login.py --server  -> OUTREACH_TG_SESSION, a separate session for the
                                Vercel sender (a session used from two places
                                at once gets revoked by Telegram)
@@ -24,9 +28,11 @@ import getpass
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 
-from config import API_HASH, API_ID, DEVICE_MODEL, ENV_PATH, account_config, account_device
+from config import API_HASH, API_ID, DEVICE_MODEL, ENV_PATH, account_config, account_device, env
 
 SERVER_DEVICE_MODEL = "Chamedoon Outreach (server)"
+# Same name as the backend reader (market/telegram_history.py MARKET_DEVICE_MODEL).
+READER_DEVICE_MODEL = "Chamedoon Market (server)"
 
 
 VERCEL_COMMENT = "# Paste these three lines into Vercel -> Settings -> Environment Variables (Production):"
@@ -62,8 +68,7 @@ async def qr_start(client: TelegramClient) -> None:
         return
     login = await client.qr_login()
     while True:
-        print("
-Scan in Telegram on the account's phone: Settings -> Devices -> Link Desktop Device")
+        print("\nScan in Telegram on the account's phone: Settings -> Devices -> Link Desktop Device")
         show_qr(login.url)
         try:
             await login.wait(timeout=30)
@@ -75,9 +80,13 @@ Scan in Telegram on the account's phone: Settings -> Devices -> Link Desktop Dev
             return
 
 
-async def main(server: bool, account: str = "", own_api: bool = False, qr: bool = False) -> None:
+async def main(server: bool, account: str = "", own_api: bool = False, qr: bool = False, reader: str = "") -> None:
     api_id, api_hash = API_ID, API_HASH
-    if account:
+    if reader:
+        # The backend opens this session with MARKET_TG_API_ID/MARKET_TG_API_HASH, so log in with the same app.
+        api_id = int(env("MARKET_TG_API_ID", "0") or "0") or API_ID
+        api_hash = env("MARKET_TG_API_HASH") or API_HASH
+    elif account:
         api_id, api_hash, _session = account_config(account)
     if own_api and account:
         typed_id = input("api_id of this account (my.telegram.org), Enter to keep the shared one: ").strip()
@@ -87,7 +96,12 @@ async def main(server: bool, account: str = "", own_api: bool = False, qr: bool 
     if not api_id or not api_hash:
         raise SystemExit("Set TG_API_ID and TG_API_HASH in outreach_worker/.env first.")
     # The same device the worker will use for this account: Telegram ties the session to it.
-    device = {"device_model": SERVER_DEVICE_MODEL} if server else (account_device(account) if account else {"device_model": DEVICE_MODEL})
+    if reader:
+        device = {"device_model": READER_DEVICE_MODEL}
+    elif server:
+        device = {"device_model": SERVER_DEVICE_MODEL}
+    else:
+        device = account_device(account) if account else {"device_model": DEVICE_MODEL}
     client = TelegramClient(StringSession(), api_id, api_hash, **device)
     if qr:
         await qr_start(client)
@@ -95,7 +109,10 @@ async def main(server: bool, account: str = "", own_api: bool = False, qr: bool 
         await client.start()
     me = await client.get_me()
     session = client.session.save()
-    if account:
+    if reader:
+        key = f"MARKET_TG_SESSION_{reader.upper()}"
+        save_env({key: session})
+    elif account:
         key = f"{account.upper()}_TG_SESSION"
         save_env({key: session})
     elif server:
@@ -116,7 +133,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Log the Chamedoon Telegram account in.")
     parser.add_argument("--server", action="store_true", help="Create a separate session for the Vercel sender.")
     parser.add_argument("--account", default="", help="Save the session as <ACCOUNT>_TG_SESSION for the multi-account worker, e.g. monis.")
+    parser.add_argument("--reader", default="", help="Save a read-only reader session as MARKET_TG_SESSION_<READER>, e.g. sara.")
     parser.add_argument("--own-api", action="store_true", help="Ask for this account's own api_id and api_hash and save them.")
     parser.add_argument("--qr", action="store_true", help="Log in by QR code (scanned on the account's phone) instead of a login code.")
     args = parser.parse_args()
-    asyncio.run(main(args.server, args.account.strip().lower(), args.own_api, args.qr))
+    asyncio.run(main(args.server, args.account.strip().lower(), args.own_api, args.qr, args.reader.strip().lower()))
