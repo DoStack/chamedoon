@@ -68,3 +68,52 @@ def owners_card(period: str = "d", now: datetime | None = None) -> str:
         f"کانال {fa(total.joins)} · آگهی {fa(total.listings)} · فوروارد {fa(total.forwards)}"
     )
     return "\n\n".join([head, *rows, foot])
+
+
+# --- forwards into outside groups (adminyar.forwards) ---------------------------------------------------
+GROUPS_LIMIT = 15
+
+
+def groups_card(period: str = "w", now: datetime | None = None) -> str:
+    """Owners' table of outside groups (HTML): forwards, still there, view estimate, link clicks, joins, bot starts.
+    Then Telegram's own totals over all channels: views and new followers from groups (exact, but not per group)."""
+    import html
+
+    from adminyar import forwards
+
+    since, until, label = window(period, now)
+    rows = forwards.group_stats(since, until)
+    lines = [f"📌 گروه‌ها · {label} · {date_label(until)}", ""]
+    if not rows:
+        lines.append("هنوز فورواردی ثبت نشده.")
+    for s in rows[:GROUPS_LIMIT]:
+        views = f"+{fa(s.views)}" if s.views is not None else "؟"
+        gone = f" · پاک‌شده {fa(s.gone)}" if s.gone else ""
+        lines.append(
+            f"<b>{html.escape(s.group.label)}</b> ({s.group.code})\n"
+            f"فوروارد {fa(s.forwards)}{gone} · ویو {views} · کلیک {fa(s.clicks)} · عضو {fa(s.joins)} · ربات {fa(s.starts)}"
+        )
+    if len(rows) > GROUPS_LIMIT:
+        lines.append(f"… و {fa(len(rows) - GROUPS_LIMIT)} گروه دیگر")
+    total = forwards.channel_totals(since, until)
+    lines += [
+        "",
+        f"آمار خود تلگرام، همه کانال‌ها ({fa(total['days'])} روز):",
+        f"ویو از گروه‌ها {fa(total['views_groups'])} از {fa(total['views_all'])} · عضو جدید از گروه‌ها {fa(total['followers_groups'])}",
+        "",
+        "ویو = تخمین (ویوی پست ۲۴ ساعت بعد منهای لحظه فوروارد). اگر یک پست همان روز به چند گروه رفته باشد، این عدد بین آن‌ها تفکیک‌شدنی نیست.",
+    ]
+    return "\n".join(lines)
+
+
+def forward_result(row) -> str:
+    """The admin's 24 h note on one forward."""
+    from adminyar import forwards
+    from adminyar.models import AdminTouch, LinkClick, TouchVia
+
+    since, until = row.posted_at, row.posted_at + timedelta(hours=24)
+    clicks = LinkClick.objects.filter(group=row.group, preview=False, created_at__gte=since, created_at__lt=until).count()
+    joins = AdminTouch.objects.filter(group=row.group, via=TouchVia.JOIN, created_at__gte=since, created_at__lt=until).count()
+    alive = {True: "پیام هنوز هست ✅", False: "پیام پاک شده ❌", None: "وضعیت پیام معلوم نیست"}[row.alive]
+    views = f"ویوی پست +{fa(max(0, row.views_24h - row.views_start))}" if row.views_24h is not None and row.views_start is not None else "ویو: معلوم نیست"
+    return f"📊 {row.group.label} (۲۴ ساعت بعد از فوروارد)\n{alive} · {views} · کلیک لینک {fa(clicks)} · عضو کانال {fa(joins)}\n{forwards.short_link(row.group)}"

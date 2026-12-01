@@ -4,6 +4,7 @@ from django.urls import include, path, re_path
 from config import unfold_auth  # noqa: F401  registers Unfold staff User/Group admin
 from config.admin_login_guard import install as install_admin_login_guard
 from config.admin_views import install_admin_dashboard
+from adminyar.views import short_link
 from config.pulse_proxy import pulse_proxy
 
 install_admin_dashboard()
@@ -20,4 +21,6 @@ urlpatterns = [
     path("api/", include("api.urls")),
     path("", include("spa.urls")),
     path("", include("miniapp.urls")),
+    # chamedoon.info/hamburg3: an outside group's short link (adminyar.forwards). City + number only, so it never shadows a page.
+    re_path(r"^(?P<code>[A-Za-z]{3,12}[0-9]{1,3})/?$", short_link, name="group-short-link"),
 ]

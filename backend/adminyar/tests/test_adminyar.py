@@ -67,7 +67,7 @@ class AdminyarTests(TestCase):
         self.assertIn("سارا", payload["text"])
         labels = [b["text"] for row in payload["reply_markup"]["keyboard"] for b in row]
         self.assertEqual(labels[:2], [ybot.NEXT_PERSON, ybot.READY])
-        self.assertEqual(len(labels), 6)
+        self.assertEqual(len(labels), 7)
         admin = AdminUser.objects.get(telegram_user_id=SARA)
         self.assertEqual((admin.team_account, admin.role), ("sara", AdminRole.ADMIN))
         self.assertTrue(AuditLog.objects.filter(action="start", admin_user=admin).exists())
