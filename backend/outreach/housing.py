@@ -148,6 +148,14 @@ def matches_for(wanted: HomeListing, channel: HomeChannel) -> list[HomeListing]:
     return found
 
 
+def fit_count(message: OutreachMessage) -> int:
+    """How many priced listings fit this seeker's needs and budget now, as the S1 count would say."""
+    channel = HomeChannel.objects.filter(country=message.country, city=message.city).first()
+    if channel is None or message.listing is None:
+        return 0
+    return len(priced_fits(matches_for(message.listing, channel), str(budget_of(message.listing) or "") or None))
+
+
 def priced_fits(found: list[HomeListing], budget) -> list[HomeListing]:
     """Matches we may count and name to them: a known rent at or under their budget (audit 2026-11-08, #138: an ad
     with no price was named as fitting a 500 EUR budget)."""
