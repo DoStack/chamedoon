@@ -1,7 +1,7 @@
 """The housing bot's conversation: buttons first, typing welcome, and the Mini App one tap away.
 
 Two goals: finding a home (and an alert on it) and posting one. Every step offers inline buttons (role, city, type,
-budget, «✅ عضو شدم», «🚫 عکس ندارم», «✅ بفرست»…), so nobody has to type to move on. Typing still works: the model only
+budget, «✅ عضو شدم», «🚫 عکس ندارم», «✅ آره، بفرستید»…), so nobody has to type to move on. Typing still works: the model only
 reads, it sorts each message into a topic, fills slots and writes a few words of acknowledgement. What to ask next, the
 search, the alert and the post are this module's, through the Mini App's own functions (feed, alert_store,
 owner_posts, gate), so the bot can never do anything the Mini App cannot. With the model off or failing every message
@@ -65,12 +65,12 @@ WELCOME = (
     "دنبال خونه‌اید یا خونه/اتاق دارید؟ 👇"
 )
 MENU_TEXT = "چی کار کنیم؟ 👇"
-FALLBACK = "الان یه لحظه گیر کردم 🙏 از دکمه‌ی زیر همه‌ی آگهی‌ها رو ببینید، یا چند دقیقه دیگه دوباره بنویسید."
-OFF_TOPIC = "ببخشید، اینو متوجه نشدم 🙏 من فقط تو کار خونه کمکتون می‌کنم. یکی از این‌ها؟"
+FALLBACK = "الان یه لحظه گیر کردم 🙏 از دکمه‌ی زیر همه‌ی آگهی‌ها رو توی مینی‌اپ ببینید، یا چند دقیقه دیگه دوباره بنویسید."
+OFF_TOPIC = "ببخشید، اینو متوجه نشدم 🙏 من فقط توی کار خونه کمکتون می‌کنم. یکی از این‌ها؟"
 NOT_TEXT = "فعلاً فقط متن و عکس رو می‌فهمم 🙂 یکی از این‌ها رو بزنید:"
 OLD_BUTTON = "این دکمه مال قبله 🙂 از اینجا ادامه بدیم:"
 HOWTO = (
-    "همه‌ی آگهی‌ها تو مینی‌اپ چمدونه؛ دکمه‌ی زیر رو بزنید تا همین‌جا تو تلگرام باز شه 👇\n"
+    "همه‌ی آگهی‌ها توی مینی‌اپ چمدونه؛ دکمه‌ی زیر رو بزنید تا همین‌جا توی تلگرام باز شه 👇\n"
     "یا بگید دنبال چی هستید، همین‌جا براتون پیدا می‌کنم."
 )
 HELP = (
@@ -78,11 +78,11 @@ HELP = (
     "آگهی‌های اجاره‌ی گروه‌های فارسی تورنتو، مونترال، ونکوور، برلین، هامبورگ و کلن رو یه‌جا جمع می‌کنم.\n\n"
     "🔎 دنبال خونه‌اید؟ دکمه رو بزنید یا بنویسید، مثلاً «اتاق نورث یورک تا ۱۲۰۰».\n"
     "🔔 آگهی تازه که اومد، همین‌جا خبرتون می‌کنم.\n"
-    "🏠 خونه دارید؟ آگهی‌تون رو مجانی می‌ذاریم تو کانال شهرتون.\n\n"
+    "🏠 خونه دارید؟ آگهی‌تون رو مجانی می‌ذاریم توی کانال شهرتون.\n\n"
     "⚠️ قبل از دیدن خونه پولی واریز نکنید.\n"
     "/stop همه‌ی پیام‌ها رو خاموش می‌کنه."
 )
-SUPPORT = "💬 هر سؤال یا مشکلی دارید، همین‌جا تو یه پیام بنویسید؛ تیم چمدون جواب می‌ده."
+SUPPORT = "💬 هر سؤال یا مشکلی دارید، همین‌جا توی یه پیام بنویسید؛ تیم چمدون جواب می‌ده."
 
 COMMANDS = [
     {"command": "start", "description": "شروع"},
@@ -732,7 +732,7 @@ def waitlist(chat_id: int, user: dict, state: HomeChatState, data: dict, name: s
         HomeCityWaitlist.objects.get_or_create(user=account, country="", city_key=fold(clean_name) or clean_name.casefold(), defaults={"city_name": clean_name})
     send(
         chat_id,
-        f"😕 <b>{esc(clean_name or 'این شهر')}</b> هنوز تو چمدون نیست. اسمش رو نوشتم؛ هر وقت اومد خبرتون می‌کنم 🙏\n"
+        f"😕 <b>{esc(clean_name or 'این شهر')}</b> هنوز توی چمدون نیست. اسمش رو نوشتم؛ هر وقت اومد خبرتون می‌کنم 🙏\n"
         f"فعلاً این شهرها رو داریم:",
         city_buttons()[:-1],
         kind="waitlist",
@@ -814,7 +814,7 @@ def show_results(chat_id: int, state: HomeChatState, data: dict, *, ack: str = "
     if not count:
         text = f"{ack}{head}\n\n😕 الان چیزی با این شرایط نیست.\nهر وقت اومد، همون لحظه همین‌جا خبرتون کنم؟"
         rows = [
-            [{"text": "🔔 آره، خبرم کن", "callback_data": "as:al"}],
+            [{"text": "🔔 آره، خبرم کنید", "callback_data": "as:al"}],
             [{"text": f"📱 آگهی‌های {city_fa(channel.city)} رو ببینم", "url": link(f"home_q{query.pk}", "res")}],
             [again],
         ]
@@ -824,7 +824,7 @@ def show_results(chat_id: int, state: HomeChatState, data: dict, *, ack: str = "
     text = f"{ack}{head}\n\n🔎 <b>{fa(count)} تا آگهی</b> پیدا کردم. تازه‌ترین‌ها:\n{lines}\n\nآگهی تازه‌ای مثل این اومد، همون لحظه خبرتون کنم؟"
     rows = [
         [{"text": f"📱 دیدن هر {fa(count)} آگهی با عکس", "url": link(f"home_q{query.pk}", "res")}],
-        [{"text": "🔔 آره، خبرم کن", "callback_data": "as:al"}, again],
+        [{"text": "🔔 آره، خبرم کنید", "callback_data": "as:al"}, again],
     ]
     send(chat_id, text, rows, kind="results")
 
@@ -869,8 +869,8 @@ def save_alert(chat_id: int, user: dict, state: HomeChatState, data: dict, *, re
 def own_choice(chat_id: int) -> None:
     send(
         chat_id,
-        "عالی 🙌 آگهی‌تون مجانی می‌ره تو کانال شهرتون.\n"
-        "با عکس و پیش‌نمایش تو مینی‌اپ ۲ دقیقه کار داره؛ یا همین‌جا متنش رو بفرستید.",
+        "عالی 🙌 آگهی‌تون مجانی می‌ره توی کانال شهرتون.\n"
+        "با عکس و پیش‌نمایش توی مینی‌اپ ۲ دقیقه کار داره؛ یا همین‌جا متنش رو بفرستید.",
         [[{"text": "➕ ثبت آگهی با عکس", "url": link("home_post", "post")}], [{"text": "✍️ همین‌جا می‌نویسم", "callback_data": "as:w"}]],
         kind="own_choice",
     )
@@ -929,7 +929,7 @@ def next_post_step(chat_id: int, user: dict, state: HomeChatState, data: dict, *
             return
         data["pending"] = "fields"
         save(state, data)
-        send(chat_id, f"{head}📍 خونه تو کدوم شهره؟", city_buttons("as:pc"), kind="post_city")
+        send(chat_id, f"{head}📍 خونه توی کدوم شهره؟", city_buttons("as:pc"), kind="post_city")
         return
     if not slots.get("property_type"):
         data["pending"] = "fields"
@@ -979,7 +979,7 @@ def next_post_step(chat_id: int, user: dict, state: HomeChatState, data: dict, *
         return
     data["pending"] = "confirm"
     save(state, data)
-    send(chat_id, preview(slots, channel, len(data["photos"])), [[{"text": "✅ آره، بفرست", "callback_data": "as:send"}, {"text": "❌ بی‌خیال", "callback_data": "as:x"}]], kind="preview")
+    send(chat_id, preview(slots, channel, len(data["photos"])), [[{"text": "✅ آره، بفرستید", "callback_data": "as:send"}, {"text": "❌ بی‌خیال", "callback_data": "as:x"}]], kind="preview")
 
 
 def joined(chat_id: int, user: dict, state: HomeChatState, data: dict, callback_id: str | None) -> None:
@@ -1110,7 +1110,7 @@ def send_post(chat_id: int, user: dict, state: HomeChatState, data: dict) -> Non
     except owner_posts.PostRefused as exc:
         data.update(goal="", pending="")
         save(state, data)
-        words = {"duplicate_listing": "این آگهی از قبل تو چمدون هست 🙂", "post_cap": "امروز به سقف ثبت آگهی رسیدید 🙏 فردا دوباره امتحان کنید."}
+        words = {"duplicate_listing": "این آگهی از قبل توی چمدون هست 🙂", "post_cap": "امروز به سقف ثبت آگهی رسیدید 🙏 فردا دوباره امتحان کنید."}
         send(chat_id, words.get(exc.code, FALLBACK), app_button("🏠 آگهی‌های من", "home_mine", "mine"), kind="post_refused")
         return
     listing_id = result["listing_id"]
@@ -1119,7 +1119,7 @@ def send_post(chat_id: int, user: dict, state: HomeChatState, data: dict) -> Non
     capture("bot_post_created", telegram_id=state.telegram_user_id, properties={"listing_id": listing_id, "outcome": result["post_outcome"], "photos": result["photos_stored"]}, **HOUSING)
     mine = {"text": "✏️ ویرایش", "url": link("home_mine", "posted")}
     if result["post_outcome"] == "live":
-        line = f"🎉 آگهی‌تون ثبت شد و به‌زودی تو کانال {city_fa(channel.city)} هم میاد."
+        line = f"🎉 آگهی‌تون ثبت شد و به‌زودی توی کانال {city_fa(channel.city)} هم میاد."
         start = deeplink.build(channel.country, channel.city, listing=listing_id, source="bot-posted")
         send(chat_id, line, [[{"text": "👁 دیدن آگهی", "url": conf.mini_app_link(start=start)}, mine]], kind="posted")
     else:
@@ -1252,6 +1252,6 @@ def tell_published(listing: HomeListing, channel: HomeChannel, message_ids: list
         HomeListing.objects.filter(pk=listing.pk).update(flags=flags)
         listing.flags = flags
         link_url = f"https://t.me/{channel.username}/{message_ids[0]}"
-        send(post.author_id, f"🎉 آگهی‌تون تو کانال <b>{esc(channel.title or city_fa(channel.city))}</b> هم پست شد.", [[{"text": "📣 دیدن پست تو کانال", "url": link_url}]], kind="other")
+        send(post.author_id, f"🎉 آگهی‌تون توی کانال <b>{esc(channel.title or city_fa(channel.city))}</b> هم پست شد.", [[{"text": "📣 دیدن پست توی کانال", "url": link_url}]], kind="other")
     except Exception:  # noqa: BLE001 - a blocked bot or a gone listing must not stop publishing
         logger.info("tell_published skipped for listing %s", listing.pk, exc_info=True)

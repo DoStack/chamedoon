@@ -150,14 +150,14 @@ class ConversationTests(TestCase):
         handle_update(message("/start"))
         (welcome,) = self.fake.sent()
         self.assertEqual(welcome["chat_id"], USER_ID)
-        self.assertIn("دنبال خونه‌اید یا می‌خواید آگهی خونه بذارید؟", welcome["text"])
-        self.assertEqual(welcome["reply_markup"], {"remove_keyboard": True})
+        self.assertIn("دنبال خونه‌اید یا خونه/اتاق دارید؟", welcome["text"])
+        self.assertNotIn("keyboard", welcome["reply_markup"])
         # An old city button still remembers the city, and sends no keyboard.
         toronto = channel("Toronto")
         handle_update(tap(f"ct:{toronto.pk}"))
         self.assertIn("تورنتو", self.fake.last_text())
         self.assertEqual(HomeChatState.objects.get(telegram_user_id=USER_ID).channel, toronto)
-        self.assertFalse(any("keyboard" in (payload.get("reply_markup") or {}) for _name, payload in self.fake.calls))
+        self.assertFalse(any(set(payload.get("reply_markup") or {}) & {"keyboard", "remove_keyboard"} for _name, payload in self.fake.calls))
 
     def test_alerts_list_pause_resume_and_delete(self) -> None:
         mine = alert_for(max_price=Decimal("1500"))
@@ -1024,12 +1024,12 @@ class ReplyKeyboardTests(BotCase):
         handle_update(message("🔔 گوش به زنگ‌های من"))
         self.assertIn("startapp=home_alerts", " ".join(b.get("url", "") for b in self.fake.buttons()))
         handle_update(message("➕ ثبت آگهی"))
-        self.assertIn("اجاره‌ی ماهانه", self.fake.last_text())
+        self.assertIn("startapp=home_post", " ".join(b.get("url", "") for b in self.fake.buttons()))
         with override_settings(TELEGRAM_BOT_USERNAME="chamedoon_courier_bot"):
             handle_update(message("✈️ باربری"))
         self.assertIn("https://t.me/chamedoon_courier_bot", [b.get("url") for b in self.fake.buttons()])
         handle_update(message("❓ راهنما"))
-        self.assertIn("/post", self.fake.last_text())
+        self.assertIn("/stop", self.fake.last_text())
         self.assertEqual(len(self.fake.sent("deleteMessage")), 5)
 
 

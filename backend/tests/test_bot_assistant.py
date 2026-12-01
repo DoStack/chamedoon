@@ -226,9 +226,9 @@ class Search(AssistantCase):
         self.assertIn(f"as:c:{toronto().pk}", self.callbacks())
 
     def test_a_city_we_do_not_have_goes_on_the_waitlist(self) -> None:
-        text = self.say("دنبال اتاق تو دورتموند", said("search", other_city="Dortmund", search={"types": ["room"]}))
+        text = self.say("دنبال اتاق توی دورتموند", said("search", other_city="Dortmund", search={"types": ["room"]}))
         self.assertIn("Dortmund", text)
-        self.assertIn("هنوز تو چمدون نیست", text)
+        self.assertIn("هنوز توی چمدون نیست", text)
         self.assertEqual(HomeCityWaitlist.objects.get().city_name, "Dortmund")
         self.assertFalse(HomeSearchQuery.objects.exists())
         # «🌍 شهرم اینجا نیست» then a typed name: ours goes on, without the model.

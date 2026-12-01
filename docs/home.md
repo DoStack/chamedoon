@@ -162,13 +162,13 @@ persistent reply keyboard: people keep their own keyboard. Casual spoken Persian
   «🔎 دنبال خونه‌ام», «🏠 خونه/اتاق دارم» and «📱 آگهی‌های <city> رو ببینم». A person not seen since 2026-11-08 first
   loses the first bot's keyboard (a silent message, deleted).
 - Looking: city (buttons, «🌍 شهرم اینجا نیست» → waitlist `HomeCityWaitlist`), type, budget, one question at a time,
-  then the results with «📱 دیدن هر N آگهی با عکس» (`home_q<id>`), «🔔 آره، خبرم کن», «🔄 یه جستجوی دیگه». A city
+  then the results with «📱 دیدن هر N آگهی با عکس» (`home_q<id>`), «🔔 آره، خبرم کنید», «🔄 یه جستجوی دیگه». A city
   we do not have is never mapped to a nearby one.
 - «دنبال خونه» never enters the post flow: a post-like reading without ad words asks «دنبال خونه می‌گردید، یا آگهی
   دارید؟» with buttons and keeps what was said.
 - Having a place: «➕ ثبت آگهی با عکس» (Mini App `/post`) or «✍️ همین‌جا می‌نویسم». A pasted ad skips the questions;
   missing city and type are buttons, price is typed. Join gate: channel button + «✅ عضو شدم» that asks Telegram
-  (typed «عضو شدم» does the same). Photos: «🚫 عکس ندارم», «✅ همینا بسه». Preview: «✅ آره، بفرست», «❌ بی‌خیال».
+  (typed «عضو شدم» does the same). Photos: «🚫 عکس ندارم», «✅ همینا بسه». Preview: «✅ آره، بفرستید», «❌ بی‌خیال».
   A post-like message within 30 minutes of a post asks to edit that post instead of starting a new one.
 - `/start support` (the Mini App's support link) or «💬 سؤال دارم»: the next message becomes a `SupportTicket`.
 - Off-topic, stickers or voice: a short answer with the menu buttons. Service messages (Mini App write access) get
