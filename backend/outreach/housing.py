@@ -656,12 +656,56 @@ def new_message(person: Person, plan: Plan, *, kind: str | None = None, account:
     return message
 
 
+# How well people from a source group came in (review 2026-12-01 §2): BerlinerHilfe1 and the Köln/NRW group up,
+# Toronto groups down. Small samples: only the strong difference is used.
+SOURCE_UP = ("berlinerhilfe1",)
+SOURCE_UP_TITLE = re.compile(r"کلن|köln|koeln|cologne|nrw", re.IGNORECASE)
+DOWN_CITIES = ("Toronto",)
+
+
+def source_weight(listing: HomeListing, channel: HomeChannel | None) -> float:
+    source = listing.post.source if listing.post_id else None
+    username = ((source.username if source else "") or "").casefold()
+    title = (getattr(source, "title", "") or "") if source else ""
+    if username in SOURCE_UP or SOURCE_UP_TITLE.search(title) or SOURCE_UP_TITLE.search(username):
+        return 2.0
+    if channel is not None and channel.city in DOWN_CITIES:
+        return -1.0
+    return 0.0
+
+
+def person_rank(person: Person, now: datetime) -> float:
+    """Higher goes first: source conversion, seekers (they come back 5x more, §1.3), then freshness (a day = 1)."""
+    best = None
+    for listing, channel in person.listings:
+        posted = listing.post.posted_at if listing.post_id and listing.post.posted_at else now
+        score = source_weight(listing, channel) + (1.0 if listing.kind == ListingKind.WANTED else 0.0) - (now - posted).total_seconds() / 86400
+        best = score if best is None else max(best, score)
+    return best if best is not None else float("-inf")
+
+
+def build_room(now: datetime) -> int:
+    """Build v2: at most twice the sum of today's first-message caps of the accounts that can send, minus the first
+    messages already queued. Stale rows were 53% of all built (review §1.1)."""
+    from outreach.models import FIRST_CONTACT_KINDS
+
+    accounts = OutreachAccount.objects.filter(enabled=True, session_ok=True).exclude(paused_until__gt=now)
+    caps = sum(account.first_daily_cap if account.first_daily_cap is not None else conf.account_daily_limit(account) for account in accounts)
+    queued = OutreachMessage.objects.filter(status=OutreachStatus.QUEUED, kind__in=FIRST_CONTACT_KINDS).count()
+    return max(0, 2 * caps - queued)
+
+
 def build_housing_queue(result, seen: set[str], *, now: datetime, dry_run: bool, limit: int | None = None) -> None:
     kinds = conf.enabled_kinds() & {str(kind) for kind in (*HOUSING_KINDS,)}
     if not kinds:
         return
     built = 0
-    for person in people(now, result):
+    found = people(now, result)
+    if conf.v2("build_cap"):
+        room = build_room(now)
+        limit = room if limit is None else min(limit, room)
+        found.sort(key=lambda person: person_rank(person, now), reverse=True)
+    for person in found:
         if limit is not None and built >= limit:
             break
         reason = person_skip_reason(person)
@@ -1083,8 +1127,84 @@ def named_town(message: OutreachMessage, text: str, city: str) -> str:
     return text
 
 
+V2_KINDS = (OutreachKind.P1, OutreachKind.P1Q, OutreachKind.S1, OutreachKind.S1B)
+
+
+def _s1b_ask_v2(city: str, *, jobcenter: bool = False, people: int | None = None, budget_flexible: bool = False) -> str:
+    if budget_flexible:
+        return f"دنبال کدوم محله‌ی {templates.city_fa(city)} هستید؟"
+    if jobcenter:
+        whom = f" برای {templates.PEOPLE_WORDS.get(people, templates.fa_number(people))} نفر" if people else ""
+        return f"جابسنتر{whom} تا چه اجاره‌ای رو قبول می‌کنه تا اونایی که می‌خوره رو براتون جدا کنم؟"
+    return ""
+
+
+def render_v2(message: OutreachMessage, now: datetime) -> str | None:
+    """First messages v2 (REVIEW-2026-11-27 §5): still no link, no emoji, no media; Persian name, the sender's own
+    persona name and one phrase that says what Chamedoon is. None: this row keeps the v1 text (a repost, S2, P6)."""
+    if message.kind not in V2_KINDS:
+        return None
+    account = message.account.name if message.account_id and message.account is not None else ""
+    name = templates.persian_name(message.recipient_name, message.recipient_username)
+    city = message.city
+    listing = message.listing
+    if message.kind in (OutreachKind.P1, OutreachKind.P1Q):
+        if listing is None:
+            return None
+        variant, seekers = p1_variant(message, now)
+        if variant == "repost":
+            return None
+        word = lease_word(listing, _type_word(listing))
+        ad_word = f"{word}‌تون" if word else "خونه‌تون"
+        if word and short_stay(listing):
+            ad_word += " برای اقامت کوتاه"
+        if variant == "photo":
+            text, code = templates.p1_photo_v2(name, city, account, ad_word=ad_word, seekers_week=week_seekers(message.country, city, now))
+        elif variant == "price":
+            text, code = templates.p1_price_v2(name, city, account, ad_word=ad_word)
+        elif variant == "demand":
+            text, code = templates.p1_demand_v2(name, city, account, ad_desc=ad_desc(listing), seekers_week=seekers)
+        else:
+            text, code = templates.p1q_v2(name, city, account, ad_word=ad_word)
+            message.kind = OutreachKind.P1Q
+        if code != "v2q":
+            message.kind = OutreachKind.P1
+        message.variant = code
+        return templates.no_emoji(named_town(message, text, city))
+    found: list[HomeListing] = []
+    if message.kind == OutreachKind.S1B and listing is not None and budget_of(listing):
+        message.kind = OutreachKind.S1
+        message.extra = {**(message.extra or {}), "budget": str(budget_of(listing)), "currency": listing.price_currency}
+    if message.kind == OutreachKind.S1:
+        found = _refreshed_s1(message)
+        if message.kind == OutreachKind.S2:
+            return None
+    if message.kind == OutreachKind.S1:
+        text, code = templates.s1_v2(
+            name,
+            city,
+            account,
+            budget=_number((message.extra or {}).get("budget")),
+            currency=(message.extra or {}).get("currency") or "",
+            count=len(found),
+            teaser=teaser(found[0]) if found else "",
+            what="اتاق" if listing is not None and listing.property_type == "room" else "خونه",
+        )
+    else:
+        text, code = templates.s1b_v2(name, city, account, week_count=week_offers(message.country, city, now), ask=_s1b_ask_v2(city, **s1b_ask(listing)))
+    wanted_in = seeker_towns(listing)
+    if wanted_in:
+        text = text.replace(f"تو {templates.city_fa(city)}", f"تو {wanted_in}", 1)
+    message.variant = code
+    return templates.no_emoji(text)
+
+
 def render(message: OutreachMessage, now: datetime, *, first: bool = False) -> str:
     """The text as it goes out, with today's numbers. Changes kind and variant on the row when the facts changed."""
+    if conf.v2("first"):
+        text = render_v2(message, now)
+        if text is not None:
+            return text
     found: list[HomeListing] = []
     if message.kind == OutreachKind.S1:
         found = _refreshed_s1(message)

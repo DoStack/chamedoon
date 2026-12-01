@@ -87,10 +87,12 @@ class LandingTests(HousingOutreachTestCase):
         self.assertFalse(HomeAlert.objects.exists())
 
 
+# P5 is off by default since the 2026-12-01 review; these tests switch it on by name.
+@override_settings(OUTREACH_ENABLED_KINDS="S1,S1B,S2,P1,P1Q,P5,P6")
 class FollowupTests(HousingOutreachTestCase):
     def setUp(self) -> None:
         super().setUp()
-        OutreachSettings.objects.update_or_create(pk=1, defaults={"followups_enabled": True, "enabled_kinds": "S1"})
+        OutreachSettings.objects.update_or_create(pk=1, defaults={"followups_enabled": True, "enabled_kinds": "S1,P5"})
         self.account = OutreachAccount.objects.create(name="sara")
         self.ad = self.listing()
         first = OutreachMessage.objects.create(

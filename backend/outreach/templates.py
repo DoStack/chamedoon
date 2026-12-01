@@ -289,3 +289,89 @@ def c3(rng, name: str, origin: str, destination: str, url: str) -> tuple[str, st
     )
     variant, body = rng.choice(bodies)
     return f"{opening(name, rng)} {body.format(origin=origin, destination=destination)} {link_line(url)}", variant
+
+
+# ---------------------------------------------------------------- v2 (REVIEW-2026-11-27 §4-§5, approved 2026-12-01)
+
+# The sender's own persona name, in «من {me} از چمدون». A new account with no name here says «من از تیم چمدونم».
+PERSONA = {"monis": "مونسم", "fateme": "فاطمه‌ام", "niloofar": "نیلوفرم", "sara": "سارام", "saeid": "سعیدم", "mahtab": "مهتابم"}
+WHAT_WE_ARE = "یه اپ رایگان توی تلگرام که آگهی‌های خونه‌ی همه‌ی گروه‌های ایرانی رو یه‌جا جمع می‌کنه"
+WHAT_WE_ARE_SHORT = "یه اپ رایگان توی تلگرام برای آگهی‌های خونه‌ی ایرانی‌ها"
+
+
+def persian_name(display_name: str, username: str = "") -> str:
+    """R5: the first name in Persian letters. A Latin name is spelled in Persian when we know it, else nothing."""
+    from outreach.first_names import FA
+
+    name = valid_name(display_name, username)
+    if not name:
+        return ""
+    if re.match(r"[A-Za-z]", name):
+        return FA.get(name.casefold(), "")
+    return name
+
+
+def hello_v2(name: str) -> str:
+    return f"سلام {name} جان، وقت بخیر" if name else "سلام وقت بخیر"
+
+
+def me_line(account_name: str, *, short: bool = False) -> str:
+    """«من فاطمه‌ام از چمدون، یه اپ رایگان توی تلگرام که ...»."""
+    who = PERSONA.get((account_name or "").lower())
+    what = WHAT_WE_ARE_SHORT if short else WHAT_WE_ARE
+    return f"من {who} از چمدون، {what}." if who else f"از تیم چمدونم، {what}."
+
+
+def p1_photo_v2(name: str, city: str, account: str, *, ad_word: str, seekers_week: int) -> tuple[str, str]:
+    seekers = f"؛ این هفته {fa_number(seekers_week)} نفر تو {city_fa(city)} دنبال خونه پست گذاشتن" if seekers_week >= MIN_COUNT else ""
+    return (
+        f"{hello_v2(name)}\nآگهی {ad_word} تو {city_fa(city)} رو رایگان گذاشتیم تو چمدون{seekers}.\n"
+        f"{me_line(account)} اگه چند تا عکس همین‌جا بفرستید، خودم به آگهی‌تون اضافه می‌کنم که بیشتر دیده بشه.",
+        "v2photo",
+    )
+
+
+def p1_price_v2(name: str, city: str, account: str, *, ad_word: str) -> tuple[str, str]:
+    return (
+        f"{hello_v2(name)}\nآگهی {ad_word} تو {city_fa(city)} رو رایگان گذاشتیم تو چمدون، فقط قیمت نداره؛ آگهی بی‌قیمت به کسایی که با بودجه دنبال خونه‌ان نشون داده نمی‌شه.\n"
+        f"{me_line(account, short=True)} قیمتش حدوداً چنده؟ اگه بسته به مدته، همینو بگید.",
+        "v2price",
+    )
+
+
+def p1_demand_v2(name: str, city: str, account: str, *, ad_desc: str, seekers_week: int) -> tuple[str, str]:
+    return (
+        f"{hello_v2(name)}\nآگهی {ad_desc} تو {city_fa(city)} رو رایگان گذاشتیم تو چمدون؛ این هفته {fa_number(seekers_week)} نفر تو {city_fa(city)} دنبال خونه پست گذاشتن.\n"
+        f"{me_line(account)} هنوز موجوده؟",
+        "v2demand",
+    )
+
+
+def p1q_v2(name: str, city: str, account: str, *, ad_word: str) -> tuple[str, str]:
+    return (
+        f"{hello_v2(name)}\nآگهی {ad_word} تو {city_fa(city)} رو رایگان گذاشتیم تو چمدون.\n{me_line(account)} هنوز موجوده؟",
+        "v2q",
+    )
+
+
+def s1b_v2(name: str, city: str, account: str, *, week_count: int, ask: str = "") -> tuple[str, str]:
+    head = (
+        f"دیدم تو {city_fa(city)} دنبال خونه‌اید؛ این هفته {fa_number(week_count)} تا آگهی خونه‌ی {city_fa(city)} رو از گروه‌های ایرانی یه‌جا جمع کردیم."
+        if week_count >= MIN_COUNT
+        else f"دیدم تو {city_fa(city)} دنبال خونه‌اید."
+    )
+    ask = ask or "بودجه‌ی ماهانه‌تون حدوداً چقدره تا اونایی که می‌خوره رو براتون جدا کنم؟"
+    who = PERSONA.get((account or "").lower())
+    me = f"من {who} از چمدون، یه اپ رایگان توی تلگرام." if who else "از تیم چمدونم، یه اپ رایگان توی تلگرام."
+    return f"{hello_v2(name)}\n{head}\n{me} {ask}", "v2h"
+
+
+def s1_v2(name: str, city: str, account: str, *, budget, currency: str, count: int, teaser: str, what: str = "خونه") -> tuple[str, str]:
+    budget_fa = money(budget, currency)
+    if count >= MIN_COUNT:
+        head = f"{fa_number(count)} تا {what} تو {city_fa(city)} پیدا کردیم که به بودجه‌ی {budget_fa}ی‌تون می‌خوره"
+        head += f"؛ یکیش {teaser}." if teaser else "."
+    else:
+        one = f"{what}‌ای" if what.endswith("ه") else f"{what}ی"
+        head = f"تو {city_fa(city)} {one} پیدا کردیم که به بودجه‌ی {budget_fa}ی‌تون می‌خوره" + (f"؛ {teaser}." if teaser else ".")
+    return f"{hello_v2(name)}\n{head}\n{me_line(account)} بفرستم ببینید؟", "v2h"

@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import inspect
 import logging
 import re
 import sys
@@ -187,6 +188,20 @@ async def send(client: TelegramClient, item: dict) -> bool:
     return True
 
 
+async def send_answer(client: TelegramClient, entity, answer: dict):
+    """An agent answer. Plain text with no preview, except the value card of outreach v2: an image with the link in its
+    caption (`photo_url`), or the text with its link preview on and, where Telethon supports it, above the text
+    (`preview`, `invert_media`)."""
+    if answer.get("photo_url"):
+        return await client.send_file(entity, answer["photo_url"], caption=answer["text"])
+    if answer.get("preview"):
+        options = {"link_preview": True}
+        if answer.get("invert_media") and "invert_media" in inspect.signature(client.send_message).parameters:
+            options["invert_media"] = True
+        return await client.send_message(entity, answer["text"], **options)
+    return await client.send_message(entity, answer["text"], link_preview=False)
+
+
 async def send_replies(client: TelegramClient, name: str) -> None:
     """The agent's answers that are due. One at a time, until there are none."""
     while True:
@@ -194,7 +209,7 @@ async def send_replies(client: TelegramClient, name: str) -> None:
         if not answer:
             return
         try:
-            sent = await client.send_message(await peer(client, answer["telegram_user_id"]), answer["text"], link_preview=False)
+            sent = await send_answer(client, await peer(client, answer["telegram_user_id"]), answer)
         except ValueError:
             # Not in this account's chats any more: a person answers from the phone.
             await call(api_client.agent_result, answer["turn_id"], ok=False, error="PEER_UNKNOWN")

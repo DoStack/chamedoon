@@ -1578,7 +1578,7 @@ def _next_reply(account_name: str, now: datetime | None = None) -> dict | None:
         written = next(iter(written), None)
         if written is not None:
             try:
-                if written.action == "operator" and written.conversation.turns.filter(direction=TurnDirection.IN, created_at__gt=written.created_at).exists():
+                if written.action in ("operator", "value_card", "warm_followup") and written.conversation.turns.filter(direction=TurnDirection.IN, created_at__gt=written.created_at).exists():
                     # They wrote after this text was written for them: it no longer answers them.
                     raise guard.Blocked("stale")
                 text = guard.check(written.text, earlier=_sent_texts(written.conversation, exclude=written.pk))
@@ -1592,7 +1592,10 @@ def _next_reply(account_name: str, now: datetime | None = None) -> dict | None:
             written.status = TurnStatus.ANSWERING
             written.claimed_at = now
             written.save(update_fields=["text", "status", "claimed_at"])
-            return {"turn_id": written.pk, "telegram_user_id": written.conversation.telegram_user_id, "text": text}
+            handed = {"turn_id": written.pk, "telegram_user_id": written.conversation.telegram_user_id, "text": text}
+            # The value card (outreach v2): an image with the link in its caption, or the link's preview on top.
+            options = {key: (written.action_detail or {}).get(key) for key in ("photo_url", "preview", "invert_media")}
+            return {**handed, **{key: value for key, value in options.items() if value}}
         turn = (
             OutreachTurn.objects.select_for_update(skip_locked=True, of=("self",))
             .filter(
@@ -1646,6 +1649,11 @@ def _next_reply(account_name: str, now: datetime | None = None) -> dict | None:
         conversation.model_down_since = None
         conversation.model_down_told = False
         correction = _take_correction(conversation, decision.intent)
+        from outreach import v2
+
+        if decision.intent != "guide" and v2.on():
+            # Replies v2 (REVIEW-2026-11-27 §4-§6): its own composer, no intro paragraph, one call to action.
+            return v2.reply(conversation, turn, decision, listings, now, correction)
         if correction and not correction.startswith((APPEND, PREFIX)):
             reply, action, detail = correction, "correction", {}
         elif decision.intent == "guide":

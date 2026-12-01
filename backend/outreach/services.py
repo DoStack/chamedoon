@@ -100,6 +100,9 @@ def build_outreach_queue(*, now: datetime | None = None, dry_run: bool = False) 
     from outreach import followups
 
     followups.build(result, now=now, dry_run=dry_run)
+    from outreach import warm
+
+    warm.build(result, now=now, dry_run=dry_run)
     from outreach import completion
 
     completion.build_followups(result, now=now, dry_run=dry_run)
@@ -450,6 +453,9 @@ def claim_next_message(
             .select_related("recipient", "demand_request", "listing", "listing__post", "listing__post__source", "conversation", "account")
             .order_by(F("source_at").desc(nulls_last=True), "-pk")[:CLAIM_BATCH]
         )
+        queued = list(queued)
+        if account is not None and first_contact and not human and conf.v2("seeker_first"):
+            queued = seeker_first(queued, account, now)
         for message in queued:
             if message.conversation_id and (account is None or message.conversation.account_id != account.pk):
                 continue
@@ -524,9 +530,12 @@ def claim_next_message(
                 model_down = True
                 break
             text = message.text
+            if account is not None and conf.v2("first"):
+                # v2 first messages carry the sender's own persona name: the account that sends it now.
+                message.account = account
             try:
                 text = current_text(message, now)
-                if rewrite and message.kind in WRITTEN_FIRST and not text_locked(message):
+                if rewrite and message.kind in WRITTEN_FIRST and not text_locked(message) and not v2_text(message):
                     from outreach import writer
 
                     # The hook says what to say; the model writes it for this person (operating plan v1).
@@ -586,6 +595,32 @@ def claim_next_message(
     if model_down:
         return None, "model_down"
     return None, "outside_window" if outside_window else "empty"
+
+
+SEEKER_FIRST_KINDS = (OutreachKind.S1, OutreachKind.S1B)
+POSTER_FIRST_KINDS = (OutreachKind.P1, OutreachKind.P1Q, OutreachKind.P6)
+# Germany first among seekers: Berlin, Cologne and Hamburg hold most wanted posts and their seekers came back most
+# (review 2026-12-01 §1.3 and §7.1).
+SEEKER_CITIES_FIRST = ("Berlin", "Cologne", "Hamburg")
+
+
+def seeker_first(queued: list[OutreachMessage], account, now: datetime) -> list[OutreachMessage]:
+    """At least half of this account's cold DMs of the last 24 hours go to wanted posts when any are queued: while it
+    sent no more seekers than posters, seekers go first (Germany first), else the usual newest-first order."""
+    since = now - ROLLING_DAY
+    sent = OutreachMessage.objects.filter(account=account, status__in=(OutreachStatus.SENDING, OutreachStatus.SENT), sent_at__gte=since)
+    seekers = sent.filter(kind__in=SEEKER_FIRST_KINDS).count()
+    posters = sent.filter(kind__in=POSTER_FIRST_KINDS).count()
+    if seekers > posters:
+        return queued
+
+    def rank(item: tuple[int, OutreachMessage]) -> tuple:
+        index, message = item
+        seeker = message.kind in SEEKER_FIRST_KINDS and not message.conversation_id
+        german = message.country == "DE" and message.city in SEEKER_CITIES_FIRST
+        return (0 if seeker else 1, 0 if seeker and german else 1, index)
+
+    return [message for _, message in sorted(enumerate(queued), key=rank)]
 
 
 def message_place(message: OutreachMessage) -> tuple[str, str]:
@@ -823,6 +858,11 @@ def current_text(message: OutreachMessage, now: datetime) -> str:
     from outreach.templates import no_emoji
 
     return no_emoji(_current_text(message, now))
+
+
+def v2_text(message: OutreachMessage) -> bool:
+    """A v2 first message goes word for word as approved: the writer never rewords it (it dropped the persona line)."""
+    return conf.v2("first") and (message.variant or "").startswith("v2")
 
 
 def text_locked(message: OutreachMessage) -> bool:
