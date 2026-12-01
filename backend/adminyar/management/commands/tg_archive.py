@@ -1,6 +1,7 @@
 """Keep our own copy of Telegram's channel data, and read the forwards admins reported.
 
-    python manage.py tg_archive            # every 3 hours from the host crontab (docker exec chamedoon-web ...)
+    python manage.py tg_archive                   # every 3 hours from the host crontab (docker exec chamedoon-web ...)
+    python manage.py tg_archive --forwards-only   # every hour in between: only the forwards that are due (few calls)
     python manage.py tg_archive --dry      # read and print, write nothing
 
 Read only on Telegram: the market reader account (an admin of our channels) reads, it never sends, joins or changes.
@@ -74,13 +75,19 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--dry", action="store_true", help="Read and print; write nothing.")
         parser.add_argument("--no-stats", action="store_true", help="Skip the daily statistics graphs.")
+        parser.add_argument("--forwards-only", action="store_true", help="Only check the forwards that are due.")
 
     def handle(self, *args, **options):
         from market.telegram_history import HistoryReader
 
         self.dry = options["dry"]
         self.counts = {"events": 0, "snapshots": 0, "stat_days": 0, "forwards": 0, "results": 0, "errors": 0}
-        channels = list(HomeChannel.objects.filter(enabled=True).exclude(username="").order_by("pk"))
+        channels = [] if options["forwards_only"] else list(HomeChannel.objects.filter(enabled=True).exclude(username="").order_by("pk"))
+        if options["forwards_only"] and not forwards.due_checks():
+            if not self.dry:
+                self.results()
+            self.stdout.write("tg_archive: nothing due")
+            return
         reader = HistoryReader()
         reader.open()
         self.loop = reader._loop

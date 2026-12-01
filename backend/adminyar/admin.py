@@ -73,16 +73,16 @@ class AdminInviteAdmin(admin.ModelAdmin):
 
 @admin.register(TargetGroup)
 class TargetGroupAdmin(admin.ModelAdmin):
-    list_display = ("code", "username", "chat_id", "channel", "invite_link", "created_by", "created_at")
-    search_fields = ("code", "username", "title")
-    readonly_fields = ("code", "invite_link", "created_by", "created_at")
+    list_display = ("username", "chat_id", "title", "channel", "created_by", "created_at")
+    search_fields = ("username", "title")
+    readonly_fields = ("created_by", "created_at")
 
 
 @admin.register(ForwardLog)
 class ForwardLogAdmin(admin.ModelAdmin):
     list_display = ("posted_at", "group", "admin_user", "channel", "channel_message_id", "views_start", "views_24h", "views_48h", "alive", "check_note")
     list_filter = ("source", "alive", "admin_user")
-    search_fields = ("group__code", "group__username")
+    search_fields = ("group__username", "group__title")
     readonly_fields = [f.name for f in ForwardLog._meta.fields]
 
     def has_add_permission(self, request):

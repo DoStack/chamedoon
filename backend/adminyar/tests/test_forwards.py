@@ -6,16 +6,15 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from adminyar import attribution, forwards, report
+from adminyar import forwards, report
 from adminyar import bot as ybot
 from adminyar.management.commands import tg_archive
-from adminyar.models import AdminTouch, AdminUser, ChannelDayStats, ForwardLog, LinkClick, PostViewSnapshot, TargetGroup, TouchVia
-from home.models import HomeChannel
+from adminyar.models import AdminUser, ChannelAdminEvent, ChannelDayStats, ForwardLog, PostViewSnapshot, TargetGroup
+from home.models import HomeChannel, HomeEntry
 from users.models import BotKind, BotStart, User
 
 SARA = 8854699370
 OWNER = 77830141
-PERSON = 4242
 ENV = {"ADMINYAR_ALLOWED_IDS": f"{SARA}", "ADMINYAR_OWNER_IDS": f"{OWNER}", "ADMINYAR_BOT_TOKEN": "x"}
 
 
@@ -27,13 +26,9 @@ def press(user_id, data):
     return {"update_id": 2, "callback_query": {"id": "q", "from": {"id": user_id}, "data": data, "message": {"chat": {"id": user_id}}}}
 
 
-def joined(name, user_id=PERSON, chat_id=-100555):
-    return {
-        "chat": {"id": chat_id},
-        "invite_link": {"invite_link": "https://t.me/+g", "name": name},
-        "old_chat_member": {"status": "left"},
-        "new_chat_member": {"status": "member", "user": {"id": user_id, "is_bot": False}},
-    }
+def hamburg():
+    channel, _ = HomeChannel.objects.update_or_create(country="DE", city="Hamburg", defaults={"username": "chamedoon_hamburg_khane", "chat_id": -100555})
+    return channel
 
 
 class ParseTests(TestCase):
@@ -50,68 +45,72 @@ class ParseTests(TestCase):
         self.assertIsNone(forwards.parse_group("سلام"))
 
 
-class GroupTests(TestCase):
+class EstimateTests(TestCase):
     def setUp(self):
-        self.channel, _ = HomeChannel.objects.update_or_create(country="DE", city="Hamburg", defaults={"username": "chamedoon_hamburg_khane", "chat_id": -100555})
+        self.channel = hamburg()
         self.sara = AdminUser.objects.create(telegram_user_id=SARA, name="سارا", team_account="sara")
+        self.group = forwards.create_group(forwards.MessageRef(username="iranian_hamburg"), self.channel, self.sara)
+        self.now = timezone.now()
+        self.n = 0
 
-    def test_codes_are_city_and_number_and_invite_is_named(self):
-        calls = []
+    def join(self, at, kind="ParticipantJoin"):
+        self.n += 1
+        ChannelAdminEvent.objects.create(channel=self.channel, event_id=self.n, date=at, kind=kind, telegram_user_id=900 + self.n)
 
-        def api(method, payload):
-            calls.append((method, payload))
-            return {"invite_link": f"https://t.me/+x{len(calls)}"}
+    def start(self, at, payload="home_de_hamburg_src-chham", source="chham"):
+        self.n += 1
+        user = User.objects.create(first_name="p", telegram_user_id=700 + self.n)
+        BotStart.objects.create(user=user, telegram_user_id=700 + self.n, bot=BotKind.HOUSING, payload=payload, source=source, started_at=at)
 
-        one = forwards.create_group(forwards.MessageRef(username="iranian_hamburg"), self.channel, self.sara, api=api)
-        two = forwards.create_group(forwards.MessageRef(username="Akfon_Hamburg"), self.channel, self.sara, api=api)
-        again = forwards.create_group(forwards.MessageRef(username="IRANIAN_HAMBURG"), self.channel, self.sara, api=api)
-        self.assertEqual((one.code, two.code, again.pk), ("hamburg1", "hamburg2", one.pk))
-        self.assertEqual(calls[0], ("createChatInviteLink", {"chat_id": -100555, "name": "g:hamburg1"}))
-        self.assertEqual(one.invite_link, "https://t.me/+x1")
-        self.assertEqual(forwards.short_link(one), "chamedoon.info/hamburg1")
-        self.assertIn("chamedoon.info/hamburg1", forwards.line(one))
+    def test_same_group_is_reused(self):
+        again = forwards.create_group(forwards.MessageRef(username="IRANIAN_HAMBURG"), self.channel, self.sara)
+        self.assertEqual(again.pk, self.group.pk)
 
-    def test_without_invite_rights_the_link_opens_the_public_channel(self):
-        def api(method, payload):
-            raise RuntimeError("no rights")
+    def test_window_minus_baseline(self):
+        posted = self.now - timedelta(hours=30)
+        row, _ = forwards.record_forward(self.group, 10, self.sara, posted_at=posted)
+        self.assertEqual(row.channel, self.channel)
+        # in the window: 3 joins (one by an invite link, not counted), 2 channel starts, 1 start from an admin link (not counted)
+        for h in (1, 2):
+            self.join(posted + timedelta(hours=h))
+        self.join(posted + timedelta(hours=3), kind="ParticipantJoinByInvite")
+        self.start(posted + timedelta(hours=1))
+        self.start(posted + timedelta(hours=2), payload="a_sara", source="a-sara")
+        self.start(posted + timedelta(hours=4), payload="home_de_hamburg_l5", source="wk")
+        HomeEntry.objects.create(telegram_user_id=55, source="chham", city="hamburg")
+        HomeEntry.objects.filter(telegram_user_id=55).update(created_at=posted + timedelta(hours=5))
+        # a normal day 5 days earlier: one join
+        self.join(posted - timedelta(days=5))
+        est = forwards.forward_estimate(row)
+        self.assertEqual(est["raw"], {"joins": 2, "starts": 2, "opens": 1})
+        self.assertAlmostEqual(est["joins"], 2 - 1 / 14, places=3)  # baseline: 1 join over 14 quiet days
+        self.assertEqual((est["starts"], est["opens"], est["shared"], est["done"]), (2.0, 1.0, False, True))
 
-        group = forwards.create_group(forwards.MessageRef(username="iranian_hamburg"), self.channel, self.sara, api=api)
-        self.assertEqual(forwards.target_url(group), "https://t.me/chamedoon_hamburg_khane")
-
-    def test_short_link_counts_click_and_redirects(self):
-        group = TargetGroup.objects.create(code="hamburg1", username="g", channel=self.channel, invite_link="https://t.me/+abc")
-        response = self.client.get("/hamburg1", HTTP_USER_AGENT="Mozilla/5.0 (iPhone)")
-        self.assertEqual((response.status_code, response["Location"]), (302, "https://t.me/+abc"))
-        self.client.get("/hamburg1/", HTTP_USER_AGENT="TelegramBot (like TwitterBot)")
-        self.assertEqual(list(LinkClick.objects.order_by("id").values_list("preview", flat=True)), [False, True])
-        self.assertEqual(self.client.get("/hamburg9").status_code, 404)
-        self.assertEqual(group.clicks.count(), 2)
-
-    def test_join_through_group_link_counts_for_the_last_forwarder(self):
-        group = TargetGroup.objects.create(code="hamburg1", username="g", channel=self.channel, created_by=None)
-        forwards.record_forward(group, 10, self.sara)
-        self.assertTrue(attribution.note_join(joined("g:hamburg1")))
-        touch = AdminTouch.objects.get()
-        self.assertEqual((touch.admin_user, touch.via, touch.group, touch.channel), (self.sara, TouchVia.JOIN, group, self.channel))
-        self.assertFalse(attribution.note_join(joined("g:hamburg1")))  # once per person
-        self.assertFalse(attribution.note_join(joined("g:nowhere1", user_id=PERSON + 1)))
+    def test_overlapping_forwards_share(self):
+        other = forwards.create_group(forwards.MessageRef(username="Akfon_Hamburg"), self.channel, self.sara)
+        posted = self.now - timedelta(hours=30)
+        a, _ = forwards.record_forward(self.group, 10, self.sara, posted_at=posted)
+        forwards.record_forward(other, 11, self.sara, posted_at=posted + timedelta(hours=2))
+        for h in (3, 4):
+            self.join(posted + timedelta(hours=h))
+        est = forwards.forward_estimate(a)
+        self.assertTrue(est["shared"])
+        self.assertEqual(est["joins"], 1.0)
 
     def test_group_stats_and_owner_card(self):
-        group = TargetGroup.objects.create(code="hamburg1", username="iranian_hamburg", channel=self.channel)
-        now = timezone.now()
-        row, _ = forwards.record_forward(group, 10, self.sara, posted_at=now - timedelta(hours=30))
+        posted = self.now - timedelta(hours=30)
+        row, _ = forwards.record_forward(self.group, 10, self.sara, posted_at=posted)
         ForwardLog.objects.filter(pk=row.pk).update(views_start=40, views_24h=55, alive=True)
-        LinkClick.objects.create(group=group)
-        LinkClick.objects.create(group=group, preview=True)
-        attribution.note_join(joined("g:hamburg1"))
-        user = User.objects.create(first_name="p", telegram_user_id=PERSON)
-        BotStart.objects.create(user=user, telegram_user_id=PERSON, bot=BotKind.HOUSING, started_at=timezone.now() + timedelta(minutes=1))
-        ChannelDayStats.objects.create(channel=self.channel, day=(now - timedelta(days=1)).date(), views_by_source={"Groups": 30, "Followers": 10}, new_followers_by_source={"Groups": 2})
-        s = forwards.group_stats(now - timedelta(days=7), now + timedelta(minutes=5))[0]
-        self.assertEqual((s.forwards, s.alive, s.views, s.clicks, s.joins, s.starts), (1, 1, 15, 1, 1, 1))
-        card = report.groups_card("w", now + timedelta(minutes=5))
+        self.join(posted + timedelta(hours=1))
+        ChannelDayStats.objects.create(channel=self.channel, day=(self.now - timedelta(days=1)).date(), views_by_source={"Groups": 30, "Followers": 10}, new_followers_by_source={"Groups": 2})
+        s = forwards.group_stats(self.now - timedelta(days=7), self.now)[0]
+        self.assertEqual((s.forwards, s.alive, s.views, round(s.joins)), (1, 1, 15, 1))
+        card = report.groups_card("w", self.now)
         self.assertIn("iranian_hamburg", card)
+        self.assertIn("عضو ~۱", card)
         self.assertIn("ویو از گروه‌ها ۳۰ از ۴۰", card)
+        row.refresh_from_db()
+        self.assertIn("+۱۵", report.forward_result(row))
 
 
 @mock.patch.dict("os.environ", ENV)
@@ -119,7 +118,7 @@ class BotFlowTests(TestCase):
     def setUp(self):
         self.sent = []
         self.bot = ybot.Bot("x", api=self.api)
-        self.channel, _ = HomeChannel.objects.update_or_create(country="DE", city="Hamburg", defaults={"username": "chamedoon_hamburg_khane", "chat_id": -100555})
+        self.channel = hamburg()
 
     def api(self, method, payload):
         self.sent.append((method, payload))
@@ -128,19 +127,16 @@ class BotFlowTests(TestCase):
     def last(self):
         return [p for m, p in self.sent if m == "sendMessage"][-1]
 
-    @mock.patch("adminyar.forwards.make_invite", return_value="https://t.me/+g1")
-    def test_new_group_card_then_message_link(self, _invite):
+    def test_new_group_card_then_message_link(self):
         self.bot.handle(msg(SARA, ybot.FORWARD))
         self.bot.handle(msg(SARA, "@iranian_hamburg"))
         city_buttons = self.last()["reply_markup"]["inline_keyboard"]
         data = next(b["callback_data"] for row in city_buttons for b in row if b["callback_data"] == f"fc:{self.channel.pk}")
         self.bot.handle(press(SARA, data))
-        card = self.last()
-        self.assertEqual(card["parse_mode"], "HTML")
-        self.assertIn("<code>", card["text"])
-        self.assertIn("chamedoon.info/hamburg1", card["text"])
+        card = self.last()["text"]
+        self.assertIn("فقط فوروارد", card)
+        self.assertNotIn("chamedoon.info", card)
         group = TargetGroup.objects.get()
-        self.assertEqual((group.username, group.invite_link), ("iranian_hamburg", "https://t.me/+g1"))
 
         self.bot.handle(msg(SARA, "https://t.me/otherGroup/5"))
         self.assertIn("گروه دیگری", self.last()["text"])
@@ -148,17 +144,20 @@ class BotFlowTests(TestCase):
 
         self.bot.handle(msg(SARA, "https://t.me/iranian_hamburg/396181"))
         row = ForwardLog.objects.get()
-        self.assertEqual((row.group, row.group_message_id, row.admin_user.telegram_user_id, row.source), (group, 396181, SARA, "human"))
+        self.assertEqual((row.group, row.group_message_id, row.admin_user.telegram_user_id, row.channel), (group, 396181, SARA, self.channel))
         self.assertIn("ثبت شد", self.last()["text"])
 
-    def test_known_group_from_button_and_owner_report(self):
-        group = TargetGroup.objects.create(code="hamburg1", username="iranian_hamburg", channel=self.channel)
+    def test_card_warns_when_the_channel_was_just_forwarded_elsewhere(self):
+        first = TargetGroup.objects.create(username="Akfon_Hamburg", channel=self.channel)
+        second = TargetGroup.objects.create(username="iranian_hamburg", channel=self.channel)
+        forwards.record_forward(first, 1, None, posted_at=timezone.now() - timedelta(hours=2))
         self.bot.handle(msg(SARA, ybot.FORWARD))
-        buttons = self.last()["reply_markup"]["inline_keyboard"]
-        self.assertEqual(buttons[0][0]["callback_data"], f"fg:{group.pk}")
-        self.bot.handle(press(SARA, f"fg:{group.pk}"))
-        self.assertIn("chamedoon.info/hamburg1", self.last()["text"])
-        self.bot.handle(msg(SARA, "/groups"))  # not an owner: no report
+        self.bot.handle(press(SARA, f"fg:{second.pk}"))
+        self.assertIn("⏳", self.last()["text"])
+        self.assertIn("Akfon_Hamburg", self.last()["text"])
+
+    def test_owner_report_only_for_owner(self):
+        self.bot.handle(msg(SARA, "/groups"))
         self.assertNotIn("گروه‌ها ·", self.last()["text"])
         self.bot.handle(msg(OWNER, "/groups"))
         self.assertIn("گروه‌ها ·", self.last()["text"])
@@ -166,8 +165,8 @@ class BotFlowTests(TestCase):
 
 class ArchiveTests(TestCase):
     def setUp(self):
-        self.channel, _ = HomeChannel.objects.update_or_create(country="DE", city="Hamburg", defaults={"username": "chamedoon_hamburg_khane", "chat_id": -100555})
-        self.group = TargetGroup.objects.create(code="hamburg1", username="g", channel=self.channel)
+        self.channel = hamburg()
+        self.group = TargetGroup.objects.create(username="g", channel=self.channel)
 
     def test_graph_days(self):
         data = {"columns": [["x", 1764460800000, 1764547200000], ["y0", 3, 4], ["y1", 1, None]], "names": {"y0": "Groups", "y1": "Followers"}}
@@ -183,11 +182,3 @@ class ArchiveTests(TestCase):
         tg_archive.Command.fill_views(row, update, 46, now)
         self.assertEqual((update["views_start"], update["views_24h"]), (30, 46))
         self.assertNotIn("views_48h", update)
-
-    def test_result_text(self):
-        now = timezone.now()
-        row, _ = forwards.record_forward(self.group, 9, None, posted_at=now - timedelta(hours=25))
-        row.views_start, row.views_24h, row.alive = 30, 46, True
-        text = report.forward_result(row)
-        self.assertIn("+۱۶", text)
-        self.assertIn("chamedoon.info/hamburg1", text)

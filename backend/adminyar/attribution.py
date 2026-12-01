@@ -113,17 +113,17 @@ def _known(telegram_user_id: int) -> bool:
     return created is not None and created < timezone.now() - timedelta(minutes=10)
 
 
-def _touch(telegram_user_id: int, admin: AdminUser, via: str, *, start_param: str = "", channel=None, known: bool | None = None, group=None) -> bool:
+def _touch(telegram_user_id: int, admin: AdminUser, via: str, *, start_param: str = "", channel=None, known: bool | None = None) -> bool:
     if not telegram_user_id or telegram_user_id == admin.telegram_user_id:
         return False
-    if AdminTouch.objects.filter(telegram_user_id=telegram_user_id, admin_user=admin, via=via, channel=channel, group=group).exists():
+    if AdminTouch.objects.filter(telegram_user_id=telegram_user_id, admin_user=admin, via=via, channel=channel).exists():
         return False
     first = not AdminTouch.objects.filter(telegram_user_id=telegram_user_id).exists()
     new_user = (not _known(telegram_user_id)) if known is None else not known
     try:
         with transaction.atomic():
             AdminTouch.objects.create(
-                telegram_user_id=telegram_user_id, admin_user=admin, via=via, start_param=start_param[:64], channel=channel, group=group, first=first, new_user=new_user
+                telegram_user_id=telegram_user_id, admin_user=admin, via=via, start_param=start_param[:64], channel=channel, first=first, new_user=new_user
             )
     except IntegrityError:
         return False
@@ -153,14 +153,12 @@ OUTSIDE = {"left", "kicked"}
 
 
 def note_join(chat_member: dict) -> bool:
-    """A chat_member update of a channel: someone joined through an a:<code> (admin) or g:<code> (outside group) invite link."""
-    from adminyar import forwards
-
+    """A chat_member update of a channel: someone joined through an a:<code> invite link."""
     link = chat_member.get("invite_link") or {}
     name = str(link.get("name") or "")
     old = (chat_member.get("old_chat_member") or {}).get("status")
     new = chat_member.get("new_chat_member") or {}
-    if not name.startswith((INVITE_PREFIX, forwards.INVITE_PREFIX)) or new.get("status") not in JOINED or old not in OUTSIDE:
+    if not name.startswith(INVITE_PREFIX) or new.get("status") not in JOINED or old not in OUTSIDE:
         return False
     user = new.get("user") or {}
     if user.get("is_bot") or not user.get("id"):
@@ -168,9 +166,6 @@ def note_join(chat_member: dict) -> bool:
     from home.models import HomeChannel
 
     chat = chat_member.get("chat") or {}
-    if name.startswith(forwards.INVITE_PREFIX):
-        channel = HomeChannel.objects.filter(chat_id=chat.get("id")).first() if chat.get("id") else None
-        return forwards.note_join(chat_member, int(user["id"]), name, channel)
     invite = AdminInvite.objects.filter(link=link.get("invite_link") or "-").select_related("admin_user", "channel").first()
     admin = invite.admin_user if invite else admin_by_code(name[len(INVITE_PREFIX) :])
     if admin is None:

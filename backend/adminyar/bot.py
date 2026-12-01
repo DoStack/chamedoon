@@ -68,18 +68,16 @@ T_READY_GONE = "این پست دیگر در دسترس نیست. از منو د�
 T_READY_FWD_FAIL = "فوروارد از کانال نشد. از لینک بالا پست را باز کنید و از همان‌جا فوروارد کنید."
 T_FWD_GROUP = "کدوم گروه؟ از دکمه‌ها انتخاب کنید، یا آیدی یا لینک گروه جدید را بفرستید (مثلا @group یا t.me/group)."
 T_FWD_BAD_GROUP = "این آیدی یا لینک گروه نیست. مثل @group یا t.me/group بفرستید. برای گروه خصوصی، لینک یک پیام همان گروه را بفرستید."
-T_FWD_CITY = "این گروه بیشتر برای کدوم شهر است؟ لینک کوتاه این گروه، کانال همان شهر را باز می‌کند."
+T_FWD_CITY = "این گروه بیشتر برای کدوم شهر است؟ پست‌های کانال همان شهر را آنجا فوروارد می‌کنیم."
 T_FWD_CARD = (
     "گروه: {group}\n\n"
-    "۱. یک پست از کانال {place} را در این گروه فوروارد کنید (از «📚 پست‌های آماده» یا مستقیم از کانال).\n"
-    "۲. موقع فوروارد، این یک خط را در کادر پیام بگذارید (روی آن بزنید، کپی می‌شود):\n\n"
-    "<code>{line}</code>\n"
-    "(این خط جدا، بالای پست فورواردشده می‌آید. درست همین است.)\n\n"
-    "۳. بعد از ارسال، روی پیام فورواردشده در گروه نگه دارید، Copy Link را بزنید و لینک را همین‌جا بفرستید."
+    "۱. یک پست از کانال {place} را در این گروه فوروارد کنید (از «📚 پست‌های آماده» یا مستقیم از کانال). فقط فوروارد، بدون هیچ متنی کنارش.\n"
+    "۲. بعد از ارسال، روی پیام فورواردشده در گروه نگه دارید، Copy Link را بزنید و لینک را همین‌جا بفرستید."
 )
+T_FWD_BUSY = "\n\n⏳ {ago} پیش پستی از همین کانال در {other} فوروارد شده. اگر می‌شود، {left} دیگر یا برای گروه شهر دیگری بفرستید؛ وگرنه نتیجه این دو گروه از هم جدا نمی‌شود."
 T_FWD_BAD_LINK = "این لینک پیام نیست. روی پیام فورواردشده در گروه نگه دارید، Copy Link را بزنید و همان را بفرستید (مثل t.me/group/123)."
 T_FWD_OTHER_GROUP = "این لینک مال گروه دیگری است ({got}). اگر در آن گروه فوروارد کردید، اول از «📌 فوروارد در گروه» همان گروه را انتخاب کنید."
-T_FWD_DONE = "✅ ثبت شد · {group}\nفردا نتیجه را برایتان می‌فرستم: پیام هنوز هست یا نه، ویوی پست چقدر رفت بالا، چند نفر روی لینک زدند و عضو شدند."
+T_FWD_DONE = "✅ ثبت شد · {group}\nفردا نتیجه را برایتان می‌فرستم: پیام هنوز هست یا نه، ویوی پست چقدر رفت بالا، و حدود چند نفر بعدش آمدند."
 T_FWD_AGAIN = "این فوروارد قبلا ثبت شده بود. ✅"
 T_FWD_NO_CHANNEL = "کانال‌های شهر هنوز تنظیم نشده‌اند. به محمد خبر بدهید."
 B_SEND_ME = "📤 بفرست برای من"
@@ -350,7 +348,7 @@ class Bot:
     def fwd_start(self, admin: AdminUser, chat: int) -> None:
         self.log(admin, "fwd_open")
         self.state[admin.telegram_user_id] = {"wait": "fwd_group"}
-        rows = [[{"text": f"{g.label} · {g.code}"[:60], "callback_data": f"fg:{g.pk}"}] for g in forwards.recent_groups()]
+        rows = [[{"text": f"{g.label} · {posts.place(g.channel)}"[:60], "callback_data": f"fg:{g.pk}"}] for g in forwards.recent_groups()]
         self.send(chat, T_FWD_GROUP, {"inline_keyboard": rows} if rows else None)
 
     def fwd_group_text(self, admin: AdminUser, chat: int, text: str) -> None:
@@ -388,16 +386,26 @@ class Bot:
             return
         ref = forwards.MessageRef(username=state.get("username") or "", chat_id=state.get("chat_id"))
         group = forwards.create_group(ref, channel, admin)
-        self.log(admin, "fwd_group_new", {"group": group.code, "username": group.username, "chat_id": group.chat_id}, "invite" if group.invite_link else "public link")
+        self.log(admin, "fwd_group_new", {"group": group.pk, "username": group.username, "chat_id": group.chat_id})
         self.fwd_card(admin, chat, group)
 
     def fwd_card(self, admin: AdminUser, chat: int, group: TargetGroup) -> None:
         import html
 
         self.state[admin.telegram_user_id] = {"wait": "fwd_link", "group": group.pk}
-        self.log(admin, "fwd_card", {"group": group.code})
-        text = T_FWD_CARD.format(group=html.escape(group.label), place=html.escape(posts.place(group.channel)), line=html.escape(forwards.line(group)))
+        self.log(admin, "fwd_card", {"group": group.pk})
+        text = T_FWD_CARD.format(group=html.escape(group.label), place=html.escape(posts.place(group.channel)))
+        busy = forwards.recent_forward(group.channel)
+        if busy and busy.group_id != group.pk:
+            ago = timezone.now() - busy.posted_at
+            left = forwards.SPACING - ago
+            text += T_FWD_BUSY.format(ago=self._span(ago), other=html.escape(busy.group.label), left=self._span(left))
         self.send_html(chat, text)
+
+    @staticmethod
+    def _span(delta) -> str:
+        minutes = max(1, int(delta.total_seconds() // 60))
+        return f"{posts.fa(minutes // 60)} ساعت" if minutes >= 60 else f"{posts.fa(minutes)} دقیقه"
 
     def fwd_link(self, admin: AdminUser, chat: int, text: str) -> None:
         state = self.state.get(admin.telegram_user_id, {})
@@ -419,7 +427,7 @@ class Bot:
             group.chat_id = ref.chat_id
             group.save(update_fields=["chat_id"])
         row, created = forwards.record_forward(group, ref.message_id, admin)
-        self.log(admin, "fwd_logged", {"group": group.code, "message": ref.message_id}, "new" if created else "again")
+        self.log(admin, "fwd_logged", {"group": group.pk, "message": ref.message_id}, "new" if created else "again")
         self.state.pop(admin.telegram_user_id, None)
         self.send(chat, T_FWD_DONE.format(group=group.label) if created else T_FWD_AGAIN)
 

@@ -74,9 +74,15 @@ def owners_card(period: str = "d", now: datetime | None = None) -> str:
 GROUPS_LIMIT = 15
 
 
+def approx(value: float) -> str:
+    """An estimate as a whole number with ~, or 0."""
+    n = round(value)
+    return f"~{fa(n)}" if n else "۰"
+
+
 def groups_card(period: str = "w", now: datetime | None = None) -> str:
-    """Owners' table of outside groups (HTML): forwards, still there, view estimate, link clicks, joins, bot starts.
-    Then Telegram's own totals over all channels: views and new followers from groups (exact, but not per group)."""
+    """Owners' table of outside groups (HTML). Exact: forwards, still there. Estimates: views gained, and joins, bot starts and
+    Mini App opens on that channel's city in the 24 h after each forward, above its normal day."""
     import html
 
     from adminyar import forwards
@@ -88,10 +94,17 @@ def groups_card(period: str = "w", now: datetime | None = None) -> str:
         lines.append("هنوز فورواردی ثبت نشده.")
     for s in rows[:GROUPS_LIMIT]:
         views = f"+{fa(s.views)}" if s.views is not None else "؟"
-        gone = f" · پاک‌شده {fa(s.gone)}" if s.gone else ""
+        extra = []
+        if s.gone:
+            extra.append(f"پاک‌شده {fa(s.gone)}")
+        if s.shared:
+            extra.append(f"هم‌زمان با گروه دیگر {fa(s.shared)}")
+        if s.pending:
+            extra.append(f"هنوز ۲۴ ساعت نشده {fa(s.pending)}")
+        tail = f"\n<i>{' · '.join(extra)}</i>" if extra else ""
         lines.append(
-            f"<b>{html.escape(s.group.label)}</b> ({s.group.code})\n"
-            f"فوروارد {fa(s.forwards)}{gone} · ویو {views} · کلیک {fa(s.clicks)} · عضو {fa(s.joins)} · ربات {fa(s.starts)}"
+            f"<b>{html.escape(s.group.label)}</b> · {html.escape(posts_place(s.group))}\n"
+            f"فوروارد {fa(s.forwards)} · ویو {views} · عضو {approx(s.joins)} · ربات {approx(s.starts)} · اپ {approx(s.opens)}{tail}"
         )
     if len(rows) > GROUPS_LIMIT:
         lines.append(f"… و {fa(len(rows) - GROUPS_LIMIT)} گروه دیگر")
@@ -101,19 +114,27 @@ def groups_card(period: str = "w", now: datetime | None = None) -> str:
         f"آمار خود تلگرام، همه کانال‌ها ({fa(total['days'])} روز):",
         f"ویو از گروه‌ها {fa(total['views_groups'])} از {fa(total['views_all'])} · عضو جدید از گروه‌ها {fa(total['followers_groups'])}",
         "",
-        "ویو = تخمین (ویوی پست ۲۴ ساعت بعد منهای لحظه فوروارد). اگر یک پست همان روز به چند گروه رفته باشد، این عدد بین آن‌ها تفکیک‌شدنی نیست.",
+        "همه عددهای ویو، عضو، ربات و اپ تخمین‌اند: آنچه در ۲۴ ساعت بعد از فوروارد روی کانال همان شهر آمد، منهای یک روز عادی آن کانال. "
+        "تلگرام نمی‌گوید هر نفر از کدام گروه آمد.",
     ]
     return "\n".join(lines)
+
+
+def posts_place(group) -> str:
+    from adminyar.posts import place
+
+    return place(group.channel)
 
 
 def forward_result(row) -> str:
     """The admin's 24 h note on one forward."""
     from adminyar import forwards
-    from adminyar.models import AdminTouch, LinkClick, TouchVia
 
-    since, until = row.posted_at, row.posted_at + timedelta(hours=24)
-    clicks = LinkClick.objects.filter(group=row.group, preview=False, created_at__gte=since, created_at__lt=until).count()
-    joins = AdminTouch.objects.filter(group=row.group, via=TouchVia.JOIN, created_at__gte=since, created_at__lt=until).count()
+    est = forwards.forward_estimate(row)
     alive = {True: "پیام هنوز هست ✅", False: "پیام پاک شده ❌", None: "وضعیت پیام معلوم نیست"}[row.alive]
     views = f"ویوی پست +{fa(max(0, row.views_24h - row.views_start))}" if row.views_24h is not None and row.views_start is not None else "ویو: معلوم نیست"
-    return f"📊 {row.group.label} (۲۴ ساعت بعد از فوروارد)\n{alive} · {views} · کلیک لینک {fa(clicks)} · عضو کانال {fa(joins)}\n{forwards.short_link(row.group)}"
+    shared = "\n(هم‌زمان با گروه دیگری فوروارد شده؛ عددها بینشان تقسیم شد.)" if est["shared"] else ""
+    return (
+        f"📊 {row.group.label} (۲۴ ساعت بعد از فوروارد)\n{alive} · {views}\n"
+        f"بعدش روی کانال {posts_place(row.group)}، بیشتر از یک روز عادی: عضو {approx(est['joins'])} · ربات {approx(est['starts'])} · اپ {approx(est['opens'])}{shared}"
+    )
