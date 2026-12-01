@@ -92,7 +92,7 @@ class LandingTests(HousingOutreachTestCase):
 class FollowupTests(HousingOutreachTestCase):
     def setUp(self) -> None:
         super().setUp()
-        OutreachSettings.objects.update_or_create(pk=1, defaults={"followups_enabled": True, "enabled_kinds": "S1"})
+        OutreachSettings.objects.update_or_create(pk=1, defaults={"followups_enabled": True, "enabled_kinds": "S1,P5"})
         self.account = OutreachAccount.objects.create(name="sara")
         self.ad = self.listing()
         first = OutreachMessage.objects.create(
