@@ -2,6 +2,7 @@
 
 import re
 from datetime import timedelta
+from datetime import timezone as dt_timezone
 from types import SimpleNamespace
 
 from django.core.cache import cache
@@ -97,9 +98,9 @@ class PromoTests(TestCase):
         since, until = self.span()
         days = [(since.date() + timedelta(days=i)).isoformat() for i in range(8)]
         v, f, totals = promo.channel_sources(days, since, until)
-        self.assertEqual(totals["views"]["گروه‌ها"], 40)
-        self.assertEqual(totals["follows"]["گروه‌ها"], 3)
-        self.assertEqual(v["series"][0]["name"], "گروه‌ها")
+        self.assertEqual(totals["views"]["Groups"], 40)
+        self.assertEqual(totals["follows"]["Groups"], 3)
+        self.assertEqual(v["series"][0]["name"], "Groups")
 
     @override_settings(**PAGE)
     def test_page_renders_in_english(self):
@@ -125,5 +126,5 @@ class PromoTests(TestCase):
         self.assertIn("No forwards into groups in this range", response.content.decode())
 
     def test_dates_are_gregorian_with_year(self):
-        self.assertEqual(views._fmt_year(timezone.datetime(2026, 12, 1, 19, 5, tzinfo=timezone.utc)), "Dec 1, 2026 14:05")
+        self.assertEqual(views._fmt_year(timezone.datetime(2026, 12, 1, 19, 5, tzinfo=dt_timezone.utc)), "Dec 1, 2026 14:05")
         self.assertEqual(promo.channel_name(self.channel), "Hamburg")
