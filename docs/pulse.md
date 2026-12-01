@@ -2,7 +2,7 @@
 
 ## What it is
 Multi-page analytics for the admins: Overview, Acquisition (per channel), Users and one page per user, Flows,
-Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources; Persian), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
+Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
 tooltip and most numbers open the rows behind them. Footers name the table or event behind each number.
 
 ## Where it runs
