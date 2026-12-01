@@ -822,9 +822,29 @@ def handle_message(message: dict, chat_id: int, user: dict) -> None:
         assistant.photo(chat_id, user, message)
         return
     if not text:
-        assistant.send(chat_id, assistant.NOT_TEXT)
+        if any(message.get(key) for key in _MEDIA):
+            botlog.record(telegram_id, "in", "media", next(key for key in _MEDIA if message.get(key)))
+            assistant.send(chat_id, assistant.NOT_TEXT, assistant.menu_rows(remembered_city(telegram_id), "nottext"), kind="not_text")
+        # Anything else is a service message Telegram writes itself (Mini App write access, a pin...): no answer.
         return
     assistant.handle_text(chat_id, user, text[:2000])
+
+
+# What a person can send that the bot cannot read. Service messages (write_access_allowed after the Mini App asks,
+# pinned_message, users_shared...) are not here: the bot never answers what the person did not write.
+_MEDIA = ("sticker", "voice", "audio", "video", "video_note", "animation", "document", "location", "venue", "poll", "dice")
+_DIGITS = re.compile(r"\d+")
+
+
+def log_tap(callback: dict) -> None:
+    """Every button tap: one inbound `button` row (the back office and `manage.py bot_ux_report`) and `bot_tap` in PostHog."""
+    data = str(callback.get("data") or "")[:64]
+    sender = callback.get("from") or {}
+    if not sender.get("id") or not data:
+        return
+    telegram_id = int(sender["id"])
+    botlog.record(telegram_id, "in", "button", data)
+    capture("bot_tap", telegram_id=telegram_id, properties={"button": _DIGITS.sub("#", data)}, **HOUSING)
 
 
 # Buttons under a match DM: they must not cancel a budget or neighbourhood being typed.
@@ -833,6 +853,7 @@ _DM_BUTTONS = ("al:seen:", "al:fb:", "al:fr:", "al:ct:", "al:pw:")
 
 def handle_callback(callback: dict) -> None:
     data = str(callback.get("data") or "")
+    log_tap(callback)
     if data.startswith("as:"):
         from home.assistant import callback as chat_callback
 
@@ -865,9 +886,9 @@ def handle_callback(callback: dict) -> None:
         stop_waiting(telegram_id)
     try:
         if data == "mn":
-            from home.assistant import WELCOME
+            from home.assistant import MENU_TEXT, menu_rows
 
-            reply(WELCOME)
+            reply(MENU_TEXT, menu_rows(remembered_city(telegram_id), "menu"))
         elif data == "ct:pick":
             reply("📍 کدوم شهر؟", city_rows("ct:{ch}"))
         elif parts[0] == "ct" and len(parts) == 2 and parts[1].isdigit():

@@ -711,8 +711,15 @@ def resolve_start(value: str) -> dict:
     value = (value or "").strip()
     if not value or value == "home":
         return result
-    if value.lower() in deeplink.PAGES:
-        result.update(kind="page", path=deeplink.PAGES[value.lower()])
+    # A page or the landing with a source tag (`home_post_src-bot-post`, the housing bot's buttons): the tag is for
+    # counting (home.entry), the route is the same.
+    plain = deeplink.strip_source(value).lower()
+    tag = next((part[4:] for part in value.lower().split("_") if part.startswith("src-") and len(part) > 4), "")
+    if plain == "home":
+        result["src"] = tag
+        return result
+    if plain in deeplink.PAGES:
+        result.update(kind="page", path=deeplink.PAGES[plain], src=tag)
         return result
     if found := deeplink.SEARCH.match(value.lower()):
         return _search_start(result, int(found.group(1)), found.group(2) or "")

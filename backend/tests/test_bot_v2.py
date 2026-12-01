@@ -146,8 +146,8 @@ class FlagOff(TestCase):
 
         botchat.handle_update(message("/start"))
         (first,) = self.fake.sent()
-        self.assertEqual(first["text"], assistant.WELCOME)
-        self.assertEqual(first["reply_markup"], {"remove_keyboard": True})
+        self.assertIn("دنبال خونه‌اید", first["text"])
+        self.assertEqual(first["reply_markup"]["inline_keyboard"][0][0]["callback_data"], "as:go:seek")
 
     def test_free_text_goes_to_the_conversation_and_nothing_is_searched_without_the_model(self) -> None:
         from home import assistant
