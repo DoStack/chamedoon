@@ -288,12 +288,15 @@ class OutreachSettings(models.Model):
         blank=True,
         help_text="Days between two follow-ups to one person. First messages never repeat. Blank: OUTREACH_COOLDOWN_DAYS.",
     )
+    # db_default too: code deployed before these columns (the VPS review worker) keeps inserting rows without them.
     inline_buttons_enabled = models.BooleanField(
         default=False,
+        db_default=False,
         help_text="Second message after a reply as a card with buttons (the housing bot's inline mode), for the A/B share below. Off: plain links as before.",
     )
     inline_buttons_share = models.PositiveSmallIntegerField(
         default=50,
+        db_default=50,
         help_text="Percent of new conversations that get the card (the rest get the plain link). Decided once per conversation.",
     )
     updated_at = models.DateTimeField(auto_now=True)
@@ -407,7 +410,7 @@ class OutreachConversation(models.Model):
     model_down_since = models.DateTimeField(null=True, blank=True)
     model_down_told = models.BooleanField(default=False)
     inline_variant = models.CharField(
-        max_length=8, blank=True, help_text="A/B of the second message: inline (card with buttons) or plain (link). Decided once."
+        max_length=8, blank=True, default="", db_default="", help_text="A/B of the second message: inline (card with buttons) or plain (link). Decided once."
     )
     inline_variant_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

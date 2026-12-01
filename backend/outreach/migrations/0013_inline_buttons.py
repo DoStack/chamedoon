@@ -17,6 +17,7 @@ class Migration(migrations.Migration):
             name="inline_buttons_enabled",
             field=models.BooleanField(
                 default=False,
+                db_default=False,
                 help_text="Second message after a reply as a card with buttons (the housing bot's inline mode), for the A/B share below. Off: plain links as before.",
             ),
         ),
@@ -25,6 +26,7 @@ class Migration(migrations.Migration):
             name="inline_buttons_share",
             field=models.PositiveSmallIntegerField(
                 default=50,
+                db_default=50,
                 help_text="Percent of new conversations that get the card (the rest get the plain link). Decided once per conversation.",
             ),
         ),
@@ -42,7 +44,7 @@ class Migration(migrations.Migration):
             model_name="outreachconversation",
             name="inline_variant",
             field=models.CharField(
-                blank=True, max_length=8, help_text="A/B of the second message: inline (card with buttons) or plain (link). Decided once."
+                blank=True, default="", db_default="", max_length=8, help_text="A/B of the second message: inline (card with buttons) or plain (link). Decided once."
             ),
         ),
         migrations.AddField(
