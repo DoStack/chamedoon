@@ -7,6 +7,7 @@
     ch<xxx>         a city or country channel post (`..._src-chtor`, home.deeplink.source_tag)
     a-<code>        an admin's link (adminyar), bot `a_<code>` or Mini App `src-a-<code>`
     o               an outreach DM (bot `o<token>` or `o_<token>`, Mini App `src-o-<token>`): the token never leaves this module
+    ib              a button of an outreach «glass button» card (`ib<token>`, `src-ib-<token>`, home.inline_buttons)
     share           a listing a user shared from the Mini App (`src-share`)
     alert           the «گوش به زنگ» link of a channel post (`alert_home_<cc>_<city>`)
     bot             a button the bot itself sent (home_alerts, home_q<id> without src, ...)
@@ -41,6 +42,8 @@ def _tag(src: str) -> str:
     src = (src or "").strip().lower()
     if src.startswith("o-") or src == "o":
         return "o"
+    if src.startswith("ib-"):
+        return "ib"
     if src.startswith(("dg-", "wk-", "mo-", "deal-", "cc-")):
         return src.split("-", 1)[0]
     return src if _SRC.match(src) else "other"
@@ -59,6 +62,8 @@ def source_of(value: str | None, src: str = "") -> tuple[str, str]:
         return content.source, content.city
     if lower.startswith("o_") or OUTREACH_START.match(lower):
         return "o", ""
+    if re.fullmatch(r"ib[a-z0-9]{10}", lower):
+        return "ib", ""
     if lower.startswith("a_") and len(lower) > 2:
         return _tag(f"a-{lower[2:]}"), ""
     parts = lower.split("_")
@@ -101,6 +106,15 @@ def _send(event: str, telegram_user_id: int, *, source: str, city: str, via: str
     )
 
 
+def _inline_tap(param: str, src: str, telegram_user_id: int, *, via: str) -> None:
+    from home.inline_buttons import note_tap, token_in
+
+    try:
+        note_tap(token_in(param, f"src-{src}" if src else ""), telegram_user_id, via=via)
+    except Exception:  # noqa: BLE001 - counting never stops the bot or the sign-in
+        logger.exception("inline tap not counted")
+
+
 def record_bot_start(sender: dict, text: str) -> bool:
     """A /start in a private chat with the housing bot: a users.BotStart row (bot=housing) with its payload."""
     from users.models import BotKind, User
@@ -126,6 +140,8 @@ def record_bot_start(sender: dict, text: str) -> bool:
         new = not User.objects.filter(telegram_user_id=identity.telegram_user_id, first_started_at__isnull=False).exists()
         source, city = source_of(payload)
         write_start(identity, payload=payload, bot=BotKind.HOUSING, source=source)
+        if source == "ib":
+            _inline_tap(payload, "", identity.telegram_user_id, via="bot")
         _send("bot_start", identity.telegram_user_id, source=source, city=city, via="bot", new=new, team=is_team(identity.telegram_user_id, identity.telegram_username))
         return True
     except Exception:  # noqa: BLE001 - bookkeeping never stops the bot
@@ -169,6 +185,8 @@ def record_open(telegram_user_id: int | None, start_param: str, *, src: str = ""
             action=(content.action if content else "")[:8],
             first_open=first,
         )
+        if telegram_user_id and source == "ib":
+            _inline_tap(param, src, telegram_user_id, via="app")
         if telegram_user_id:
             _send("app_entry", telegram_user_id, source=source, city=city, via="app", new=first, team=is_team(telegram_user_id, username))
         return True

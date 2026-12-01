@@ -81,10 +81,19 @@ def build() -> dict:
     return _request("POST", "/api/outreach/build/", {})
 
 
-def heartbeat(account: str = "", *, session_invalid: bool = False, error: str = "", spambot: str = "") -> dict:
-    return _request(
-        "POST", "/api/outreach/heartbeat/", {"account": account, "session_invalid": session_invalid, "error": error, "spambot": spambot}
-    )
+def heartbeat(account: str = "", *, session_invalid: bool = False, error: str = "", spambot: str = "", telegram_user_id: int | None = None) -> dict:
+    payload = {"account": account, "session_invalid": session_invalid, "error": error, "spambot": spambot}
+    if telegram_user_id:
+        payload["telegram_user_id"] = telegram_user_id  # the account's own id: the housing bot's inline allow-list
+    return _request("POST", "/api/outreach/heartbeat/", payload)
+
+
+def inline_next(account: str) -> dict:
+    return _request("POST", "/api/outreach/inline/next/", {"account": account})
+
+
+def inline_result(card_id: int, *, ok: bool, telegram_message_id: int | None = None, error: str = "") -> dict:
+    return _request("POST", f"/api/outreach/inline/{card_id}/result/", {"ok": ok, "telegram_message_id": telegram_message_id, "error": error})
 
 
 def groups() -> dict:

@@ -288,6 +288,14 @@ class OutreachSettings(models.Model):
         blank=True,
         help_text="Days between two follow-ups to one person. First messages never repeat. Blank: OUTREACH_COOLDOWN_DAYS.",
     )
+    inline_buttons_enabled = models.BooleanField(
+        default=False,
+        help_text="Second message after a reply as a card with buttons (the housing bot's inline mode), for the A/B share below. Off: plain links as before.",
+    )
+    inline_buttons_share = models.PositiveSmallIntegerField(
+        default=50,
+        help_text="Percent of new conversations that get the card (the rest get the plain link). Decided once per conversation.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -334,6 +342,9 @@ class OutreachAccount(models.Model):
     )
     flood_hold_next_morning = models.BooleanField(
         default=False, help_text="On: after any PEER_FLOOD (SpamBot free too), no first message until 10:00 Toronto the next day."
+    )
+    telegram_user_id = models.BigIntegerField(
+        null=True, blank=True, unique=True, help_text="This account's own Telegram id, reported by the worker. Only these ids get the housing bot's inline cards."
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -395,6 +406,10 @@ class OutreachConversation(models.Model):
     last_outbound_at = models.DateTimeField(null=True, blank=True)
     model_down_since = models.DateTimeField(null=True, blank=True)
     model_down_told = models.BooleanField(default=False)
+    inline_variant = models.CharField(
+        max_length=8, blank=True, help_text="A/B of the second message: inline (card with buttons) or plain (link). Decided once."
+    )
+    inline_variant_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -403,6 +418,39 @@ class OutreachConversation(models.Model):
 
     def __str__(self) -> str:
         return f"@{self.username or self.telegram_user_id} via {self.account_id}"
+
+
+class InlineCardStatus(models.TextChoices):
+    QUEUED = "queued", "Waiting for the worker"
+    SENDING = "sending", "Handed to the worker"
+    SENT = "sent", "Sent"
+    FAILED = "failed", "Failed"
+
+
+class OutreachInlineCard(models.Model):
+    """One «glass button» card: sent from the conversation's account through the housing bot's inline mode."""
+
+    conversation = models.ForeignKey(OutreachConversation, on_delete=models.CASCADE, related_name="inline_cards")
+    account = models.ForeignKey(OutreachAccount, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    kind = models.CharField(max_length=8, help_text="seeker (their matches) or poster (their own ad).")
+    listing = models.ForeignKey("home.HomeListing", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    listing_ids = models.JSONField(default=list, blank=True, help_text="The listings the card shows, in order.")
+    token = models.CharField(max_length=16, unique=True, help_text="Rides in the buttons' links (src-ib-<token>, start=ib<token>).")
+    status = models.CharField(max_length=8, choices=InlineCardStatus.choices, default=InlineCardStatus.QUEUED, db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    chosen_at = models.DateTimeField(null=True, blank=True, help_text="Telegram's chosen-inline-result feedback, when on.")
+    tapped_at = models.DateTimeField(null=True, blank=True, help_text="First tap on one of its buttons (Mini App open or bot start).")
+    error = models.CharField(max_length=64, blank=True)
+    telegram_message_id = models.BigIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"card {self.pk} {self.kind} {self.status}"
 
 
 class TurnDirection(models.TextChoices):

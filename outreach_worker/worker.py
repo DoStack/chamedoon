@@ -407,6 +407,45 @@ async def warm_cache(client: TelegramClient, name: str) -> None:
         logger.warning("%s could not read its dialogs: %s", name, exc)
 
 
+async def send_inline(client: TelegramClient, card: dict) -> None:
+    """A «glass button» card: the housing bot's inline result for the server-signed query, sent into an existing chat.
+
+    The backend hands out a card only after the person replied, and the bot answers the query only for this account.
+    """
+    try:
+        entity = await peer(client, card["telegram_user_id"])
+        results = await client.inline_query(card["bot"], card["query"], entity=entity)
+        if not results:
+            await call(api_client.inline_result, card["card_id"], ok=False, error="NO_RESULT")
+            return
+        sent = await results[0].click(entity)
+    except ValueError:
+        await call(api_client.inline_result, card["card_id"], ok=False, error="PEER_UNKNOWN")
+        return
+    except errors.FloodWaitError:
+        await call(api_client.inline_result, card["card_id"], ok=False, error="FLOOD_WAIT")
+        return
+    except errors.PeerFloodError:
+        await call(api_client.inline_result, card["card_id"], ok=False, error="PEER_FLOOD")
+        return
+    except SESSION_ERRORS:
+        raise
+    except errors.RPCError as exc:
+        await call(api_client.inline_result, card["card_id"], ok=False, error=(exc.message or type(exc).__name__)[:60])
+        return
+    await call(api_client.inline_result, card["card_id"], ok=True, telegram_message_id=getattr(sent, "id", None))
+    logger.info("Sent inline card %s.", card["card_id"])
+
+
+async def send_cards(client: TelegramClient, name: str, limit: int = 3) -> None:
+    """Cards that are due for this account, a few per tick."""
+    for _ in range(limit):
+        card = (await call(api_client.inline_next, name)).get("card")
+        if not card:
+            return
+        await send_inline(client, card)
+
+
 async def peer(client: TelegramClient, telegram_id: int):
     """The chat by user id; reads the dialogs once more when the id is not cached yet."""
     try:
@@ -450,10 +489,11 @@ async def account_loop(name: str) -> None:
             if now >= next_agent or wake.is_set():
                 wake.clear()
                 await send_replies(client, name)
+                await send_cards(client, name)
                 next_agent = now + AGENT_POLL_SECONDS
             if now >= next_beat:
                 # Alive every minute, whatever the claim waits for (sara went 31 min silent while paused).
-                beat = await call(api_client.heartbeat, name)
+                beat = await call(api_client.heartbeat, name, telegram_user_id=me.id)
                 if isinstance(beat, dict) and beat.get("spambot_check"):
                     # Asked from the admin side: @SpamBot's word, from this live session (2026-11-12).
                     await call(api_client.heartbeat, name, spambot=await spambot_status(client))
