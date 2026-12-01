@@ -183,7 +183,9 @@ def record_inbound(
         if conversation is None:
             first = _first_message(account, telegram_id, username)
             if first is None:
-                transcript(f"📨 {account.name} از کسی که بهش پیام نداده بودیم: @{username or telegram_id}\n{text[:500]}")
+                # Someone we never wrote to (an account's own personal chats): not outreach, nothing for the group,
+                # and their words are not shared (Mohammad, 2026-12-01).
+                logger.info("inbound from a stranger on %s ignored", account.name)
                 return Inbound(None, known=False)
             conversation = OutreachConversation.objects.create(telegram_user_id=telegram_id, username=username[:32], account=account, first_message=first)
             if first.sent_by == SentBy.HUMAN:
