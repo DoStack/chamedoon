@@ -7,7 +7,11 @@ in one message that is edited each time: role → route (3 busy routes or «مس
 API uses, then shows the other side from the existing matcher, nearest date first, with
 «💬 n» (two-sided intro), «🔔 خبرم کن» (route alert), «📣 کانال» and «⚠️ ممنوعه‌ها».
 
-A persistent reply keyboard has five buttons: 📦 / 🧳 / 🔔 / 📋 / ❓.
+/start is one welcome card (photo) with inline buttons: the two roles, the Mini App, «📋 درخواست‌های من»,
+«🔔 گوش به زنگ‌ها», «❓ راهنما» and «💬 سؤال دارم». There is no persistent reply keyboard (people keep their own
+keyboard); the first bot's five-button keyboard still works when tapped, and a returning person loses it on /start.
+`start=support` (the Mini App's support link) turns the next message into a SupportTicket. Every tap is `bot_tap`
+in PostHog and every saved request `courier_bot_request`, so the funnel can be measured.
 
 `handle_update` returns Bot API actions (see courier/telegram.py) instead of sending them, so the
 Django webhook and the polling bot in bot/ run the same flow.
@@ -19,13 +23,15 @@ import logging
 import re
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db.models import Count
+from django.templatetags.static import static
 from django.utils import timezone
 
 from courier import alerts, conf, intros, search, texts
 from courier.models import CourierChat, CourierRouteAlert
-from courier.telegram import answer, edit, send
+from courier.telegram import answer, edit, send, send_photo
 from item_requests.locations import resolve_or_create_city
 from item_requests.models import City, Country, CourierChannel, ItemRequest, RequestStatus, RequestType
 from telemetry import capture
@@ -40,6 +46,24 @@ PAGE_SIZE = 3
 CITY_BUTTONS = 12
 OPEN_DAYS = 90
 OLD_BUTTON = "این دکمه قدیمیه."
+WELCOME_IMAGE = "miniapp/bot/courier-welcome.jpg"
+SUPPORT = "💬 هر سؤال یا مشکلی دارید، همین‌جا توی یه پیام بنویسید؛ تیم چمدون جواب می‌ده."
+MEDIA = ("sticker", "voice", "audio", "video", "video_note", "animation", "document", "photo", "location", "venue", "poll", "dice")
+_DIGITS = re.compile(r"\d+")
+# «What can this bot do?» (setMyDescription, at most 512 characters) and the profile line (at most 120). Its picture,
+# docs/bot/courier-description-640x360.jpg, is set in BotFather (no Bot API method). See `manage.py courier_bot_door`.
+DESCRIPTION = (
+    "✈️ چمدون باربری\n"
+    "مسافرها و فرستنده‌های بسته بین ایران، کانادا و آلمان رو به هم وصل می‌کنیم. مجانی، بدون کمیسیون.\n\n"
+    "📦 بسته دارید؟ مسیر و زمان رو بگید؛ مسافرهای همون مسیر رو می‌بینید\n"
+    "🧳 مسافرید و جا دارید؟ سفرتون رو ثبت کنید؛ بسته‌ها میان سراغتون\n"
+    "🔔 برای مسیرتون گوش به زنگ بذارید؛ سفر تازه اومد خبرتون می‌کنیم\n"
+    "💬 آیدی‌ها فقط با رضایت هر دو طرف رد و بدل می‌شه\n"
+    "⚠️ بسته‌ای که داخلش رو ندیدید قبول نکنید\n\n"
+    "👇 «شروع» رو بزنید"
+)
+SHORT_DESCRIPTION = "بسته‌تون رو با مسافر بفرستید، یا جای خالی چمدونتون رو پر کنید ✈️ ایران، کانادا، آلمان · مجانی"
+MENU_TEXT = "مسافرها و بسته‌ها"
 STEP_TITLES = {
     RequestType.DEMAND: {2: "مسیر بسته؟", 3: "کِی باید برسه؟", 4: "چی و چقدر؟"},
     RequestType.SUPPLY: {2: "مسیر سفرتون؟", 3: "کِی پرواز دارید؟", 4: "چند کیلو جا دارید؟"},
@@ -59,13 +83,28 @@ COMMANDS = [
 # Keyboards and small pieces.
 
 
-def persistent_keyboard() -> dict:
-    rows = [
-        [texts.KB_DEMAND, texts.KB_SUPPLY],
-        [texts.KB_ALERTS, texts.KB_MINE],
-        [texts.KB_HELP],
+def menu_rows() -> list:
+    """What the old five-button keyboard did, as inline buttons under the welcome and the menu."""
+    return [
+        *role_keyboard(),
+        *_mini_app_row("courier", "🗺 همه‌ی مسافرها و بسته‌ها رو ببینم"),
+        [{"text": "📋 درخواست‌های من", "callback_data": "cr:mn"}, {"text": "🔔 گوش به زنگ‌ها", "callback_data": "cr:as"}],
+        [{"text": "❓ راهنما و ممنوعه‌ها", "callback_data": "cr:hp"}, {"text": "💬 سؤال دارم", "callback_data": "cr:sp"}],
     ]
-    return {"keyboard": [[{"text": label} for label in row] for row in rows], "resize_keyboard": True, "is_persistent": True}
+
+
+def welcome_image_url() -> str:
+    from urllib.parse import urlsplit
+
+    base = urlsplit(getattr(settings, "TELEGRAM_MINI_APP_URL", "") or "")
+    if not base.scheme or not base.netloc:
+        return ""
+    return f"{base.scheme}://{base.netloc}{static(WELCOME_IMAGE)}"
+
+
+def seen(telegram_id: int, kind: str, **properties) -> None:
+    """One screen shown (PostHog `bot_screen_sent`, the housing bot's event, with the courier side)."""
+    capture("bot_screen_sent", telegram_id=telegram_id, properties={"kind": kind, **properties}, **COURIER)
 
 
 def role_keyboard() -> list:
@@ -167,12 +206,23 @@ def _user(from_user: dict):
 
 
 def welcome_text(first_name: str = "") -> str:
-    hello = f"سلام {texts.esc(first_name)} 👋\n" if first_name else ""
+    hello = f"سلام {texts.esc(first_name)} 👋\n" if first_name else "سلام 👋\n"
     return (
         f"{hello}{texts.BRAND}\n"
-        "مسافرها و فرستنده‌های بسته بین ایران و کانادا / آلمان را به هم وصل می‌کنیم. "
-        f"{texts.FREE}."
+        "مسافرها و فرستنده‌های بسته بین ایران، کانادا و آلمان رو به هم وصل می‌کنیم؛ رایگان، بدون کمیسیون.\n\n"
+        "<b>بسته دارید یا مسافرید؟</b> 👇"
     )
+
+
+def welcome_actions(chat_id: int, telegram_id: int, first_name: str, *, returning: bool) -> list[dict]:
+    """The welcome card with the menu buttons. A returning person first loses the old keyboard (a short hello that
+    carries remove_keyboard), since a photo with inline buttons cannot remove it."""
+    actions = []
+    if returning:
+        actions.append(send(chat_id, "👋", reply_keyboard={"remove_keyboard": True}))
+    seen(telegram_id, "welcome")
+    actions.append(send_photo(chat_id, welcome_image_url(), welcome_text(first_name), menu_rows()))
+    return actions
 
 
 def role_screen() -> tuple[str, list]:
@@ -220,7 +270,7 @@ def city_screen(chat: CourierChat, which: str, country_code: str) -> tuple[str, 
     ]
     rows = _rows(buttons, 3) + [[{"text": texts.BACK, "callback_data": f"cr:rt:{'x' if which == 'o' else 'd'}"}]]
     name = country.name_fa if country else country_code
-    question = f"کدوم شهر {texts.esc(name)}؟ اگر نیست، اسمش را بنویسید."
+    question = f"کدوم شهر {texts.esc(name)}؟ اگه نیست، اسمش رو بنویسید."
     return "\n".join([*header(chat.data), "", step_line(chat.data, 2), question]), rows
 
 
@@ -260,7 +310,7 @@ def day_screen(chat: CourierChat, month_key: str) -> tuple[str, list]:
 
 
 def exact_date_screen(chat: CourierChat) -> tuple[str, list]:
-    question = "تاریخ را بنویسید، مثلاً «۱۲ دسامبر» یا ۲۰۲۶-۱۲-۱۲."
+    question = "تاریخ رو بنویسید، مثلاً «۱۲ دسامبر» یا ۲۰۲۶-۱۲-۱۲."
     return (
         "\n".join([*header(chat.data), "", step_line(chat.data, 3), question]),
         [[{"text": texts.BACK, "callback_data": "cr:bk:3"}]],
@@ -274,7 +324,7 @@ def size_screen(chat: CourierChat) -> tuple[str, list]:
         {"text": _mark(data.get("size") == code, texts.size_label(code, role)), "callback_data": f"cr:w:{code}"}
         for code in texts.SIZES
     ]
-    lines = [*header(data), "", step_line(data, 4), "اگر خواستید یک خط توضیح هم بنویسید (مثلاً «دو جلد کتاب»)."]
+    lines = [*header(data), "", step_line(data, 4), "اگه خواستید یه خط توضیح هم بنویسید (مثلاً «دو جلد کتاب»)."]
     if role == RequestType.DEMAND:
         lines.extend(["", texts.PROHIBITED_HINT])
     rows = _rows(chips, 2) + [
@@ -287,7 +337,7 @@ def size_screen(chat: CourierChat) -> tuple[str, list]:
 def confirm_screen(chat: CourierChat) -> tuple[str, list]:
     data = chat.data
     see = "مسافرها" if _role(data) == RequestType.DEMAND else "بسته‌ها"
-    lines = [*header(data), "", "<b>همه چیز درسته؟</b> می‌توانید هنوز یک خط توضیح بنویسید."]
+    lines = [*header(data), "", "<b>همه‌چی درسته؟</b> هنوز می‌تونید یه خط توضیح بنویسید."]
     if _role(data) == RequestType.DEMAND:
         lines.extend(["", texts.PROHIBITED_HINT])
     rows = [
@@ -404,7 +454,7 @@ def help_screen() -> tuple[str, list]:
         "",
         texts.prohibited_text(),
     ]
-    return "\n".join(lines), [*role_keyboard(), *_mini_app_row()]
+    return "\n".join(lines), menu_rows()
 
 
 # ---------------------------------------------------------------------------
@@ -459,7 +509,9 @@ def submit(chat: CourierChat, user) -> tuple[str, list]:
         return f"ذخیره نشد: {texts.esc(messages[0])}", [[{"text": texts.BACK, "callback_data": "cr:bk:4"}]]
     chat.data["mine"] = item.pk
     _save(chat, waiting="")
-    return results_screen(chat, item)
+    screen = results_screen(chat, item)
+    capture("courier_bot_request", telegram_id=user.telegram_user_id, properties={"role": item.type, "found": len(chat.data.get("results") or [])}, **COURIER)
+    return screen
 
 
 # ---------------------------------------------------------------------------
@@ -484,13 +536,25 @@ def start_role(chat: CourierChat, role: str) -> None:
 
 def handle_message(message: dict, chat_id: int, from_user: dict) -> list[dict]:
     text = (message.get("text") or "").strip()
+    if not text and not any(message.get(key) for key in MEDIA):
+        return []  # a service message Telegram writes itself (Mini App write access, a pin...): no answer
+    returning = CourierChat.objects.filter(telegram_user_id=int(from_user["id"])).exists()
     user = _user(from_user)
     chat = _chat(int(from_user["id"]), chat_id)
+    if not text:
+        return [send(chat_id, "فعلاً فقط متن و دکمه رو می‌فهمم 🙂 بسته دارید یا مسافرید؟", menu_rows())]
     command = _COMMAND.match(text)
     if command:
         name = command.group(1).lower()
+        arg = (command.group(2) or "").strip().lower()
         chat.data, chat.waiting = {}, ""
         _save(chat)
+        if name == "start" and arg in {"send", "carry", "support"}:
+            name = arg
+        if name == "support":
+            _save(chat, waiting="support")
+            seen(user.telegram_user_id, "support")
+            return [send(chat_id, SUPPORT, [[{"text": texts.BACK, "callback_data": "cr:bk:1"}]])]
         if name in {"send", "carry"}:
             start_role(chat, RequestType.DEMAND if name == "send" else RequestType.SUPPLY)
             return [_route_message(chat, chat_id)]
@@ -501,11 +565,8 @@ def handle_message(message: dict, chat_id: int, from_user: dict) -> list[dict]:
         if name == "help":
             return [send(chat_id, *help_screen())]
         if name == "cancel":
-            return [send(chat_id, "باشه، لغو شد.", reply_keyboard=persistent_keyboard())]
-        return [
-            send(chat_id, welcome_text(from_user.get("first_name") or ""), reply_keyboard=persistent_keyboard()),
-            send(chat_id, *role_screen()),
-        ]
+            return [send(chat_id, "باشه، لغو شد. بسته دارید یا مسافرید؟", menu_rows())]
+        return welcome_actions(chat_id, user.telegram_user_id, from_user.get("first_name") or "", returning=returning)
     if text in texts.KEYBOARD_BUTTONS:
         chat.waiting = ""
         if text in {texts.KB_DEMAND, texts.KB_SUPPLY}:
@@ -517,6 +578,8 @@ def handle_message(message: dict, chat_id: int, from_user: dict) -> list[dict]:
         if text == texts.KB_MINE:
             return [send(chat_id, *mine_screen(user))]
         return [send(chat_id, *help_screen())]
+    if chat.waiting == "support":
+        return [support_message(chat, user, chat_id, text)]
     if chat.waiting == "date" and text:
         day = texts.parse_typed_date(text)
         if day is None:
@@ -536,7 +599,20 @@ def handle_message(message: dict, chat_id: int, from_user: dict) -> list[dict]:
         _save(chat)
         screen = confirm_screen(chat) if chat.data.get("size") else size_screen(chat)
         return [send(chat_id, *screen)]
-    return [send(chat_id, *role_screen())]
+    return [send(chat_id, "<b>بسته دارید یا مسافرید؟</b> یکی رو بزنید 👇", menu_rows())]
+
+
+def support_message(chat: CourierChat, user, chat_id: int, text: str) -> dict:
+    from support.services import create_ticket
+
+    _save(chat, waiting="")
+    try:
+        ticket = create_ticket(user, {"subject": "OTHER", "message": text[:2000]})
+    except Exception:  # noqa: BLE001 - a failed ticket must still get an answer
+        logger.exception("courier bot support ticket failed")
+        return send(chat_id, "الان نشد ثبتش کنم 🙏 چند دقیقه دیگه دوباره بنویسید.", menu_rows())
+    seen(user.telegram_user_id, "support_ok")
+    return send(chat_id, f"رسید ✅ پیامتون به تیم چمدون رسید (شماره‌ی پیگیری #{texts.fa(ticket.pk)}). به‌زودی جواب می‌دیم 🙏", menu_rows())
 
 
 def _route_message(chat: CourierChat, chat_id: int) -> dict:
@@ -572,6 +648,7 @@ def handle_callback(callback: dict) -> list[dict]:
         return [answer(callback_id)] if callback_id else []
     user = _user(from_user)
     chat = _chat(int(from_user["id"]), int(chat_id))
+    capture("bot_tap", telegram_id=int(from_user["id"]), properties={"button": _DIGITS.sub("#", data[:64])}, **COURIER)
     parts = data.split(":")[1:]
     try:
         toast, screen, others, fresh = _route_callback(parts, chat, user)
@@ -589,6 +666,17 @@ def _route_callback(parts: list[str], chat: CourierChat, user) -> tuple[str, tup
     """(toast, screen, actions for other chats, send as a new message instead of editing)."""
     kind = parts[0]
     data = chat.data
+    if kind == "mn":
+        return "", mine_screen(user), [], True
+    if kind == "as":
+        return "", alerts_screen(user.telegram_user_id), [], True
+    if kind == "hp":
+        return "", help_screen(), [], True
+    if kind == "sp":
+        chat.data = {}
+        _save(chat, waiting="support")
+        seen(user.telegram_user_id, "support")
+        return "", (SUPPORT, [[{"text": texts.BACK, "callback_data": "cr:bk:1"}]]), [], True
     if kind == "r":
         start_role(chat, RequestType.DEMAND if parts[1] == "D" else RequestType.SUPPLY)
         screen = route_screen(chat)
