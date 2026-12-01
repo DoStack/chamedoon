@@ -186,7 +186,34 @@ def clear(message: OutreachMessage) -> bool:
         return True
     extra = message.extra or {}
     places = extra.get("post_places")
+    listing = message.listing
+    if places == 0 and (listing.city or "").strip():
+        # No place in the post: it takes the group's city, never an unclear skip (rule 158; audit 2026-12-01 #749).
+        return True
+    if places and places > 1 and names_in_one_city(listing, extra.get("post_names") or []):
+        # Districts of the one town the post names are one place (rule 157; audit 2026-12-01 19:15 #750: six Berlin
+        # districts as preferences). Two real towns stay two.
+        places = 1
     return extra.get("post_sure") is True and (places is None or places <= 1)
+
+
+def names_in_one_city(listing, names: list[str]) -> bool:
+    """Every place the post names is a district of the listing's own city (or the city itself)."""
+    from home.models import HomeArea
+    from home.places import fold
+
+    city = (listing.city or "").strip()
+    if not city or not names:
+        return False
+    from outreach.housing import TOWNS
+
+    # A separate town of the metro (Burnaby, Coquitlam, Laval) is a place of its own, never a district.
+    towns = {fold(name) for pair in TOWNS for name in pair if name}
+    known = {fold(city)}
+    for row in HomeArea.objects.filter(country=listing.country, city__iexact=city):
+        known |= {fold(name) for name in (row.canonical, row.fa, *(row.aliases or "").split(",")) if name and name.strip()}
+    folded = [fold(name) for name in names]
+    return all(name in known and name not in towns for name in folded)
 
 
 AREA_PROMPT = """You read one housing post from a Telegram group and the area our database stored for it.
