@@ -85,6 +85,11 @@ class AllowListTests(InlineTestCase):
         self.assertIn("inline_refused reason=not_allowed", logs.output[0])
         self.assertNotIn(str(STRANGER_ID), "".join(logs.output))
 
+    def test_a_disabled_account_gets_nothing(self) -> None:
+        card = self.card()
+        OutreachAccount.objects.filter(pk=self.niloofar.pk).update(enabled=False)
+        self.assertEqual(self.ask(NILOOFAR_ID, inline_buttons.query_for(card))["results"], [])
+
     def test_a_stranger_typing_anything_gets_nothing(self) -> None:
         self.assertEqual(self.ask(STRANGER_ID, "")["results"], [])
         self.assertEqual(self.ask(STRANGER_ID, "toronto room")["results"], [])

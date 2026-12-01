@@ -95,10 +95,11 @@ def new_token() -> str:
 
 
 def allowed_ids() -> set[int]:
-    """Telegram ids of our outreach accounts, as their workers reported them. Read from the DB on every query."""
+    """Telegram ids of our enabled outreach accounts, as their workers reported them. Read from the DB on every query."""
     from outreach.models import OutreachAccount
 
-    return {int(value) for value in OutreachAccount.objects.filter(telegram_user_id__isnull=False).values_list("telegram_user_id", flat=True)}
+    rows = OutreachAccount.objects.filter(enabled=True, telegram_user_id__isnull=False)
+    return {int(value) for value in rows.values_list("telegram_user_id", flat=True)}
 
 
 def record_account_identity(name, telegram_user_id) -> bool:
