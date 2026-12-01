@@ -8,7 +8,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Toggle } from '@/components/ui/toggle'
 import { currency, fa } from '@/lib/format'
-import { areasByCount, budgetLabel, clearFilters, countMatches, facets, GENDERS, TERMS, tileOf, typeTiles, waysOut, WINDOWS, type FilterCard, type Tile, type View } from '@/lib/listing-view'
+import { areasByCount, budgetLabel, clearFilters, countMatches, DEAL_OPTIONS, facets, GENDERS, TERMS, tileOf, typeTiles, waysOut, WINDOWS, type FilterCard, type Tile, type View } from '@/lib/listing-view'
 import { appDir } from '@/lib/locale'
 import { track } from '@/lib/report'
 import { cn } from '@/lib/utils'
@@ -163,7 +163,7 @@ export function FilterSheet({ open, focus, onClose, cards, view, country, region
           className="min-w-0 flex-1"
           disabled={budgetError || (!partial && total === 0)}
           onClick={() => {
-            track('filter_applied', { kind: draft.kind, types: draft.types, min: draft.min, max: draft.max, areas: draft.areas.length, term: draft.term, gender: draft.gender, furnished: draft.furnished, bills: draft.bills, owner: draft.owner, warm: draft.warm, reg: draft.reg, nowbs: draft.nowbs, unpriced: draft.unpriced, move: Boolean(draft.move), window: draft.window, total })
+            track('filter_applied', { kind: draft.kind, types: draft.types, min: draft.min, max: draft.max, areas: draft.areas.length, term: draft.term, gender: draft.gender, furnished: draft.furnished, bills: draft.bills, owner: draft.owner, warm: draft.warm, reg: draft.reg, nowbs: draft.nowbs, deal: draft.deal, unpriced: draft.unpriced, move: Boolean(draft.move), window: draft.window, total })
             onApply(draft)
             onClose()
           }}
@@ -220,6 +220,16 @@ export function FilterSheet({ open, focus, onClose, cards, view, country, region
           {budgetSet && !budgetError && (partial || unpricedCount > 0) ? <SwitchRow label="آگهی‌های بدون قیمت هم بیاید" count={partial ? undefined : unpricedCount} checked={draft.unpriced} onChange={(unpriced) => change({ unpriced })} /> : null}
           {german ? <SwitchRow label="اجاره‌ی سرد نباشد" count={count({ warm: true, ...noBudget })} checked={draft.warm} onChange={(warm) => change({ warm })} /> : null}
         </Section>
+        )}
+
+        {wanted ? null : (
+          <Section title="سنجش قیمت" side="در مقایسه با مشابه‌ها">
+            <div className="flex flex-wrap gap-2" data-testid="deal-chips">
+              {DEAL_OPTIONS.map((item) => (
+                <Chip key={item.id} label={item.label} count={partial ? undefined : (sections.deal[item.id] ?? 0)} on={draft.deal.includes(item.id)} testId={`deal-${item.id}`} onClick={() => change({ deal: draft.deal.includes(item.id) ? draft.deal.filter((label) => label !== item.id) : [...draft.deal, item.id] })} />
+              ))}
+            </div>
+          </Section>
         )}
 
         {areaRows.length ? (

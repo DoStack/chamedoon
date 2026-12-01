@@ -10,7 +10,8 @@ const MAX_FIT_ZOOM = 12
 const FAILED_TILES = 3
 
 export type MapPoint = { lat: number; lng: number }
-export type MapPin = MapPoint & { id: number; label: string; selected: boolean; seen: boolean }
+// deals: listings of the area with «قیمت پایین» (home/pricing.py); the pin gets a green edge and dot.
+export type MapPin = MapPoint & { id: number; label: string; selected: boolean; seen: boolean; deals?: number }
 export type MapHandle = { zoomIn(): void; zoomOut(): void; fit(): void; flyTo(point: MapPoint): void }
 
 type Props = {
@@ -32,8 +33,10 @@ const PIN_LOOK = {
   seen: 'border-border bg-secondary text-muted-foreground',
 }
 
+const DEAL_LOOK = 'border-ok gap-1 before:block before:size-1.5 before:rounded-full before:bg-ok'
+
 function pinClass(pin: MapPin) {
-  return cn(PIN, PIN_LOOK[pin.selected ? 'selected' : pin.seen ? 'seen' : 'normal'])
+  return cn(PIN, PIN_LOOK[pin.selected ? 'selected' : pin.seen ? 'seen' : 'normal'], pin.deals && !pin.selected ? DEAL_LOOK : null)
 }
 
 function hasWebGl() {
@@ -191,6 +194,7 @@ export const MapCanvas = forwardRef<MapHandle, Props>(function MapCanvas(props, 
       row.button.textContent = pin.label
       row.button.setAttribute('aria-pressed', String(pin.selected))
       row.button.dataset.seen = String(pin.seen)
+      row.button.dataset.deals = String(pin.deals ?? 0)
       row.marker.getElement().style.zIndex = pin.selected ? '1' : ''
     }
   }, [pins, loaded])

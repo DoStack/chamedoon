@@ -61,6 +61,8 @@ from telemetry import capture, capture_user
 from telemetry.events import is_new_user
 from home_api.schema import doc
 from home_api.serializers import (
+    PriceQuoteQuerySerializer,
+    PriceQuoteSerializer,
     JoinCheckRequestSerializer,
     JoinCheckSerializer,
     SharedPhoneSerializer,
@@ -133,6 +135,7 @@ GONE_CACHE = "public, max-age=0, s-maxage=30"
 DEEPLINK_CACHE = "public, max-age=0, s-maxage=60"
 CITIES_CACHE = "public, max-age=0, s-maxage=300, stale-while-revalidate=3600"
 FEED_CACHE = "public, max-age=0, s-maxage=60"
+PRICE_QUOTE_CACHE = "public, max-age=300, s-maxage=300"
 FEED_PAGE = 60
 SAVED_PAGE = 50
 NOTIFICATION_PAGE = 30
@@ -907,6 +910,57 @@ class CityAreasView(V1View):
         query.is_valid(raise_exception=True)
         channel = _city_channel(query.validated_data)
         return _cached(city_areas(channel, feed_cards(channel)), CITIES_CACHE)
+
+
+class PriceQuoteThrottle(ExchangeThrottle):
+    scope = "home_price_quote"
+    rate = "30/min"
+
+
+class PriceQuoteView(V1View):
+    throttle_classes = [PriceQuoteThrottle]
+
+    @doc(
+        "validation_failed",
+        "rate_limited",
+        parameters=[PriceQuoteQuerySerializer],
+        responses={200: PriceQuoteSerializer},
+        operation_id="price_quote",
+        description=(
+            "«سنجش قیمت» for a price typed in a post form (Mini App and bot): how it compares with similar listings around "
+            "the chosen neighbourhood. Informational only, never blocks a post. Stores nothing. Cached for 5 minutes."
+        ),
+    )
+    def get(self, request):
+        from home.models import HomeArea
+        from home.pricing import quote
+
+        query = PriceQuoteQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        data = query.validated_data
+        channel = _city_channel(data)
+        area = None
+        if data.get("area_id"):
+            area = HomeArea.objects.filter(pk=data["area_id"], country=channel.country, city=channel.city).first()
+        try:
+            result = quote(
+                metro=channel.pk,
+                country=channel.country,
+                property_type=data["type"],
+                price=float(data["price"]),
+                period=data.get("period") or "month",
+                rooms=data.get("rooms"),
+                area=area,
+                furnished=data.get("furnished") or "unknown",
+                bills=data.get("bills") or "unknown",
+                size=data.get("size"),
+                basis=data.get("basis") or "unknown",
+                rental_mode=data.get("mode") or "",
+            )
+        except Exception:  # noqa: BLE001 - informational: a failure shows nothing
+            logger.exception("price_quote_failed")
+            result = None
+        return _cached({"quote": result}, PRICE_QUOTE_CACHE)
 
 
 class AreaSearchView(V1View):

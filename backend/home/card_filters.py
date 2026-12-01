@@ -14,7 +14,9 @@ SORTS = ("new", "value", "cheap", "dear", "date")
 TOGGLES = ("furnished", "owner", "bills", "warm", "reg", "nowbs")
 # Tiles that mean an apartment with this many bedrooms. Any other type token is the card's property_type.
 BEDROOM_TOKENS = {"bed1": 1, "bed2": 2, "bed3": 3}
-FACET_SECTIONS = ("types", "term", "gender", "areas", "area_ids")
+# «سنجش قیمت» labels (home/pricing.py). The list UI offers very_low, low and fair; never high.
+DEALS = ("very_low", "low", "fair", "high")
+FACET_SECTIONS = ("types", "term", "gender", "areas", "area_ids", "deal")
 
 
 def _date(value: str | date | None) -> date | None:
@@ -65,6 +67,9 @@ def matches(card: dict, filters: dict, *, skip: str = "") -> bool:
                     return False
             elif (low and price < low) or (high and price > high):
                 return False
+    deal = filters.get("deal") or []
+    if deal and skip != "deal" and (card.get("price_check") or {}).get("label") not in deal:
+        return False
     areas = filters.get("areas") or []
     if areas and skip != "areas":
         place = (card.get("area") or "").casefold()
@@ -150,6 +155,8 @@ def facets(cards: list[dict], filters: dict) -> dict[str, dict[str, int]]:
             add("areas", card["area"])
         if matches(card, filters, skip="area_ids") and card.get("area_id"):
             add("area_ids", str(card["area_id"]))
+        if matches(card, filters, skip="deal") and card.get("price_check"):
+            add("deal", card["price_check"]["label"])
     return out
 
 

@@ -762,6 +762,7 @@ def filters_of(slots: dict, channel: HomeChannel) -> dict:
         "move": date.fromisoformat(slots["move"]) if slots.get("move") else None,
         "by": None,
         "sort": "new",
+        "deal": list(slots.get("deal") or []),
     }
     filters.update({key: False for key in home_search.TOGGLES})
     return filters
@@ -774,14 +775,22 @@ def describe(filters: dict) -> str:
     parts.append(city_fa(filters["city"]))
     if filters.get("max"):
         parts.append("تا " + money_fa(Decimal(filters["max"]), CURRENCY_BY_COUNTRY.get(filters["country"], "")))
+    if filters.get("deal"):
+        parts.append("فقط قیمت پایین")
     return " · ".join(parts)
+
+
+# «سنجش قیمت» in a result line. Never «قیمت بالا» in a list, as on the Mini App cards.
+DEAL_LINE = {"very_low": "⚠️ خیلی پایین", "low": "🟢 قیمت پایین", "fair": "⚖️ منصفانه"}
 
 
 def result_line(number: int, listing: HomeListing) -> str:
     price = money_fa(listing.price_amount, listing.price_currency) if listing.price_amount else "قیمت: بپرسید"
     kind = channel_format.rooms_word(listing) or type_word(listing) or "ملک"
     place = channel_format.district(listing, channel_format.metro_of(listing))
-    return f"{fa(number)}. 💶 {esc(price)} · {esc(kind)} · {esc(place)} · {freshness.relative_time(posted_at(listing))}"
+    deal = DEAL_LINE.get((listing.price_eval or {}).get("label", ""))
+    tag = f" · {deal}" if deal else ""
+    return f"{fa(number)}. 💶 {esc(price)}{tag} · {esc(kind)} · {esc(place)} · {freshness.relative_time(posted_at(listing))}"
 
 
 def run_search(telegram_id: int, data: dict, channel: HomeChannel) -> tuple[dict, list[HomeListing], int, HomeSearchQuery]:
@@ -811,12 +820,13 @@ def show_results(chat_id: int, state: HomeChatState, data: dict, *, ack: str = "
     save(state, data)
     head = f"<i>{esc(describe(filters))}</i>"
     again = {"text": "🔄 یه جستجوی دیگه", "callback_data": "as:go:seek"}
+    all_prices = {"text": "↩️ همه‌ی قیمت‌ها", "callback_data": "as:dl:all"}
     if not count:
         text = f"{ack}{head}\n\n😕 الان چیزی با این شرایط نیست.\nهر وقت اومد، همون لحظه همین‌جا خبرتون کنم؟"
         rows = [
             [{"text": "🔔 آره، خبرم کنید", "callback_data": "as:al"}],
             [{"text": f"📱 آگهی‌های {city_fa(channel.city)} رو ببینم", "url": link(f"home_q{query.pk}", "res")}],
-            [again],
+            [all_prices, again] if filters.get("deal") else [again],
         ]
         send(chat_id, text, rows, kind="results_none")
         return
@@ -825,8 +835,9 @@ def show_results(chat_id: int, state: HomeChatState, data: dict, *, ack: str = "
     rows = [
         [{"text": f"📱 دیدن هر {fa(count)} آگهی با عکس", "url": link(f"home_q{query.pk}", "res")}],
         [{"text": "🔔 آره، خبرم کنید", "callback_data": "as:al"}, again],
+        [all_prices if filters.get("deal") else {"text": "💰 فقط قیمت پایین", "callback_data": "as:dl:low"}],
     ]
-    send(chat_id, text, rows, kind="results")
+    send(chat_id, text, rows, kind="results_deal" if filters.get("deal") else "results")
 
 
 def save_alert(chat_id: int, user: dict, state: HomeChatState, data: dict, *, results: bool = False) -> None:
@@ -1040,8 +1051,50 @@ def preview(slots: dict, channel: HomeChannel, photos: int) -> str:
     if slots.get("roommate_gender"):
         lines.append(f"👥 {GENDER_FA.get(slots['roommate_gender'], '')}")
     lines.append(f"📸 {fa(photos)} عکس" if photos else "📸 بدون عکس")
+    if slots.get("kind") != ListingKind.WANTED:
+        compare = price_compare_line(slots, channel)
+        if compare:
+            lines += ["", compare]
     lines += ["", esc(description_of(slots, channel)), "", "همه‌چی درسته؟ اگه چیزی باید عوض شه، بنویسید."]
     return "\n".join(lines)
+
+
+def price_compare_line(slots: dict, channel: HomeChannel) -> str:
+    """«سنجش قیمت» of the price being posted, against similar listings around its neighbourhood. Informational only."""
+    if not slots.get("price") or not slots.get("property_type"):
+        return ""
+    try:
+        from home.areas import AreaIndex, metro_rows
+        from home.pricing import quote
+
+        area = AreaIndex(channel, metro_rows(channel)).match(slots["area"], channel.city) if slots.get("area") else None
+        result = quote(
+            metro=channel.pk,
+            country=channel.country,
+            property_type=slots["property_type"],
+            price=float(slots["price"]),
+            rooms=slots.get("rooms"),
+            area=area,
+            furnished=slots.get("furnished") or "unknown",
+            bills=slots.get("bills_included") or "unknown",
+            rental_mode=slots.get("rental_mode") or "",
+        )
+    except Exception:  # noqa: BLE001 - a comparison must never stop a post
+        logger.exception("bot_price_quote_failed")
+        return ""
+    return price_compare_text(result, CURRENCY_BY_COUNTRY.get(channel.country, "")) if result else ""
+
+
+def price_compare_text(result: dict, currency: str) -> str:
+    """«قیمتت ۱۲٪ از میانگین مشابه‌ها در نورث یورک بالاتره · بازه‌ی منصفانه …», in the bot's casual voice."""
+    where = f"در {result['area_fa']}" if result.get("area_fa") else "توی این شهر"
+    diff = result["diff_pct"]
+    if abs(diff) < 3:
+        head = f"قیمتت تقریباً با میانگین مشابه‌ها {where} یکیه"
+    else:
+        head = f"قیمتت {fa(abs(diff))}٪ از میانگین مشابه‌ها {where} {'بالاتره' if diff > 0 else 'پایین‌تره'}"
+    fair = f"{money_fa(Decimal(result['lo']), '')} تا {money_fa(Decimal(result['hi']), currency)}"
+    return f"📊 {esc(head)}\nبازه‌ی منصفانه: {esc(fair)}\n<i>فقط جهت اطلاع؛ هر قیمتی بخوای می‌تونی بذاری.</i>"
 
 
 def form_of(slots: dict, channel: HomeChannel) -> dict:
@@ -1215,6 +1268,12 @@ def callback(query: dict) -> None:
             data["s"]["skip"] = sorted({*(data["s"].get("skip") or []), "max"})
         data["asked"] = sorted({*data["asked"], "max"})
         next_search_step(chat_id, user, state, data)
+        return
+    if action == "dl" and data["goal"] in {"search", "alert"} and data["s"].get("city"):
+        # «💰 فقط قیمت پایین» on the results, and back. The tap itself is logged as bot_tap.
+        data["s"]["deal"] = ["low"] if value == "low" else []
+        save(state, data)
+        show_results(chat_id, state, data)
         return
     if action == "al" and data["goal"] in {"search", "alert"} and data["s"].get("city"):
         data["pending"] = ""

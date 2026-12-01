@@ -98,6 +98,10 @@ const TYPE_FIELDS: Record<HomeType, { property_type: NonNullable<PostRequest['pr
   house: { property_type: 'house', rooms: null },
 }
 
+export function typeFields(type: HomeType) {
+  return TYPE_FIELDS[type]
+}
+
 // An apartment with no room count stays unset: «۱ خوابه» would be a fact the person never gave.
 export function typeFrom(property: PostParsed['property_type'], rooms: number | null | undefined): HomeType | null {
   switch (property) {

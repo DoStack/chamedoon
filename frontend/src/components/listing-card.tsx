@@ -104,7 +104,7 @@ export function Place({ text }: { text: string }) {
 const CARD_LINK = 'grid min-w-0 flex-none rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
 // `action`: a footer under the link, for what must not open the listing (F14).
-export function ListingCard({ card, closed, action, from = 'feed' }: { card: CardData; closed?: boolean; action?: React.ReactNode; from?: string }) {
+export function ListingCard({ card, closed, action, from = 'feed', showFair = false }: { card: CardData; closed?: boolean; action?: React.ReactNode; from?: string; showFair?: boolean }) {
   const mode = modeBadge(card)
   const agent = card.lister_type === 'agent'
   const verified = card.owner_verified === true
@@ -122,7 +122,7 @@ export function ListingCard({ card, closed, action, from = 'feed' }: { card: Car
           <div className="flex min-w-0 flex-col gap-1 px-4 pt-3 pb-4">
             <div className="flex min-w-0 items-center justify-between gap-2">
               <Price card={card} />
-              {closed ? null : <CardPriceTag card={card} />}
+              {closed ? null : <CardPriceTag card={card} showFair={showFair} />}
             </div>
             <div className="truncate text-sm font-bold">{cardTitle(card)}</div>
             <Place text={cardPlace(card)} />

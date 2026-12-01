@@ -432,3 +432,49 @@ class DoorCommand(AssistantCase):
         self.assertEqual([payload["chat_id"] for payload in self.fake.sent()], [222])
         self.assertEqual(len(self.fake.sent("deleteMessage")), 1)
         self.assertIn("removed for 1 of 1", out.getvalue())
+
+
+class PriceCheck(AssistantCase):
+    """«سنجش قیمت» in the bot: the label in result lines, «💰 فقط قیمت پایین» on results, the comparison in the post preview."""
+
+    LOW = {"label": "low", "typical": 1100, "lo": 950, "hi": 1250, "min": 700, "max": 1500, "pct": 10, "n": 30, "scope": "area"}
+
+    def test_results_show_labels_and_filter_to_low_prices(self) -> None:
+        cheap = ca_listing(1, price_amount=850)
+        ca_listing(2, price_amount=950)
+        HomeListing.objects.filter(pk=cheap.pk).update(price_eval=self.LOW)
+        handle_update(message("/start"))
+        self.press("as:go:seek")
+        self.press(f"as:c:{toronto().pk}")
+        self.press("as:t:any")
+        text = self.press("as:b:1000")
+        self.assertIn("۲ تا آگهی", text)
+        self.assertIn("🟢 قیمت پایین", text)
+        self.assertIn("as:dl:low", self.callbacks())
+        text = self.press("as:dl:low")
+        self.assertIn("۱ تا آگهی", text)
+        self.assertIn("فقط قیمت پایین", text)
+        self.assertIn("as:dl:all", self.callbacks())
+        query = HomeSearchQuery.objects.latest("pk")
+        self.assertEqual(resolve_start(f"home_q{query.pk}")["path"], "/?city=toronto&max=1000&deal=low")
+        self.assertIn("results_deal", HomeBotMessage.objects.filter(direction="out").values_list("kind", flat=True))
+        text = self.press("as:dl:all")
+        self.assertIn("۲ تا آگهی", text)
+
+    def test_high_is_never_in_a_result_line(self) -> None:
+        listing = ca_listing(1, price_amount=950)
+        HomeListing.objects.filter(pk=listing.pk).update(price_eval={**self.LOW, "label": "high"})
+        listing.refresh_from_db()
+        self.assertNotIn("بالا", assistant.result_line(1, listing))
+
+    def test_the_post_preview_compares_the_price_and_never_blocks(self) -> None:
+        quote = {**self.LOW, "label": "high", "diff_pct": 12, "area_fa": "کوت‌دنژ"}
+        with patch("home.pricing.quote", return_value=quote):
+            self.say("آگهی", said("post"))
+            self.say("مونترال کوت‌دنژ ۸۵۰", said("post", city="Montreal", post=Posting.DETAILS))
+            text = self.press("as:np")
+        self.assertIn("۱۲٪ از میانگین مشابه‌ها در کوت‌دنژ بالاتره", text)
+        self.assertIn("بازه‌ی منصفانه", text)
+        self.assertEqual(self.callbacks(), ["as:send", "as:x"])
+        with patch("home.pricing.quote", side_effect=RuntimeError("boom")):
+            self.assertEqual(assistant.price_compare_line({"price": 850, "property_type": "room"}, HomeChannel.objects.get(city="Montreal")), "")

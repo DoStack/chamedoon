@@ -313,3 +313,19 @@ for (const [size, viewport] of VIEWPORTS) {
     })
   })
 }
+
+test('«فقط قیمت پایین» on the map filters to low prices and marks their pins', async ({ page }) => {
+  await savedCity(page, TORONTO)
+  await mockApi(page)
+  await plainStyle(page)
+  await page.goto(MAP)
+  await expect(pins(page)).toHaveCount(5)
+  await expect(pin(page, 9001)).toHaveAttribute('data-deals', '1')
+  await page.getByTestId('map-deal-chip').click()
+  await expect(page).toHaveURL(/deal=low/)
+  await expect(pins(page)).toHaveCount(1)
+  await expect(page.getByTestId('map-deal-chip')).toHaveAttribute('aria-pressed', 'true')
+  await shot(page, 'map-deal-low', 'phone')
+  await page.getByTestId('map-deal-chip').click()
+  await expect(pins(page)).toHaveCount(5)
+})

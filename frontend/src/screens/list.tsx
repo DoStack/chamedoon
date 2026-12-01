@@ -540,7 +540,7 @@ export function ListScreen({ city }: { city: SavedCity }) {
         ) : null}
         <div className="flex-none">
           <div className={grid}>
-            {visible.map((card) => (view.kind === 'wanted' ? <WantedCard key={card.id} card={card} /> : <ListingCard key={card.id} card={card} closed={Boolean(overrides[card.id]?.closed)} />))}
+            {visible.map((card) => (view.kind === 'wanted' ? <WantedCard key={card.id} card={card} /> : <ListingCard key={card.id} card={card} closed={Boolean(overrides[card.id]?.closed)} showFair={view.deal.includes('fair')} />))}
             {feed.loadingMore ? (
               <>
                 <CardSkeleton />

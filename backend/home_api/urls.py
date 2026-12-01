@@ -43,5 +43,6 @@ urlpatterns = [
     path("public/listings/<int:pk>/", views.PublicListingView.as_view(), name="v1-listing"),
     path("public/deeplink/", views.DeepLinkView.as_view(), name="v1-deeplink"),
     path("public/feed/", views.FeedView.as_view(), name="v1-feed"),
+    path("public/price-quote/", views.PriceQuoteView.as_view(), name="v1-price-quote"),
     re_path(r"^.*$", views.NotFoundView.as_view(), name="v1-not-found"),
 ]

@@ -139,3 +139,93 @@ class RefreshTests(ApiCase):
         pricing.refresh_price_checks()
         target.refresh_from_db()
         self.assertIsNone(target.price_eval)
+
+
+class NeighbourhoodTests(SimpleTestCase):
+    """Neighbourhood first (1 km kernel, at least MIN_NEFF_NEAR), the metro when too few are near."""
+
+    def test_a_dense_neighbourhood_is_compared_on_its_own(self) -> None:
+        target = row(999, 2000, days=0)
+        verdict = evaluate(target, Pools([*market(), target]), None)
+        self.assertEqual(verdict["scope"], "area")
+
+    def test_too_few_nearby_falls_back_to_the_metro(self) -> None:
+        # Every comparable about 6 km away: none inside the neighbourhood kernel.
+        rows = [row(i, 2000 * math.exp(0.15 * math.sin(i * 1.7)), days=1 + i * 2, lat=43.755) for i in range(1, 41)]
+        target = row(999, 2000, days=0)
+        best, scope = pricing.best_estimate(target, Pools([*rows, target]).comps(target))
+        self.assertEqual(scope, "metro")
+        self.assertIsNotNone(best)
+
+    def test_no_place_means_metro(self) -> None:
+        target = row(999, 2000, days=0, lat=None, lng=None)
+        _best, scope = pricing.best_estimate(target, market())
+        self.assertEqual(scope, "metro")
+
+    def test_the_neighbourhood_price_wins_over_a_pricier_area_nearby(self) -> None:
+        # Here 2000, 2.5 km away 3000: the metro kernel mixes them in, the neighbourhood one does not.
+        here = [row(i, 2000 * math.exp(0.05 * math.sin(i)), days=1 + i, lat=43.700) for i in range(1, 31)]
+        there = [row(100 + i, 3000 * math.exp(0.05 * math.sin(i)), days=1 + i, lat=43.7225) for i in range(1, 31)]
+        target = row(999, 2000, days=0)
+        comps = Pools([*here, *there, target]).comps(target)
+        near, scope = pricing.best_estimate(target, comps)
+        metro = estimate(target, comps)
+        self.assertEqual(scope, "area")
+        self.assertLess(abs(math.exp(near.typical) - 2000), abs(math.exp(metro.typical) - 2000))
+        self.assertAlmostEqual(math.exp(near.typical), 2000, delta=120)
+
+
+class QuoteTests(ApiCase):
+    make = RefreshTests.make
+
+    def setUp(self) -> None:
+        super().setUp()
+        pricing.clear_quote_cache()
+        self.addCleanup(pricing.clear_quote_cache)
+        for number in range(1, 26):
+            self.make(number, 1900 + (number % 5) * 50)
+
+    def get(self, **params):
+        query = {"country": "CA", "city": "toronto", "type": "apartment", "rooms": "1", **params}
+        return self.client.get("/api/v1/public/price-quote/", query)
+
+    def test_a_typed_price_is_compared_and_nothing_is_stored(self) -> None:
+        before = HomeListing.objects.count()
+        response = self.get(price="2300")
+        self.assertEqual(response.status_code, 200, response.content)
+        quote = response.json()["quote"]
+        self.assertIn(quote["label"], {"fair", "high"})
+        self.assertGreater(quote["diff_pct"], 0)
+        self.assertLess(quote["lo"], quote["typical"])
+        self.assertEqual(HomeListing.objects.count(), before)
+        self.assertIn("max-age=300", response["Cache-Control"])
+        cheap = self.get(price="1500").json()["quote"]
+        self.assertEqual(cheap["label"], "low")
+        self.assertLess(cheap["diff_pct"], 0)
+
+    def test_no_verdict_when_we_cannot_judge(self) -> None:
+        self.assertIsNone(self.get(price="90", period="night").json()["quote"])
+        self.assertIsNone(self.get(price="2000", type="other").json()["quote"])
+        self.assertIsNone(self.get(price="2000", mode="short_term").json()["quote"])
+
+    def test_a_bad_city_or_price_is_a_validation_error(self) -> None:
+        self.assertEqual(self.get(price="2000", city="nowhere").status_code, 400)
+        self.assertEqual(self.get(price="0").status_code, 400)
+
+
+class DealFilterTests(ApiCase):
+    make = RefreshTests.make
+
+    def test_the_feed_and_the_bot_query_filter_by_label(self) -> None:
+        from home.feed import feed_queryset
+
+        for number in range(1, 26):
+            self.make(number, 1900 + (number % 5) * 50)
+        cheap = self.make(90, 1500)
+        pricing.refresh_price_checks()
+        response = self.client.get("/api/v1/public/feed/", {"country": "CA", "city": "toronto", "deal": ["low"]})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([card["id"] for card in response.json()["results"]], [cheap.pk])
+        self.assertEqual(self.client.get("/api/v1/public/feed/", {"country": "CA", "city": "toronto", "deal": ["cheap"]}).status_code, 400)
+        filters = {"country": "CA", "kind": "offer", "city": "Toronto", "types": [], "min": None, "max": None, "areas": [], "q": "", "term": "", "deal": ["low"]}
+        self.assertEqual(list(feed_queryset(filters).values_list("pk", flat=True)), [cheap.pk])

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useDragScroll } from '@/lib/use-drag-scroll'
-import { CircleAlert, House, List, LocateFixed, MapPinOff, Minus, Plus, RefreshCw, SearchX, ZoomIn } from 'lucide-react'
+import { CircleAlert, House, List, LocateFixed, MapPinOff, Minus, Plus, RefreshCw, SearchX, Tag, ZoomIn } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import type { Card as CardData, CityAreas } from '@/api/types'
@@ -100,6 +100,7 @@ function MapScreen({ city, styleUrl }: { city: SavedCity; styleUrl: string }) {
   const country = feed.cards[0]?.country ?? city.country
   const placeRegion = feed.cards[0]?.region ?? ''
   const chips = appliedChips(view, typeTiles(country, placeRegion), country)
+  const dealOnly = view.deal.length === 1 && view.deal[0] === 'low'
 
   // The fallback feed comes in pages, and a pin's count needs them all.
   useEffect(() => {
@@ -129,6 +130,7 @@ function MapScreen({ city, styleUrl }: { city: SavedCity; styleUrl: string }) {
         label: `${point.name} ${fa(rows.length)}`,
         selected: id === selected,
         seen: Boolean(lastVisit) && rows.every((card) => card.first_seen <= lastVisit!),
+        deals: rows.filter((card) => card.price_check?.label === 'low').length,
       }
     })
   }, [onMap, points, selected, lastVisit])
@@ -306,6 +308,25 @@ function MapScreen({ city, styleUrl }: { city: SavedCity; styleUrl: string }) {
           onFilter={() => setFiltersOpen(true)}
           ids={MAP_IDS}
         />
+        <div className="flex gap-2">
+          <Button
+            variant={dealOnly ? 'default' : 'outline'}
+            size="sm"
+            className="rounded-full"
+            aria-pressed={dealOnly}
+            data-testid="map-deal-chip"
+            onClick={() => {
+              track('map_deal_toggle', { on: !dealOnly, city: city.slug })
+              update((next) => {
+                next.delete('deal')
+                if (!dealOnly) next.append('deal', 'low')
+              })
+            }}
+          >
+            <Tag className="text-ok" data-on={dealOnly} aria-hidden />
+            {t('فقط قیمت پایین')}
+          </Button>
+        </div>
       </div>
 
       <div className="relative min-h-0 flex-1 bg-secondary" data-testid="map-area">

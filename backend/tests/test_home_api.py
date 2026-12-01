@@ -792,6 +792,7 @@ class ContractTests(SimpleTestCase):
             "/api/v1/public/listings/{id}/",
             "/api/v1/public/deeplink/",
             "/api/v1/public/feed/",
+            "/api/v1/public/price-quote/",
             "/feeds/manifest.json",
             "/feeds/{city_key}.{version}.json",
         }

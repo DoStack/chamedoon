@@ -7216,6 +7216,24 @@ paths:
           pattern: ^\d{1,6}$
         description: 'Opaque: send back next_cursor as it came.'
       - in: query
+        name: deal
+        schema:
+          type: array
+          items:
+            enum:
+            - very_low
+            - low
+            - fair
+            - high
+            type: string
+            description: |-
+              * `very_low` - very_low
+              * `low` - low
+              * `fair` - fair
+              * `high` - high
+          maxItems: 4
+        description: «سنجش قیمت» labels, any of. A card with no price_check is out.
+      - in: query
         name: furnished
         schema:
           type: boolean
@@ -7593,6 +7611,248 @@ paths:
       x-error-codes:
       - method_not_allowed
       - server_error
+  /api/v1/public/price-quote/:
+    get:
+      operationId: price_quote
+      description: '«سنجش قیمت» for a price typed in a post form (Mini App and bot):
+        how it compares with similar listings around the chosen neighbourhood. Informational
+        only, never blocks a post. Stores nothing. Cached for 5 minutes.'
+      parameters:
+      - in: query
+        name: area_id
+        schema:
+          type: integer
+          nullable: true
+      - in: query
+        name: basis
+        schema:
+          enum:
+          - warm
+          - cold
+          - unknown
+          type: string
+          default: unknown
+          minLength: 1
+        description: |-
+          * `warm` - warm
+          * `cold` - cold
+          * `unknown` - unknown
+      - in: query
+        name: bills
+        schema:
+          enum:
+          - 'yes'
+          - 'no'
+          - partial
+          - unknown
+          type: string
+          default: unknown
+          minLength: 1
+        description: |-
+          * `yes` - yes
+          * `no` - no
+          * `partial` - partial
+          * `unknown` - unknown
+      - in: query
+        name: city
+        schema:
+          type: string
+          minLength: 1
+        description: Metro name or slug.
+        required: true
+      - in: query
+        name: country
+        schema:
+          type: string
+          minLength: 1
+        required: true
+      - in: query
+        name: furnished
+        schema:
+          enum:
+          - 'yes'
+          - 'no'
+          - partial
+          - unknown
+          type: string
+          default: unknown
+          minLength: 1
+        description: |-
+          * `yes` - yes
+          * `no` - no
+          * `partial` - partial
+          * `unknown` - unknown
+      - in: query
+        name: mode
+        schema:
+          type: string
+          maxLength: 24
+      - in: query
+        name: period
+        schema:
+          enum:
+          - month
+          - week
+          - night
+          type: string
+          default: month
+          minLength: 1
+        description: |-
+          * `month` - month
+          * `week` - week
+          * `night` - night
+      - in: query
+        name: price
+        schema:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        required: true
+      - in: query
+        name: rooms
+        schema:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+      - in: query
+        name: size
+        schema:
+          type: integer
+          maximum: 2000
+          minimum: 1
+          nullable: true
+      - in: query
+        name: type
+        schema:
+          enum:
+          - room
+          - studio
+          - apartment
+          - basement
+          - house
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `room` - room
+          * `studio` - studio
+          * `apartment` - apartment
+          * `basement` - basement
+          * `house` - house
+          * `other` - other
+        required: true
+      tags:
+      - public
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceQuote'
+          description: ''
+        '400':
+          description: '`validation_failed`: A field is wrong. `fields` maps each
+            field to its codes.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - detail
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - validation_failed
+                  detail:
+                    type: string
+                    description: For logs only. Never shown or switched on.
+                  fields:
+                    type: object
+                    description: Field name to its codes, for `validation_failed`.
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: string
+        '405':
+          description: '`method_not_allowed`: This method is not supported here.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - detail
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - method_not_allowed
+                  detail:
+                    type: string
+                    description: For logs only. Never shown or switched on.
+        '429':
+          description: '`rate_limited`: Too many calls. Retry after the `Retry-After`
+            header.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - detail
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - rate_limited
+                  detail:
+                    type: string
+                    description: For logs only. Never shown or switched on.
+        '500':
+          description: '`server_error`: Something failed on our side. Safe to retry.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - detail
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - server_error
+                  detail:
+                    type: string
+                    description: For logs only. Never shown or switched on.
+        '503':
+          description: '`maintenance`: Maintenance is on. See /public/meta/.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - detail
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - maintenance
+                  detail:
+                    type: string
+                    description: For logs only. Never shown or switched on.
+      x-error-codes:
+      - maintenance
+      - method_not_allowed
+      - rate_limited
+      - server_error
+      - validation_failed
   /feeds/{city_key}.{version}.json:
     get:
       operationId: snapshot_file
@@ -9912,6 +10172,14 @@ components:
         n:
           type: integer
           description: Similar listings compared.
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          description: |-
+            area: compared with listings around its neighbourhood (1 km kernel). metro: too few nearby, so the whole metro. Absent in older files.
+
+            * `area` - area
+            * `metro` - metro
       required:
       - hi
       - label
@@ -9931,6 +10199,78 @@ components:
         * `month` - Per month
         * `week` - Per week
         * `night` - Per night
+    PriceQuote:
+      type: object
+      properties:
+        quote:
+          allOf:
+          - $ref: '#/components/schemas/PriceQuoteResult'
+          nullable: true
+          description: 'Null: not enough similar listings to compare; show nothing.'
+      required:
+      - quote
+    PriceQuoteResult:
+      type: object
+      description: Where the asking price sits among similar listings. Amounts are
+        monthly, in the listing's currency, rounded.
+      properties:
+        label:
+          allOf:
+          - $ref: '#/components/schemas/LabelEnum'
+          description: |-
+            very_low: far below similar listings, a caution. low / fair / high: below, inside, above the fair range.
+
+            * `very_low` - very_low
+            * `low` - low
+            * `fair` - fair
+            * `high` - high
+        typical:
+          type: integer
+          description: Typical price of similar listings.
+        lo:
+          type: integer
+          description: Fair range start.
+        hi:
+          type: integer
+          description: Fair range end.
+        min:
+          type: integer
+          description: 'Scale start: below it a price is very_low.'
+        max:
+          type: integer
+          description: 'Scale end: about the top 5% of similar listings.'
+        pct:
+          type: integer
+          description: Share of similar listings (0 to 100) priced below this one.
+        n:
+          type: integer
+          description: Similar listings compared.
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          description: |-
+            area: compared with listings around its neighbourhood (1 km kernel). metro: too few nearby, so the whole metro. Absent in older files.
+
+            * `area` - area
+            * `metro` - metro
+        diff_pct:
+          type: integer
+          description: 'Asking price against typical, in percent: 12 is 12% above,
+            -8 is 8% below.'
+        area_fa:
+          type: string
+          description: The neighbourhood's Persian name when scope is area, else blank.
+      required:
+      - area_fa
+      - diff_pct
+      - hi
+      - label
+      - lo
+      - max
+      - min
+      - n
+      - pct
+      - typical
     PropertyTypeEnum:
       enum:
       - room
@@ -10507,6 +10847,14 @@ components:
         * `active` - active
         * `closed` - closed
         * `gone` - gone
+    ScopeEnum:
+      enum:
+      - area
+      - metro
+      type: string
+      description: |-
+        * `area` - area
+        * `metro` - metro
     SearchAreaLabel:
       type: object
       properties:
