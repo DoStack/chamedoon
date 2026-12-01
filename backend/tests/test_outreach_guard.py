@@ -990,7 +990,7 @@ class BackfillTimeTests(AgentTestCase):
         OutreachTurn.objects.filter(pk=found.turn.pk).update(reply_due_at=timezone.now() - timedelta(seconds=1))
         with model_says(intent="available", listing="L1"):
             first = agent.next_reply("niloofar")
-        self.assertTrue(first["text"].startswith(agent.LATE_APOLOGY))
+        self.assertTrue(agent.ungreeted(first["text"]).startswith(agent.LATE_APOLOGY))
 
 
 class WhereIsMyAdTests(AgentTestCase):
@@ -1500,7 +1500,7 @@ class Audit1615Tests(AgentTestCase):
         self.assertIn("سایته", agent.burst_text(conversation, OutreachTurn.objects.get(pk=last.turn.pk)))
         with model_says_(intent="hello"):
             intro = self.answer(with_intro=True)
-        self.assertTrue(intro["text"].startswith(agent.MINI_APP_FIRST))
+        self.assertTrue(agent.ungreeted(intro["text"]).startswith(agent.MINI_APP_FIRST))
         agent.reply_sent(intro["turn_id"], ok=True, telegram_message_id=5001)
         link = agent.next_reply("niloofar")
         self.assertTrue(link["text"].startswith("اینم لینک آگهی‌تون:"))
@@ -2040,7 +2040,7 @@ class Audit0350Tests(AgentTestCase):
         self.say("من نورث هستم البته", 2)
         with model_says_(intent="available", listing="L1"):
             first = agent.next_reply("niloofar")
-        self.assertTrue(first["text"].startswith("ببخشید، تو پیام اول اشتباه برنابی نوشته بودم؛ درستش کردم و آگهی‌تون الان تو نورث ونکوور ثبت شده."), first["text"])
+        self.assertTrue(agent.ungreeted(first["text"]).startswith("ببخشید، تو پیام اول اشتباه برنابی نوشته بودم؛ درستش کردم و آگهی‌تون الان تو نورث ونکوور ثبت شده."), first["text"])
 
     def test_the_same_town_or_a_said_correction_adds_nothing(self) -> None:
         from outreach import agent
@@ -2488,7 +2488,7 @@ class Audit0440Tests(AgentTestCase):
         self.say("سلام باه حتما")
         with model_says(intent="available", listing="L1"):
             intro = self.answer(with_intro=True)
-            self.assertTrue(intro["text"].startswith(agent.GAP_PHOTO_YES), intro["text"])
+            self.assertTrue(agent.ungreeted(intro["text"]).startswith(agent.GAP_PHOTO_YES), intro["text"])
             agent.reply_sent(intro["turn_id"], ok=True, telegram_message_id=501)
             reply = agent.next_reply("niloofar")
         both = intro["text"] + "\n" + reply["text"]
@@ -2548,7 +2548,7 @@ class Audit1520Tests(Audit1715No2Tests):
         self.say("سلام چشم میفرستم حتما")
         with model_says(intent="available", listing="L1"):
             intro = self.answer(with_intro=True)
-        self.assertTrue(intro["text"].startswith(agent.GAP_PHOTO_YES), intro["text"])
+        self.assertTrue(agent.ungreeted(intro["text"]).startswith(agent.GAP_PHOTO_YES), intro["text"])
         self.assertNotIn("همچنان فعاله", intro["text"])
 
     def test_the_answer_opens_the_first_message_and_thanks_once(self) -> None:
@@ -2559,11 +2559,11 @@ class Audit1520Tests(Audit1715No2Tests):
         self.say("Salam $2200")
         with model_says(intent="field", listing="L1", field="price", value="2200"):
             intro = self.answer(with_intro=True)
-            self.assertTrue(intro["text"].startswith("ممنون، قیمت"), intro["text"])
+            self.assertTrue(agent.ungreeted(intro["text"]).startswith("ممنون، قیمت"), intro["text"])
             agent.reply_sent(intro["turn_id"], ok=True, telegram_message_id=601)
             reply = agent.next_reply("niloofar")
         both = intro["text"] + "\n" + (reply["text"] if reply else "")
-        self.assertEqual(sum(1 for line in both.split("\n") if line.startswith("ممنون")), 1, both)
+        self.assertEqual(sum(1 for line in both.split("\n") if agent.ungreeted(line).startswith("ممنون")), 1, both)
         self.assertFalse(intro["text"].startswith("راستی"))
 
     def test_a_den_is_not_a_bedroom(self) -> None:
@@ -3440,6 +3440,7 @@ class Audit1725Tests(AgentTestCase):
     colon, and the link came alone as the next message (rule 128)."""
 
     def test_a_stated_need_is_said_back_first_and_the_link_stays_with_its_lead(self) -> None:
+        from outreach import agent
         from outreach.agent import need_line
         from outreach.models import OutreachTurn
 
@@ -3455,7 +3456,7 @@ class Audit1725Tests(AgentTestCase):
         with model_says(intent="field"):
             reply = self.answer(with_intro=True)
         text = reply["text"]
-        self.assertTrue(text.startswith("حتماً، برای حدود دو ماه فقط یه جای خواب لازم دارید."), text)
+        self.assertTrue(agent.ungreeted(text).startswith("حتماً، برای حدود دو ماه فقط یه جای خواب لازم دارید."), text)
         self.assertIn("https://", text)
         self.assertNotIn("اجازه بدید کوتاه بگم", text)
         for line in text.split("\n"):

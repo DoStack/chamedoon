@@ -1509,6 +1509,14 @@ GREETING_IN = re.compile(r"^\s*(?:(?P<dorud>درود)|سلام|salam|slm|hi|hell
 GREETING_OUT = re.compile(r"^\s*(?:سلام|درود)")
 
 
+def ungreeted(text: str) -> str:
+    """The text without the greeting we add on line 1 (for checks of what follows it)."""
+    return re.sub(r"^(?:سلام|درود بر شما)، ", "", text or "")
+
+
+NOT_GREETED = {"operator", "correction", "video", "stop", "remove"}
+
+
 def greeting_lead(text: str) -> str:
     found = GREETING_IN.search(text or "")
     if not found:
@@ -1521,7 +1529,8 @@ def _greet_back(conversation: OutreachConversation, handed: dict | None) -> dict
     if not handed or not handed.get("text"):
         return handed
     out = OutreachTurn.objects.filter(pk=handed["turn_id"]).first()
-    if out is None or GREETING_OUT.search(handed["text"]):
+    if out is None or out.action in NOT_GREETED or GREETING_OUT.search(handed["text"]):
+        # Mohammad's own words and fixed corrections go exactly as written.
         return handed
     # Rows are written in order, so ids order them even when two turns share a timestamp.
     before = conversation.turns.filter(direction=TurnDirection.OUT, pk__lt=out.pk).order_by("-pk").values_list("pk", flat=True).first()
