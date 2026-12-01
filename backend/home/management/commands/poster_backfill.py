@@ -60,7 +60,8 @@ def open_reader() -> _Reader:
     reader = _Reader()
     reader.open()
     # FloodWait must reach `read_batch`, which waits it out in full. Below this the client would sleep inside the page timeout.
-    reader._client.flood_sleep_threshold = 0
+    for client in reader.clients():
+        client.flood_sleep_threshold = 0
     return reader
 
 

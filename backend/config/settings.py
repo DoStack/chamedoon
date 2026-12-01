@@ -336,6 +336,10 @@ MARKET_SOURCE_INVITES = os.environ.get(
 MARKET_TG_API_ID = int(os.environ.get("MARKET_TG_API_ID", "0") or "0")
 MARKET_TG_API_HASH = os.environ.get("MARKET_TG_API_HASH", "").strip()
 MARKET_TG_SESSION = os.environ.get("MARKET_TG_SESSION", "").strip()
+# Sources read by another member account, as key:reader pairs. The reader's session is MARKET_TG_SESSION_<READER>
+# (api id and hash: MARKET_TG_API_ID_<READER>/MARKET_TG_API_HASH_<READER>, else the MARKET_TG_ ones).
+# 2026-11-30: the Kolbar Canada group (55K) let Sara in, not Niloofar.
+MARKET_SOURCE_READERS = os.environ.get("MARKET_SOURCE_READERS", "koolbarcanada-group:sara").strip()
 MARKET_INGEST_TELEGRAM_USER_ID = int(os.environ.get("MARKET_INGEST_TELEGRAM_USER_ID", "1") or "1")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip().rstrip("/")
