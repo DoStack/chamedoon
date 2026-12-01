@@ -325,7 +325,7 @@ TOWNS = (
     ("thornhill", "تورنهیل"),
     ("aurora", "آرورا"),
     ("newmarket", "نیومارکت"),
-    ("keswick", "کزویک"),  # conv 113 T694: «کزویک هست، چهل و پنج دقیقه با دان تاون»
+    ("keswick", "کزیک"),  # conv 113 T694 wrote «کزویک» (outreach.v2.TOWN_WORDS folds it)
     ("oakville", "اوکویل"),
     ("brampton", "برامپتون"),
     ("laval", "لاوال"),

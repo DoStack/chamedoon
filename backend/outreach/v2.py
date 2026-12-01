@@ -444,6 +444,10 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     return agent.act(conversation, decision, chat.now)
 
 
+# Spellings people write for a town, folded to the name in outreach.housing.TOWNS.
+TOWN_WORDS = (("کزویک", "کزیک"),)
+
+
 def town_fix(chat: Chat, text: str) -> str:
     """They say the ad is in another town than our first message said («این یونیت تو تورنتو نیست، کزویک هست»): line 1
     owns our mistake and says where it is now (rules 6, 32, 42); the «محله‌ی X» save line goes, a town is no محله."""
@@ -453,7 +457,10 @@ def town_fix(chat: Chat, text: str) -> str:
     own, first = chat.own, chat.first
     if own is None or first is None:
         return text
-    named = agent._towns_in(chat.burst, own.city)
+    burst = chat.burst
+    for written, town in TOWN_WORDS:
+        burst = burst.replace(written, town)
+    named = agent._towns_in(burst, own.city)
     if len(named) != 1:
         return text
     latin, fa = named[0]
