@@ -934,6 +934,23 @@ BASEMENT_STUDIO = re.compile(
 )
 
 
+# The post's own headline (its first lines) names the whole unit, and no room let.
+UNIT_HEADLINE = re.compile(r"آپارتمان|اپارتمان|کاندو|کاندومینیوم|خونه‌ی\s*\S+\s*خوابه|خانه‌ی\s*\S+\s*خوابه|condo|apartment|wohnung", re.IGNORECASE)
+# Anywhere in the post: a room let, a shared flat or each room let means it is not a whole unit.
+ROOM_HEADLINE = re.compile(
+    r"(?:اجاره|واگذاری)\s*(?:یک|یه)?\s*(?:اتاق|اطاق)(?!\s*‌?خواب)|اتاق\s*(?:مبله\s*)?(?:برای|جهت)\s*اجاره|هم‌?خونه|هم‌?خانه|مشترک"
+    r"|(?:یک|یه)\s*(?:اتاق|اطاق)\s*(?:در|تو|توی)|هر\s*(?:اتاق|اطاق)|\bwg\b|wohngemeinschaft|\broom\b|zimmer\s+in",
+    re.IGNORECASE,
+)
+
+
+def own_unit_headline(text: str) -> bool:
+    lines = [line for line in (text or "").replace("ي", "ی").replace("ك", "ک").splitlines() if line.strip()][:3]
+    head = " ".join(line for line in lines if not line.strip().startswith("#") or len(line.split()) > 3)
+    whole = (text or "").replace("ي", "ی").replace("ك", "ک")
+    return bool(UNIT_HEADLINE.search(head)) and not ROOM_HEADLINE.search(whole)
+
+
 def _type_word(listing: HomeListing) -> str:
     """A shared unit, or a room let inside one, is a room to the person who rents it (audit 2026-11-09, rules 39/43)."""
     text = ((listing.post.text if listing.post_id else "") or "").casefold()
@@ -956,6 +973,10 @@ def _type_word(listing: HomeListing) -> str:
     if rooms_let and listing.property_type in {PropertyType.APARTMENT, PropertyType.HOUSE} and (listing.rooms or 0) >= 2 and not LET_EACH_ROOM.search(text):
         # «دمای هر اتاق رو جداگانه تنظیم کنید» is the heating of a 3-bed flat, not rooms let (audit 2026-11-16 16:15 #472).
         rooms_let = False
+    if listing.property_type in {PropertyType.APARTMENT, PropertyType.HOUSE} and own_unit_headline(text):
+        # «واگذاری لیز یک آپارتمان یک‌خوابه»: the owner's headline names the whole unit, so «یک اتاق‌خواب بزرگ مجزا»
+        # further down is a feature, never a room let (audit 2026-12-01 15:15 #747, listing 10010, rules 39/205).
+        whole_unit = True
     if not whole_unit and (
         any(word in text for word in SHARED_UNIT) or SHARED_EN.search(text) or SHARED_FLAT.search(text) or ROOM_IN_UNIT.search(text) or rooms_let
     ):
