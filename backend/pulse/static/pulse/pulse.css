@@ -191,4 +191,4 @@ a.rowlink{color:inherit;text-decoration:none}
 .tag.es{background:var(--warn-soft);color:var(--warn)}
 .fa .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .fa .filters select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
-.fa .note{font-size:12.5px;color:var(--ink2);line-height:1.8}
+.fa .fnote{font-size:12.5px;color:var(--ink2);line-height:1.8}

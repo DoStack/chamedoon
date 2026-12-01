@@ -13,7 +13,7 @@
       <select name="admin" onchange="this.form.submit()"><option value="">همه</option>{% for id, name in admins %}<option value="{{ id }}"{% if id == sel_admin %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
     <span class="muted">بازه: {{ w.label }} · آخرین فوروارد ثبت‌شده: {% if last_forward %}<span class="num">{{ last_forward|date:"M j H:i" }}</span>{% else %}هنوز هیچ{% endif %}</span>
   </form>
-  <p class="note"><span class="tag ex">دقیق</span> شمردن مستقیم از داده‌ی ما یا خود تلگرام. <span class="tag es">تخمین</span> عضو، استارت ربات و باز کردن اپ روی کانال همان شهر در ۲۴ ساعت بعد از فوروارد، منهای یک روز عادی همان کانال (میانگین ۱۴ روز بی‌فوروارد)، تقسیم بین فورواردهای هم‌زمان. ویوی به‌دست‌آمده = ویوی پست ۲۴ ساعت بعد منهای لحظه‌ی فوروارد. تلگرام نمی‌گوید هر نفر از کدام گروه آمد.</p>
+  <p class="fnote"><span class="tag ex">دقیق</span> شمردن مستقیم از داده‌ی ما یا خود تلگرام. <span class="tag es">تخمین</span> عضو، استارت ربات و باز کردن اپ روی کانال همان شهر در ۲۴ ساعت بعد از فوروارد، منهای یک روز عادی همان کانال (میانگین ۱۴ روز بی‌فوروارد)، تقسیم بین فورواردهای هم‌زمان. ویوی به‌دست‌آمده = ویوی پست ۲۴ ساعت بعد منهای لحظه‌ی فوروارد. تلگرام نمی‌گوید هر نفر از کدام گروه آمد.</p>
 </div></div>
 
 <div class="kpis">
@@ -65,7 +65,7 @@
 <div class="card"><header><h2>۳. پست‌های کانال</h2><span class="sp"></span>
   <form method="get">{% for k, v in request.GET.items %}{% if k != 'pch' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
     <select name="pch" onchange="this.form.submit()" style="font:inherit">{% for id, name, user in chans %}<option value="{{ id }}"{% if id == post_channel %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></form></header>
-  <div class="body"><p class="note">هر کانال حدود {{ fake_members }} عضو اسپانسری غیرواقعی دارد (پایه‌ی ۸ نوامبر ۲۰۲۶ / ۱۷ آبان). عدد اعضای تلگرام را با این کم کنید؛ ویوی آن‌ها نزدیک صفر است.</p>
+  <div class="body"><p class="fnote">هر کانال حدود {{ fake_members }} عضو اسپانسری غیرواقعی دارد (پایه‌ی ۸ نوامبر ۲۰۲۶ / ۱۷ آبان). عدد اعضای تلگرام را با این کم کنید؛ ویوی آن‌ها نزدیک صفر است.</p>
   <div class="ch" id="ch-post-views"></div></div>
   <div class="tw"><table><thead><tr><th>پست ({{ post_channel_name }})</th><th>ویو اولین ثبت</th><th>ویو آخرین ثبت <span class="tag ex">دقیق</span></th><th>افزایش</th><th>فوروارد تلگرام</th><th>آخرین ثبت</th></tr></thead><tbody>
   {% for r in posts|slice:":30" %}<tr><td><a class="tg" href="{{ r.link }}" target="_blank" rel="noopener">#{{ r.id }}</a></td>
@@ -75,10 +75,10 @@
 
 <div class="grid">
   <div class="card c6"><header><h2>ویو بر اساس منبع <span class="tag ex">دقیق</span></h2><span class="sp"></span><span class="muted">{% if sel_city %}کانال انتخاب‌شده{% else %}همه‌ی کانال‌ها{% endif %}</span></header><div class="body"><div class="ch" id="ch-src-views"></div>
-    <p class="note">جمع بازه: {% for k, v in src.views.items %}{{ k }} <span class="num">{{ v }}</span>{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p></div>
+    <p class="fnote">جمع بازه: {% for k, v in src.views.items %}{{ k }} <span class="num">{{ v }}</span>{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p></div>
     <footer><span class="src">adminyar_channeldaystats.views_by_source (stats.getBroadcastStats)</span></footer></div>
   <div class="card c6"><header><h2>عضو جدید بر اساس منبع <span class="tag ex">دقیق</span></h2><span class="sp"></span><span class="muted">{{ src.days }} روز داده</span></header><div class="body"><div class="ch" id="ch-src-follows"></div>
-    <p class="note">جمع بازه: {% for k, v in src.follows.items %}{{ k }} <span class="num">{{ v }}</span>{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %} · کل عضو جدید <span class="num">{{ src.joined }}</span></p></div>
+    <p class="fnote">جمع بازه: {% for k, v in src.follows.items %}{{ k }} <span class="num">{{ v }}</span>{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %} · کل عضو جدید <span class="num">{{ src.joined }}</span></p></div>
     <footer><span class="src">adminyar_channeldaystats.new_followers_by_source · joined</span><span class="muted">آلمان: آمار تلگرام برای خواننده بسته است</span></footer></div>
 </div>
 
