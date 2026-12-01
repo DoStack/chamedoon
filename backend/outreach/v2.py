@@ -67,6 +67,22 @@ WHO = re.compile(
     r"چمدون\s*(?:چیه|کیه|چی\s*هست|چیست|چی\s*هستش|کجاست)|چمدان\s*(?:چیه|کیه|چی)|(?:شما|تو)\s*کی\s*(?:هستید|هستین|هستی)"
     r"|کی\s*هستید|تیم\s*چمدون\s*[؟?]|چی\s*هست(?:ید|ین)"
 )
+FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+CHAT_BUDGET = re.compile(
+    r"(?:تا|حداکثر|نهایت|نهایتا|نهایتاً|ماکزیمم|ماکسیمم|max|بودجه(?:م|‌ام|\s*ام)?)\s*:?\s*(\d{3,5})|(\d{3,5})\s*(?:یورو|€|eur|euro|دلار|\$|cad)",
+    re.IGNORECASE,
+)
+# «ونکوور نمی‌خوام، فقط نزدیک متروتان», «و فقط متروتان برنابی»: the chat narrows to one place (audit 2026-12-01 20:15,
+# conv 111 T681/T684; rules 29, 32, 207).
+AREA_ONLY = re.compile(
+    r"نمی\s*‌?\s*خوا(?:م|یم)[\s\S]{0,25}?فقط\s*(?:نزدیک|اطراف|حوالی|تو|توی|در)?\s*(?P<yes>[^\n،,.!؟?]{2,40})"
+    r"|^\s*(?:و\s*)?فقط\s*(?:نزدیک|اطراف|حوالی|تو|توی|در)?\s*(?P<only>[^\n،,.!؟?]{2,40})$",
+    re.MULTILINE,
+)
+AREA_TAIL = re.compile(r"\s*(?:چون|که|باشه|باشد|لطفا|لطفاً|هست|است)\b.*$")
+# «نوشتم براتون که», «گفتم که»: we asked again for what they had already said (rule 196).
+ALREADY_SAID = re.compile(r"(?:نوشتم|گفتم|نوشته\s*(?:کردم|بودم)|گفته\s*بودم)(?:\s*(?:براتون|بهتون|که|قبلا|قبلاً))?")
+THANKS_WORDS = re.compile(r"ممنون|مرسی|سپاس|تشکر|merci|thanks?|thank\s*you", re.IGNORECASE)
 # A money figure too big for a monthly rent of one person: ask once whether it is monthly (U13).
 BIG_BUDGET = {"EUR": Decimal("2500"), "CAD": Decimal("6000"), "USD": Decimal("6000")}
 
@@ -170,7 +186,27 @@ def known_budget(chat: Chat) -> Decimal | None:
     if wanted is not None and wanted.price_max:
         return Decimal(wanted.price_max)
     alert = HomeAlert.objects.filter(wanted_listing=wanted).first() if wanted is not None else None
-    return Decimal(alert.max_price) if alert is not None and alert.max_price else None
+    if alert is not None and alert.max_price:
+        return Decimal(alert.max_price)
+    return chat_budget(chat)
+
+
+def chat_budget(chat: Chat) -> Decimal | None:
+    """A budget they already wrote in this chat («نهایت ۸۰۰», «تا ۷۰۰ یورو»): never asked again (rule 9)."""
+    texts = chat.conversation.turns.filter(direction=TurnDirection.IN).order_by("-created_at").values_list("text", flat=True)
+    for text in [chat.burst, *texts]:
+        found = CHAT_BUDGET.search((text or "").translate(FA_DIGITS))
+        if found:
+            value = Decimal(found.group(1) or found.group(2))
+            if Decimal("100") <= value <= Decimal("20000"):
+                return value
+    return None
+
+
+def chat_area(chat: Chat) -> str:
+    """The one place they narrowed the search to in this chat («ونکوور نمی‌خوام، فقط نزدیک متروتان»)."""
+    first = chat.first
+    return ((first.extra or {}).get("area") or "") if first is not None else ""
 
 
 def currency(chat: Chat) -> str:
@@ -255,12 +291,18 @@ def seeker_matches(chat: Chat, budget: Decimal | None) -> Matches:
         OutreachMessage.objects.filter(pk=first.pk).update(extra=first.extra)
     if alert is None:
         return Matches(None, [], 0, "")
-    top = provable_matches(alert, limit=3) if conf.v2("matching") else []
+    area = chat_area(chat)
+    if area and alert.area != area:
+        # The place they narrowed the chat to wins over the wanted post's (the alert is rebuilt from the post each time).
+        alert.area = area
+        HomeAlert.objects.filter(pk=alert.pk).update(area=area)
+    # The count is of provable fits only: never a week or night price, a stay total or a bed under 150 (rule 207).
+    fits = provable_matches(alert, limit=50) if conf.v2("matching") else []
     kind = (alert.property_types or [""])[0] if len(alert.property_types or []) == 1 else ""
     top_price = int(budget) if budget else None
-    link = agent._feed_link(chat.conversation, band=(0, top_price) if top_price else None, kind=kind)
-    count = agent.feed_count(chat.conversation, top_price, kind=kind)
-    return Matches(alert, top, count, link)
+    # A chat narrowed to one place gets no city-wide link (rules 29, 207): the feed link cannot hold their area.
+    link = "" if alert.area else agent._feed_link(chat.conversation, band=(0, top_price) if top_price else None, kind=kind)
+    return Matches(alert, fits[:3], len(fits), link)
 
 
 def match_lines(listings: list[HomeListing]) -> list[str]:
@@ -276,12 +318,13 @@ def matches_text(chat: Chat, budget: Decimal, found: Matches, *, links: bool = T
     place = (found.alert.area if found.alert is not None and found.alert.area else "") or chat.city
     lines: list[str] = []
     if found.top:
-        lines.append(f"اینا {what}‌هایی‌ان که الان تو {place} زیر {money} هست:")
+        if found.count > len(found.top) and found.count >= templates.MIN_COUNT:
+            lines.append(f"{templates.fa_number(found.count)} تا {what} الان تو {place} زیر {money} هست؛ اینا تازه‌تریناشونه:")
+        else:
+            lines.append(f"اینا {what}‌هایی‌ان که الان تو {place} زیر {money} هست:")
         lines.extend(match_lines(found.top))
         if links and found.link:
-            lines.append(
-                f"همه‌ی {templates.fa_number(found.count)} تا اینجاست: {found.link}" if found.count >= templates.MIN_COUNT else f"همه‌شون اینجاست: {found.link}"
-            )
+            lines.append(f"آگهی‌های {chat.city} زیر {money} همه اینجاست: {found.link}")
         elif not links:
             lines.append("هر کدوم رو خواستید بگید، بیشتر براتون می‌گم.")
     else:
@@ -352,6 +395,11 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     if BARE_LINK.search(burst):
         url = ad_link(chat) if not chat.seeker and chat.own is not None else agent._feed_link(conversation, band=(0, int(known_budget(chat))) if known_budget(chat) else None)
         return url, "bare_link", {"u": "U11", "bare": True}
+    if chat.seeker and AREA_ONLY.search(burst):
+        return area_answer(chat)
+    if chat.seeker and ALREADY_SAID.search(burst) and known_budget(chat):
+        # «نوشتم براتون»: we asked for what they had given; the fix uses it, no sorry, no question (rule 196).
+        return budget_answer(chat)
     if chat.seeker and (intent == "budget" or (intent in ("available", "alert_yes", "other") and decision.budget)):
         return budget_answer(chat)
     if chat.seeker and JOBCENTER.search(burst) and not known_budget(chat):
@@ -379,13 +427,14 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
         return join("حتماً، آگهی مناسب که بیاد خبرتون می‌کنم.", "" if agent.gave_bot(chat.texts) or chat.no_links() else bot_line(chat)), "set_alert", {}
     if intent in ("field", "phone", "phone_yes", "which", "where_ad", "link_broken", "is_bot"):
         return agent.act(conversation, decision, chat.now)
-    if intent == "hello" or (intent in ("thanks", "other") and agent.GREETING_IN.search(burst) and not agent.asks(burst)):
-        return greeting_answer(chat)
-    if intent == "thanks":
-        if closed(chat):
+    if (intent == "thanks" or THANKS_WORDS.search(burst)) and not agent.asks(burst) and intent in ("thanks", "hello", "other"):
+        # A thank-you is answered with a short «خواهش می‌کنم» on our first answer only (the greeting back adds
+        # «سلام، »), never an intro, a bot line or a link (audit 2026-12-01 20:15, conv 112 T687/T688; R7).
+        if closed(chat) or chat.replies_before:
             return "", "none", {}
-        cta = next_cta(chat)
-        return (join("خواهش می‌کنم.", cta), "cta", {}) if cta else ("", "none", {})
+        return "خواهش می‌کنم.", "thanks", {}
+    if intent == "hello" or (intent == "other" and agent.GREETING_IN.search(burst) and not agent.asks(burst)):
+        return greeting_answer(chat)
     if agent.asks(burst):
         # A question v2 has no answer for: held for a person, never a generic line (a question never gets silence).
         return "", "uncovered", {"blocked": "uncovered_question", "question": burst[:200]}
@@ -393,6 +442,55 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     if cta:
         return cta, "cta", {}
     return agent.act(conversation, decision, chat.now)
+
+
+# Spellings people write for a town, folded to the name in outreach.housing.TOWNS.
+TOWN_WORDS = (("کزویک", "کزیک"),)
+
+
+def town_fix(chat: Chat, text: str) -> str:
+    """They say the ad is in another town than our first message said («این یونیت تو تورنتو نیست، کزویک هست»): line 1
+    owns our mistake and says where it is now (rules 6, 32, 42); the «محله‌ی X» save line goes, a town is no محله."""
+    from outreach import completion
+    from outreach.housing import town_of
+
+    own, first = chat.own, chat.first
+    if own is None or first is None:
+        return text
+    burst = chat.burst
+    for written, town in TOWN_WORDS:
+        burst = burst.replace(written, town)
+    named = agent._towns_in(burst, own.city)
+    if len(named) != 1:
+        return text
+    latin, fa = named[0]
+    said = agent._towns_in(first.text, own.city)
+    metro = city_fa(first.city) if first.city else ""
+    if (said and said[0][1] == fa) or (not said and not (metro and f"تو {metro}" in (first.text or ""))):
+        return text
+    if any(f"به اسم {fa}" in item for item in chat.texts):
+        return text
+    if town_of(own) != fa:
+        completion.apply_values(chat.conversation, own.pk, {"area": latin.title()}, by="agent")
+        own.refresh_from_db()
+        if town_of(own) != fa:
+            tell_mohammad(f"FYI #c{chat.conversation.pk}: گفتن آگهی تو {fa}ه؛ نتونستم شهرش رو درست کنم.")
+            return text
+    kept = [line for line in text.split("\n") if line.strip() and "محله‌ی" not in line and "ممنون" not in line]
+    return join(f"حق با شماست{chat.jan()}، ببخشید؛ آگهی‌تون رو به اسم {fa} ثبت کردم.", *kept)
+
+
+def one_thanks(text: str) -> str:
+    """One «ممنون» per message (rule 103): later lines lose their leading thanks."""
+    lines, seen = [], False
+    for line in text.split("\n"):
+        if seen:
+            line = agent.THANKS_LEAD.sub("", line, count=1)
+        if "ممنون" in line:
+            seen = True
+        if line.strip():
+            lines.append(line)
+    return "\n".join(lines)
 
 
 def unsaid(chat: Chat, text: str, *, bare: bool = False) -> str:
@@ -499,6 +597,33 @@ def no_link_answer(chat: Chat) -> tuple[str, str, dict]:
     return f"باشه، بدون لینک. آگهی‌تون فعاله و هر کی دنبال خونه تو {chat.city} باشه می‌بینتش.", "no_link", {"u": "U10"}
 
 
+def area_answer(chat: Chat) -> tuple[str, str, dict]:
+    """«X نمی‌خوام، فقط Y»: the chat and its alert keep only Y; line 1 says so, then only what is in Y (no city-wide
+    link or count)."""
+    found = AREA_ONLY.search(chat.burst)
+    area = AREA_TAIL.sub("", (found.group("yes") or found.group("only") or "")).strip()
+    first = chat.first
+    if not area or first is None:
+        return budget_answer(chat)
+    first.extra = {**(first.extra or {}), "area": area}
+    OutreachMessage.objects.filter(pk=first.pk).update(extra=first.extra)
+    head = f"باشه{chat.jan()}، فقط {area}."
+    budget = chat.decision.budget or known_budget(chat)
+    if not budget:
+        return join(head, budget_question(chat)), "area", {"area": area}
+    text, action, detail = budget_answer(chat)
+    return join(head, text), "area", {**detail, "area": area}
+
+
+def confirm_line(chat: Chat) -> str:
+    """A new line that confirms what the alert now holds, for a correction whose answer was already said."""
+    budget = known_budget(chat)
+    place = chat_area(chat) or chat.city
+    if not budget:
+        return ""
+    return f"ثبت شد؛ از این به بعد فقط آگهی‌های {place} زیر {templates.money(budget, currency(chat))} براتون میاد."
+
+
 def budget_answer(chat: Chat) -> tuple[str, str, dict]:
     """A seeker's budget: U13 asks once when it reads like a total, else the matches (task 4), with the Jobcenter line
     when Jobcenter pays (U12)."""
@@ -588,7 +713,19 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
         return None
     if chat.no_links() and not detail.get("bare"):
         text = "\n".join(line for line in text.split("\n") if not guard.URL.search(line)).strip() or text
+    if not chat.seeker and action not in {"stop", "remove", "rented", "bare_link"}:
+        text = town_fix(chat, text)
+    text = one_thanks(text)
+    said_before = text
     text = unsaid(chat, text, bare=bool(detail.get("bare")))
+    if not text and (action in {"set_alert", "area"} or agent.asks(chat.burst)):
+        # Their correction or question has an answer we already sent: confirm what changed in new words, or hand it to
+        # a person now; never a silent chat (rule 100, conv 111 T684 waited 55 min).
+        text = unsaid(chat, confirm_line(chat)) if action in {"set_alert", "area"} else ""
+        if not text:
+            OutreachTurn.objects.filter(pk=turn.pk).update(action_detail={**turn.action_detail, "blocked": "uncovered_question", "said": said_before[:200]})
+            tell_mohammad(f"⚠️ #c{conversation.pk}: جواب «{chat.burst[:80]}» قبلاً رفته بود و تکراری نرفت؛ جواب دستی لازمه.")
+            return None
     if not text:
         agent.transcript(f"🤖 #c{conversation.pk} {decision.intent}: همه‌اش قبلاً گفته شده بود (v2)")
         return None
@@ -600,6 +737,8 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
         if card is not None and guard.URL.search(text) and len(text.split("\n")) > 1:
             # One call to action: the link moves to the card that follows (R2).
             text = "\n".join(line for line in text.split("\n") if not guard.URL.search(line))
+            # A lead-in that pointed at the link now ends the sentence (rule 128: never a dangling colon).
+            text = re.sub(r"[:：]\s*$", ".", text.strip())
     try:
         text = guard.check(text, earlier=agent._sent_texts(conversation), bare_url=bool(detail.get("bare")))
     except guard.Blocked as exc:

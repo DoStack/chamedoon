@@ -210,8 +210,17 @@ class OwnerReplyTypeTests(V2Case):
     def test_u15_greeting_only_asks_the_open_question_again(self) -> None:
         self.message.text = "سلام وقت بخیر\nآگهی اتاق‌تون تو برلین رو رایگان گذاشتیم تو چمدون.\nمن نیلوفرم از چمدون، یه اپ رایگان توی تلگرام. هنوز موجوده؟"
         self.message.save()
-        text = self.reply("سلام ممنونم", intent="hello")
+        text = self.reply("سلام", intent="hello")
         self.assertEqual(text, "سلام، وقت بخیر. هنوز موجوده؟")
+
+    def test_thanks_after_the_first_message_is_a_short_reply_only(self) -> None:
+        """Audit 2026-12-01 20:15, conv 112 T686-T688: «سلام ممنون» after P1-photo got the about paragraph, the bot line
+        and a separate link message."""
+        text = self.reply("سلام ممنون", intent="thanks")
+        self.assertEqual(text, "سلام، خواهش می‌کنم.")
+        self.assertFalse(OutreachTurn.objects.filter(action__in=["about", "bot"]).exists())
+        self.assertFalse(OutreachTurn.objects.filter(direction=TurnDirection.OUT, status=TurnStatus.PENDING).exists())
+        self.assertIsNone(self.reply("مرسی", intent="thanks"))
 
     def test_u16_is_it_paid(self) -> None:
         text = self.reply("هزینه داره؟", intent="fee")
@@ -553,3 +562,82 @@ class V2OffTests(AgentTestCase):
             handed = self.answer()
         self.assertIsNotNone(handed)
         self.assertFalse(OutreachTurn.objects.filter(action_detail__v2=True).exists())
+
+
+@override_settings(OUTREACH_V2="replies,matching")
+class Audit20261201SeekerTests(V2Case):
+    """Audit 2026-12-01 20:15, conv 111 mahboobehta (wanted room near Metrotown, at most 800) T678-T684, in Berlin."""
+
+    def test_area_correction_narrows_the_chat(self) -> None:
+        self.seeker_chat()
+        self.offers([500, 600])
+        self.reply("من دنبال اتاق اطراف نویکلن هستم نهایت ۸۰۰", intent="budget", budget=800)
+        text = self.reply("برلین نمی خوام" + chr(10) + "فقط نزدیک نویکلن" + chr(10) + "چون محل کارم اونجاست", intent="field")
+        self.assertTrue(text.startswith("باشه، فقط نویکلن."), text)
+        self.assertNotIn("http", text)
+        self.assertNotIn("تو برلین", text)
+        self.message.refresh_from_db()
+        self.assertEqual(self.message.extra["area"], "نویکلن")
+        self.assertEqual(HomeAlert.objects.get(wanted_listing=self.message.listing).area, "نویکلن")
+        later = self.reply("و فقط نویکلن شمالی", intent="budget", budget=800)
+        self.assertTrue(later.startswith("باشه، فقط نویکلن شمالی."), later)
+        self.assertNotIn("startapp=", later)  # no city-wide feed link; the bot start link may come with a reason
+
+    def test_a_budget_in_the_chat_is_never_asked_again(self) -> None:
+        self.seeker_chat()
+        self.reply("سلام، دنبال اتاقم، نهایت ۸۰۰", intent="other")
+        text = self.reply("آره هنوز دنبالشم", intent="available")
+        self.assertNotIn("بودجه", text)
+        self.assertIn("۸۰۰ یورو", text)
+
+    def test_i_already_wrote_it_gets_the_fix(self) -> None:
+        self.seeker_chat()
+        self.say("نهایت ۸۰۰", 90)
+        OutreachTurn.objects.filter(direction=TurnDirection.IN).update(status=TurnStatus.DONE)
+        text = self.reply("نوشتم براتون که", intent="other")
+        self.assertIn("۸۰۰ یورو", text)
+        self.assertNotIn("بودجه", text)
+        self.assertNotIn("ببخشید", text)
+
+    def test_a_repeated_correction_is_confirmed_or_handed_over_never_silent(self) -> None:
+        self.seeker_chat()
+        self.offers([500])
+        self.reply("تا ۸۰۰", intent="budget", budget=800)
+        second = self.reply("گفتم تا ۸۰۰", intent="budget", budget=800)
+        self.assertIn("ثبت شد؛ از این به بعد فقط آگهی‌های برلین زیر ۸۰۰ یورو براتون میاد.", second)
+        third = self.reply("تا ۸۰۰ دیگه", intent="budget", budget=800)
+        self.assertIsNone(third)
+        last_in = OutreachTurn.objects.filter(direction=TurnDirection.IN).order_by("-pk").first()
+        self.assertEqual(last_in.action_detail.get("blocked"), "uncovered_question")
+
+    def test_counts_leave_out_week_prices_and_stay_totals(self) -> None:
+        self.seeker_chat()
+        monthly = self.offers([500, 550, 600, 650])
+        weekly = self.offers([428])[0]
+        HomeListing.objects.filter(pk=weekly.pk).update(price_period="week")
+        text = self.reply("تا ۸۰۰", intent="budget", budget=800)
+        alert = HomeAlert.objects.get(wanted_listing=self.message.listing)
+        fits = provable_matches(alert, limit=50)
+        self.assertNotIn(weekly, fits)
+        self.assertTrue(set(monthly) <= set(fits))
+        self.assertTrue(text.startswith(f"{templates.fa_number(len(fits))} تا "), text)
+        self.assertNotIn("۴۲۸", text)
+
+
+@override_settings(OUTREACH_V2="replies,value_card")
+class Audit20261201TownTests(V2Case):
+    """Audit 2026-12-01 20:27, conv 113 T694-T696: «این یونیت تو تورنتو نیست، کزویک هست» got «محله‌ی کزویک ... ثبت\n    کردم», two «ممنون» and a line ending on a colon with its link in the next message."""
+
+    def test_wrong_town_is_owned_on_line_one_once(self) -> None:
+        self.message.text = "سلام وقت بخیر\nآگهی آپارتمان‌تون تو برلین رو رایگان گذاشتیم تو چمدون.\nمن نیلوفرم از چمدون. هنوز موجوده؟"
+        self.message.save()
+        text = self.reply("این یونیت تو برلین نیست، پوتسدام هست", intent="field", field="area", value="پوتسدام")
+        self.assertTrue(text.startswith("حق با شماست، ببخشید؛ آگهی‌تون رو به اسم پوتسدام ثبت کردم."), text)
+        self.assertNotIn("محله", text)
+        self.assertLessEqual(text.count("ممنون"), 1)
+        self.assertFalse(text.rstrip().endswith((":", "：")), text)
+        self.ad.refresh_from_db()
+        self.assertTrue(self.ad.area.lower().startswith("potsdam"), self.ad.area)
+
+    def test_one_thanks_and_no_dangling_colon(self) -> None:
+        self.assertEqual(v2.one_thanks("ممنون، ثبت شد.\nممنون، آگهی‌تون الان کامل شد:"), "ممنون، ثبت شد.\nآگهی‌تون الان کامل شد:")
