@@ -369,11 +369,12 @@ def eligible(conversation) -> bool:
     return conversation.turns.filter(direction=TurnDirection.IN).exists()
 
 
-def send_second_message_inline(conversation, *, roll=random.random) -> bool:
+def send_second_message_inline(conversation, *, roll=random.random, plan: tuple | None = None) -> bool:
     """The adapter outreach v2's `send_second_message` calls before its plain link.
 
     True: a card was queued (or already is), the caller sends no plain link. False: send the plain message as before.
     The variant is drawn only for a conversation that could get a card, so both arms hold the same kind of people.
+    `plan` is v2's own pick, (kind, listing, listing ids), so both arms show the same listings; else card_plan decides.
     """
     from outreach.models import InlineCardStatus, OutreachInlineCard
 
@@ -384,7 +385,7 @@ def send_second_message_inline(conversation, *, roll=random.random) -> bool:
         return True
     if conversation.inline_variant == PLAIN:
         return False
-    plan = card_plan(conversation)
+    plan = plan if plan is not None and plan[2] else card_plan(conversation)
     if plan is None:
         return False
     if assign_variant(conversation, roll=roll) != INLINE:
