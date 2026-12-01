@@ -230,16 +230,30 @@ async def record_incoming(client: TelegramClient, name: str, telegram_user_id: i
     return answer or {}
 
 
+def is_outreach_chat(known: dict, telegram_id: int, username: str) -> bool:
+    """A chat this account has with someone it wrote a first message to, or chats with already."""
+    ids = {int(value) for key in ("telegram_user_ids", "recipient_ids") for value in (known or {}).get(key) or []}
+    names = {str(value).lower() for value in (known or {}).get("recipient_usernames") or []}
+    return telegram_id in ids or bool(username and username.lower() in names)
+
+
 async def scan_dialogs(client: TelegramClient, name: str) -> int:
     """Private chats where the person wrote last and we wrote to them before: their messages go to the backend, which
     keeps each once. Catches the first replies that came while this worker was down or restarting (2026-11-09: people
     waited hours because their reply never reached the DB)."""
     found = 0
     try:
+        known = await call(api_client.chats, name)
+    except api_client.OutreachApiError as exc:
+        logger.warning("%s could not read its outreach chats: %r", name, exc)
+        return 0
+    try:
         async for dialog in client.iter_dialogs(limit=DIALOG_SCAN_LIMIT):
             last = dialog.message
             if not dialog.is_user or last is None or last.out or getattr(dialog.entity, "bot", False):
                 continue
+            if not is_outreach_chat(known, int(dialog.entity.id), getattr(dialog.entity, "username", "") or ""):
+                continue  # the account's own personal chat: never read, never sent to the backend
             history = await client.get_messages(dialog.entity, limit=10)
             if not any(message.out for message in history):
                 continue  # someone we never wrote to: not an outreach chat

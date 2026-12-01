@@ -245,12 +245,17 @@ def outreach_outbound(request: Request) -> Response:
 @authentication_classes([])
 @permission_classes([IsOutreachService])
 def outreach_chats(request: Request) -> Response:
-    """The people this account is chatting with, so the worker can catch up on what it missed while down."""
-    from outreach.models import OutreachConversation
+    """The people this account is chatting with, so the worker can catch up on what it missed while down, and the
+    people it sent a first message to, so the dialog scan reads only outreach chats (2026-12-01: fateme's personal
+    chats were scanned and posted as «از کسی که بهش پیام نداده بودیم» every 10 minutes)."""
+    from outreach.models import FIRST_CONTACT_KINDS, OutreachConversation, OutreachMessage, OutreachStatus
 
     name = str(request.query_params.get("account") or "").lower()
     ids = list(OutreachConversation.objects.filter(account__name=name).values_list("telegram_user_id", flat=True)[:500])
-    return Response({"telegram_user_ids": ids})
+    sent = OutreachMessage.objects.filter(account__name=name, status=OutreachStatus.SENT, kind__in=FIRST_CONTACT_KINDS)
+    recipient_ids = sorted({value for value in sent.values_list("recipient_telegram_id", flat=True) if value})
+    usernames = sorted({value.lower() for value in sent.values_list("recipient_username", flat=True) if value})
+    return Response({"telegram_user_ids": ids, "recipient_ids": recipient_ids, "recipient_usernames": usernames})
 
 
 @api_view(["POST"])
