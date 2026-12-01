@@ -181,6 +181,43 @@ class TelegramHistoryTests(TestCase):
         self.assertTrue(MarketPost.objects.filter(channel_username="koolbarcanada-group", telegram_message_id=42).exists())
 
 
+class HeadScanTests(TestCase):
+    def test_head_scan_reads_every_new_page_until_it_meets_stored_posts(self) -> None:
+        """A busy group posts more than one page between runs; the gap must not be skipped."""
+        now = timezone.now()
+
+        def raw(message_id: int) -> dict:
+            return {
+                "channel_username": "koolbarcanada-group",
+                "telegram_message_id": message_id,
+                "posted_at": now,
+                "text": f"#مسافر مبدا تهران مقصد تورنتو {message_id}",
+                "source_url": f"https://t.me/c/99/{message_id}",
+            }
+
+        for message_id in range(1, 31):
+            MarketPost.objects.create(
+                channel_username="koolbarcanada-group",
+                telegram_message_id=message_id,
+                posted_at=now,
+                text="old",
+            )
+        newest = 120
+        calls = []
+
+        def fetch(_username: str, before: int | None):
+            calls.append(before)
+            top = (before or newest + 1) - 1
+            return [raw(message_id) for message_id in range(top, max(top - 30, 0), -1)]
+
+        result = ingest_market_channel(username="koolbarcanada-group", fetch_page=fetch, days=1)
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["created"], 90)
+        self.assertEqual(MarketPost.objects.filter(channel_username="koolbarcanada-group").count(), 120)
+        self.assertEqual(len(calls), 4)
+
+
 class SourceReaderTests(SimpleTestCase):
     @override_settings(MARKET_SOURCE_READERS=" koolbarcanada-group : Sara , bad, :x ")
     def test_source_readers_parse(self) -> None:
