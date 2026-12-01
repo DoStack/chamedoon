@@ -1503,7 +1503,50 @@ def _sent_texts(conversation: OutreachConversation, *, exclude: int | None = Non
     return list(turns.values_list("text", flat=True))
 
 
+# Their burst opens with a greeting: our answer opens with one too (rule 199; audit 2026-11-30, T645, T652, T659,
+# T661, T665 all skipped it).
+GREETING_IN = re.compile(r"^\s*(?:(?P<dorud>درود)|سلام|salam|slm|hi|hello|hallo)(?![\w؀-ۿ])", re.IGNORECASE)
+GREETING_OUT = re.compile(r"^\s*(?:سلام|درود)")
+
+
+def greeting_lead(text: str) -> str:
+    found = GREETING_IN.search(text or "")
+    if not found:
+        return ""
+    return "درود بر شما، " if found.group("dorud") else "سلام، "
+
+
+def _greet_back(conversation: OutreachConversation, handed: dict | None) -> dict | None:
+    """The first message we send to a burst that opened with «سلام» or «درود» says it back on line 1."""
+    if not handed or not handed.get("text"):
+        return handed
+    out = OutreachTurn.objects.filter(pk=handed["turn_id"]).first()
+    if out is None or GREETING_OUT.search(handed["text"]):
+        return handed
+    # Rows are written in order, so ids order them even when two turns share a timestamp.
+    before = conversation.turns.filter(direction=TurnDirection.OUT, pk__lt=out.pk).order_by("-pk").values_list("pk", flat=True).first()
+    burst = conversation.turns.filter(direction=TurnDirection.IN, pk__lt=out.pk)
+    if before is not None:
+        burst = burst.filter(pk__gt=before)
+    first = burst.order_by("pk").values_list("text", flat=True).first()
+    lead = greeting_lead(first or "")
+    if not lead:
+        return handed
+    text = lead + handed["text"]
+    OutreachTurn.objects.filter(pk=out.pk).update(text=text)
+    return {**handed, "text": text}
+
+
 def next_reply(account_name: str, now: datetime | None = None) -> dict | None:
+    handed = _next_reply(account_name, now)
+    if handed and handed.get("turn_id"):
+        turn = OutreachTurn.objects.filter(pk=handed["turn_id"]).select_related("conversation").first()
+        if turn is not None:
+            return _greet_back(turn.conversation, handed)
+    return handed
+
+
+def _next_reply(account_name: str, now: datetime | None = None) -> dict | None:
     """The next answer this account should send, or None. The model is called here; a model that is down leaves the turn waiting."""
     now = now or timezone.now()
     if not conf.agent_enabled():
