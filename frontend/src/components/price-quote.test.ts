@@ -20,9 +20,9 @@ describe('price quote while posting', () => {
   })
 
   it('says above, below or about the same, with the neighbourhood', () => {
-    expect(quoteLine(quote)).toBe('قیمتت ۱۲٪ از میانگین مشابه‌ها در نورث یورک بالاتره')
-    expect(quoteLine({ ...quote, diff_pct: -8, area_fa: '' })).toBe('قیمتت ۸٪ از میانگین مشابه‌ها توی این شهر پایین‌تره')
-    expect(quoteLine({ ...quote, diff_pct: 2 })).toBe('قیمتت تقریباً با میانگین مشابه‌ها در نورث یورک یکیه')
+    expect(quoteLine(quote)).toBe('قیمتتون ۱۲٪ از میانگین مشابه‌ها در نورث یورک بالاتره')
+    expect(quoteLine({ ...quote, diff_pct: -8, area_fa: '' })).toBe('قیمتتون ۸٪ از میانگین مشابه‌ها توی این شهر پایین‌تره')
+    expect(quoteLine({ ...quote, diff_pct: 2 })).toBe('قیمتتون تقریباً با میانگین مشابه‌ها در نورث یورک یکیه')
   })
 })
 

@@ -308,25 +308,6 @@ function MapScreen({ city, styleUrl }: { city: SavedCity; styleUrl: string }) {
           onFilter={() => setFiltersOpen(true)}
           ids={MAP_IDS}
         />
-        <div className="flex gap-2">
-          <Button
-            variant={dealOnly ? 'default' : 'outline'}
-            size="sm"
-            className="rounded-full"
-            aria-pressed={dealOnly}
-            data-testid="map-deal-chip"
-            onClick={() => {
-              track('map_deal_toggle', { on: !dealOnly, city: city.slug })
-              update((next) => {
-                next.delete('deal')
-                if (!dealOnly) next.append('deal', 'low')
-              })
-            }}
-          >
-            <Tag className="text-ok" data-on={dealOnly} aria-hidden />
-            {t('فقط قیمت پایین')}
-          </Button>
-        </div>
       </div>
 
       <div className="relative min-h-0 flex-1 bg-secondary" data-testid="map-area">
@@ -342,6 +323,28 @@ function MapScreen({ city, styleUrl }: { city: SavedCity; styleUrl: string }) {
         ) : (
           <>
             <MapCanvas key={`${attempt}-${city.slug}`} ref={canvas} styleUrl={styleUrl} pins={zoomedOut ? [] : pins} points={frame} me={me} onReady={() => setReady(true)} onFail={fail} onZoom={setZoom} onPin={pick} onBackground={() => setSelected(null)} />
+            {/* «فقط قیمت پایین»: over the map, so the map keeps its height (one row above it). */}
+            {ready ? (
+              <div className="absolute top-3 right-3 z-[1]">
+                <Button
+                  variant={dealOnly ? 'default' : 'outline'}
+                  size="sm"
+                  className={dealOnly ? 'rounded-full shadow-sm' : 'rounded-full bg-background shadow-sm'}
+                  aria-pressed={dealOnly}
+                  data-testid="map-deal-chip"
+                  onClick={() => {
+                    track('map_deal_toggle', { on: !dealOnly, city: city.slug })
+                    update((next) => {
+                      next.delete('deal')
+                      if (!dealOnly) next.append('deal', 'low')
+                    })
+                  }}
+                >
+                  <Tag className="text-ok" data-on={dealOnly} aria-hidden />
+                  {t('فقط قیمت پایین')}
+                </Button>
+              </div>
+            ) : null}
             {!ready ? (
               <div className="absolute inset-0 flex flex-col gap-2 p-4" data-testid="map-loading">
                 <Skeleton className="min-h-0 flex-1" />

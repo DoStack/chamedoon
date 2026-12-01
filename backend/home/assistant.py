@@ -1086,15 +1086,15 @@ def price_compare_line(slots: dict, channel: HomeChannel) -> str:
 
 
 def price_compare_text(result: dict, currency: str) -> str:
-    """«قیمتت ۱۲٪ از میانگین مشابه‌ها در نورث یورک بالاتره · بازه‌ی منصفانه …», in the bot's casual voice."""
+    """«قیمتتون ۱۲٪ از میانگین مشابه‌ها در نورث یورک بالاتره · بازه‌ی منصفانه …», in the bot's casual voice."""
     where = f"در {result['area_fa']}" if result.get("area_fa") else "توی این شهر"
     diff = result["diff_pct"]
     if abs(diff) < 3:
-        head = f"قیمتت تقریباً با میانگین مشابه‌ها {where} یکیه"
+        head = f"قیمتتون تقریباً با میانگین مشابه‌ها {where} یکیه"
     else:
-        head = f"قیمتت {fa(abs(diff))}٪ از میانگین مشابه‌ها {where} {'بالاتره' if diff > 0 else 'پایین‌تره'}"
+        head = f"قیمتتون {fa(abs(diff))}٪ از میانگین مشابه‌ها {where} {'بالاتره' if diff > 0 else 'پایین‌تره'}"
     fair = f"{money_fa(Decimal(result['lo']), '')} تا {money_fa(Decimal(result['hi']), currency)}"
-    return f"📊 {esc(head)}\nبازه‌ی منصفانه: {esc(fair)}\n<i>فقط جهت اطلاع؛ هر قیمتی بخوای می‌تونی بذاری.</i>"
+    return f"📊 {esc(head)}\nبازه‌ی منصفانه: {esc(fair)}\n<i>فقط جهت اطلاع؛ هر قیمتی بخواید می‌تونید بذارید.</i>"
 
 
 def form_of(slots: dict, channel: HomeChannel) -> dict:

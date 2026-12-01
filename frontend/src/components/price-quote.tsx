@@ -37,9 +37,9 @@ export function quoteParams(draft: Draft): URLSearchParams | null {
 
 export function quoteLine(quote: NonNullable<PriceQuoteData['quote']>) {
   const where = quote.area_fa ? t('در {area}', { area: quote.area_fa }) : t('توی این شهر')
-  if (Math.abs(quote.diff_pct) < 3) return t('قیمتت تقریباً با میانگین مشابه‌ها {where} یکیه', { where })
+  if (Math.abs(quote.diff_pct) < 3) return t('قیمتتون تقریباً با میانگین مشابه‌ها {where} یکیه', { where })
   const n = fa(Math.abs(quote.diff_pct))
-  return quote.diff_pct > 0 ? t('قیمتت {n}٪ از میانگین مشابه‌ها {where} بالاتره', { n, where }) : t('قیمتت {n}٪ از میانگین مشابه‌ها {where} پایین‌تره', { n, where })
+  return quote.diff_pct > 0 ? t('قیمتتون {n}٪ از میانگین مشابه‌ها {where} بالاتره', { n, where }) : t('قیمتتون {n}٪ از میانگین مشابه‌ها {where} پایین‌تره', { n, where })
 }
 
 export function PriceQuote({ draft }: { draft: Draft }) {
@@ -71,7 +71,7 @@ export function PriceQuote({ draft }: { draft: Draft }) {
         </b>{' '}
         <bdi dir="ltr">{unit}</bdi>
       </div>
-      <div className="text-xs text-muted-foreground">{t('فقط جهت اطلاع؛ هر قیمتی بخوای می‌تونی بذاری.')}</div>
+      <div className="text-xs text-muted-foreground">{t('فقط جهت اطلاع؛ هر قیمتی بخواید می‌تونید بذارید.')}</div>
     </div>
   )
 }
