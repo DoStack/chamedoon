@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { PriceQuote } from '@/components/price-quote'
 import { Textarea } from '@/components/ui/textarea'
 import { ON_PHOTO, Photo } from '@/components/listing-card'
 import { meFetch } from '@/lib/api'
@@ -143,6 +144,7 @@ function ParsedCard({ draft, onEdit }: { draft: Draft; onEdit: (section: Section
           </EditChip>
         )}
       </ParsedRow>
+      <PriceQuote draft={draft} />
       {draft.bills === 'yes' || draft.bills === 'no' ? (
         <ParsedRow label="قبوض">
           <EditChip onClick={() => onEdit('bills')}>{draft.bills === 'yes' ? 'داخل اجاره' : 'جدا'}</EditChip>
@@ -389,6 +391,7 @@ function ManualForm({ draft, set, replace, note, touched, onTouch, askCity }: { 
         </Labeled>
         <SizeField draft={draft} set={change} />
       </Pair>
+      <PriceQuote draft={draft} />
       <Labeled label="دوره‌ی قیمت">
         <ChipsOne options={PERIOD} value={draft.pricePeriod} onChange={(pricePeriod) => change({ pricePeriod })} label="دوره‌ی قیمت" />
       </Labeled>

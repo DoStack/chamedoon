@@ -412,3 +412,19 @@ for (const [size, viewport] of VIEWPORTS) {
     })
   })
 }
+
+test('«سنجش قیمت» chips filter by label and show as a chip on the list', async ({ page }) => {
+  await savedCity(page, TORONTO)
+  await openSheet(page)
+  await expect(page.getByTestId('deal-chips')).toContainText('قیمت پایین')
+  await page.getByTestId('deal-low').click()
+  await expect(showButton(page)).toContainText('نمایش ۱ آگهی')
+  await page.getByTestId('deal-fair').click()
+  await expect(showButton(page)).toContainText('نمایش ۲ آگهی')
+  await shot(page, 'deal-sheet', 'phone')
+  await showButton(page).click()
+  await expect(page).toHaveURL(/deal=low&deal=fair/)
+  await expect(cards(page)).toHaveCount(2)
+  await expect(page.locator('[data-testid="price-tag"][data-label="fair"]')).toHaveCount(1)
+  await expect(page.getByTestId('filter-chip').filter({ hasText: 'منصفانه' })).toHaveCount(1)
+})

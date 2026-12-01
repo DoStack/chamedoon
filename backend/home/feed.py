@@ -278,6 +278,8 @@ def feed_queryset(filters: dict):
         listings = listings.filter(place)
     if filters.get("term"):
         listings = listings.filter(term_q(filters["term"]))
+    if filters.get("deal"):
+        listings = listings.filter(price_eval__label__in=list(filters["deal"]))
     if filters.get("q"):
         words = filters["q"]
         listings = listings.filter(

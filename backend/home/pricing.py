@@ -1,4 +1,4 @@
-"""«سنجش قیمت»: where a listing's asking rent sits among similar listings of its metro.
+"""«سنجش قیمت»: where a listing's asking rent sits among similar listings of its neighbourhood, or its metro.
 
 Method (backtested on production data 2026-11-30, median error 13.6%; see the hub's
 projects/chamedoon/PRICE-FAIRNESS-PROPOSAL-2026-11-30.md):
@@ -8,6 +8,10 @@ projects/chamedoon/PRICE-FAIRNESS-PROPOSAL-2026-11-30.md):
 2. Each comparable gets a similarity weight: rooms, distance between area centres, age, furnished, bills, size.
 3. Typical price = weighted median of log prices, pulled toward the metro x type x rooms median when there are
    few comparables (empirical-Bayes shrinkage). Fewer than MIN_NEFF effective comparables: no verdict.
+   Neighbourhood first: the same with a 1 km distance kernel around the listing's area centre, when that leaves at
+   least MIN_NEFF_NEAR effective comparables (scope "area"); otherwise the metro estimate with a 3 km kernel (scope
+   "metro"). Backtest 2026-12-01 (2,220 out-of-sample listings): median error 13.6% -> 13.4%, same coverage, ~92% at
+   neighbourhood level. A strict same-area pool did worse (13.6-13.9%), so neighbours across an area border count.
 4. d = ln(price) - ln(typical). The cut points for the labels are the 5/20/80/95% quantiles of d measured
    out of sample on the last 90 days (split conformal, per country x room/unit), refreshed daily.
 
@@ -31,7 +35,7 @@ from home.models import HomeListing, HomeSettings, ListingKind, ListingStatus, P
 
 logger = logging.getLogger(__name__)
 
-MODEL = "comps-v1"
+MODEL = "comps-v2"
 WINDOW_DAYS = 90
 MIN_NEFF = 8.0
 NOISE = 0.10  # never call a price low or high when it is within 10% of typical: below the method's error
@@ -39,6 +43,8 @@ SHRINK_LOCAL = 3.0
 SHRINK_SEGMENT = 5.0
 HALF_LIFE_DAYS = 45.0
 DIST_KM = 3.0
+NEAR_KM = 1.0  # neighbourhood kernel
+MIN_NEFF_NEAR = 8.0  # flat 3..16 in the backtest; 8 keeps the metro rule and the lowest mean error
 OUTLIER_LOW, OUTLIER_HIGH = 0.4, 2.5
 CALIBRATION_MIN = 40
 CALIBRATION_HOURS = 20
@@ -134,10 +140,10 @@ def _match(a: str, b: str) -> float:
     return 0.7 if a != "unknown" and b != "unknown" and a != b else 1.0
 
 
-def weight(target: Row, comp: Row) -> float:
+def weight(target: Row, comp: Row, dist_km: float = DIST_KM) -> float:
     w = 1.0 if comp.seg == target.seg else 0.25
     if target.lat is not None and comp.lat is not None:
-        w *= math.exp(-0.5 * (km(target.lat, target.lng, comp.lat, comp.lng) / DIST_KM) ** 2)
+        w *= math.exp(-0.5 * (km(target.lat, target.lng, comp.lat, comp.lng) / dist_km) ** 2)
     else:
         w *= 0.5
     age = max(0.0, (target.t - comp.t).total_seconds() / 86400)
@@ -156,7 +162,7 @@ class Estimate:
     pct: float  # share of comparables (weighted) priced below the target
 
 
-def estimate(target: Row, comps: list[Row]) -> Estimate | None:
+def estimate(target: Row, comps: list[Row], dist_km: float = DIST_KM) -> Estimate | None:
     """Typical log price of `target` from `comps` (already same metro and type, target excluded)."""
     if not comps:
         return None
@@ -166,7 +172,7 @@ def estimate(target: Row, comps: list[Row]) -> Estimate | None:
     m_seg = (len(segment) * median(segment) + SHRINK_SEGMENT * m_type) / (len(segment) + SHRINK_SEGMENT) if segment else m_type
     ys, ws = [], []
     for comp in comps:
-        w = weight(target, comp)
+        w = weight(target, comp, dist_km)
         if w > 1e-3:
             ys.append(comp.y)
             ws.append(w)
@@ -178,6 +184,15 @@ def estimate(target: Row, comps: list[Row]) -> Estimate | None:
     typical = (n_eff * local + SHRINK_LOCAL * m_seg) / (n_eff + SHRINK_LOCAL)
     below = sum(w for y, w in zip(ys, ws) if y < target.y) + 0.5 * sum(w for y, w in zip(ys, ws) if y == target.y)
     return Estimate(typical=typical, n_eff=n_eff, n=len(ws), pct=below / total)
+
+
+def best_estimate(target: Row, comps: list[Row]) -> tuple[Estimate | None, str]:
+    """Neighbourhood estimate when it has enough comparables, else the metro one. Scope: "area" or "metro"."""
+    if target.lat is not None:
+        near = estimate(target, comps, NEAR_KM)
+        if near is not None and near.n_eff >= MIN_NEFF_NEAR:
+            return near, "area"
+    return estimate(target, comps), "metro"
 
 
 # ---------------------------------------------------------------- pools
@@ -230,7 +245,7 @@ def calibrate(rows: list[Row], now: datetime) -> dict:
     for row in rows:
         if row.t < now - timedelta(days=WINDOW_DAYS):
             continue
-        est = estimate(row, pools.comps(row, before=row.t))
+        est, _ = best_estimate(row, pools.comps(row, before=row.t))
         if est is None or est.n_eff < MIN_NEFF:
             continue
         d = row.y - est.typical
@@ -266,7 +281,7 @@ def evaluate(target: Row, pools: Pools, calibration: dict | None) -> dict | None
     """The public verdict, or None when we cannot judge fairly."""
     if pools.outlier(target):
         return None
-    est = estimate(target, pools.comps(target))
+    est, scope = best_estimate(target, pools.comps(target))
     if est is None or est.n_eff < MIN_NEFF:
         return None
     cuts = cuts_for(calibration, target.group)
@@ -291,6 +306,7 @@ def evaluate(target: Row, pools: Pools, calibration: dict | None) -> dict | None
         "max": _round(typical * math.exp(cuts["q95"])),
         "pct": int(round(100 * est.pct)),
         "n": est.n,
+        "scope": scope,
     }
 
 
@@ -412,6 +428,7 @@ def refresh_price_checks(*, stop_at: float | None = None, force_calibration: boo
         if listing.price_eval != verdict:
             listing.price_eval = verdict
             updates.append(listing)
+    clear_quote_cache()
     if updates:
         HomeListing.objects.bulk_update(updates, ["price_eval"], batch_size=500)
         changed = len(updates)
@@ -430,3 +447,77 @@ def refresh_price_checks(*, stop_at: float | None = None, force_calibration: boo
         "seconds": round(time.monotonic() - started, 1),
         "mdape": (calibration or {}).get("mdape"),
     }
+
+
+# ---------------------------------------------------------------- quote for a price being typed
+
+QUOTE_CACHE_SECONDS = 15 * 60
+_quote_state: dict = {"at": 0.0, "pools": None, "calibration": None}
+
+
+def clear_quote_cache() -> None:
+    _quote_state.update(at=0.0, pools=None, calibration=None)
+
+
+def _quote_pools() -> tuple[Pools, dict | None]:
+    """The last WINDOW_DAYS of comparables, kept in the process for a quarter of an hour."""
+    if _quote_state["pools"] is None or time.monotonic() - _quote_state["at"] > QUOTE_CACHE_SECONDS:
+        now = timezone.now()
+        rows, _listings = load(now, WINDOW_DAYS)
+        _quote_state.update(
+            at=time.monotonic(),
+            pools=Pools(clean([r for r in rows if r.t >= now - timedelta(days=WINDOW_DAYS)])),
+            calibration=HomeSettings.load().price_calibration,
+        )
+    return _quote_state["pools"], _quote_state["calibration"]
+
+
+def quote(
+    *,
+    metro: int,
+    country: str,
+    property_type: str,
+    price: float,
+    period: str = "month",
+    rooms=None,
+    area=None,
+    furnished: str = "unknown",
+    bills: str = "unknown",
+    size=None,
+    basis: str = "unknown",
+    rental_mode: str = "",
+) -> dict | None:
+    """«سنجش قیمت» for a listing that is not posted yet (the post forms). Informational: None when we cannot judge."""
+    if property_type not in TYPES or rental_mode == "short_term":
+        return None
+    if country == "DE" and basis == "cold" and bills != "yes":
+        return None
+    monthly_price = monthly(price, period)
+    if monthly_price is None:
+        return None
+    lat = float(area.lat) if area is not None and area.lat is not None else None
+    lng = float(area.lng) if lat is not None and area.lng is not None else None
+    target = Row(
+        id=0,
+        metro=metro,
+        country=country,
+        type=property_type,
+        rooms=rooms_bucket(rooms),
+        price=monthly_price,
+        t=timezone.now(),
+        lat=lat,
+        lng=lng if lng is not None else None,
+        furnished=furnished or "unknown",
+        bills=bills or "unknown",
+        size=float(size) if size else None,
+    )
+    if target.lng is None:
+        target.lat = None
+    pools, calibration = _quote_pools()
+    verdict = evaluate(target, pools, calibration)
+    if verdict is None:
+        return None
+    typical = verdict["typical"]
+    verdict["diff_pct"] = int(round(100 * (monthly_price / typical - 1))) if typical else 0
+    verdict["area_fa"] = area.fa if area is not None and verdict.get("scope") == "area" else ""
+    return verdict

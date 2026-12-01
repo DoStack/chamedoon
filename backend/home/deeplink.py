@@ -153,4 +153,5 @@ def list_path(city_slug: str, filters: dict) -> str:
     pairs += [(name, str(filters[name])) for name in ("min", "max") if filters.get(name)]
     pairs += [("areas", str(value)) for value in filters.get("areas") or []]
     pairs += [(name, str(filters[name])) for name in ("term", "gender", "move") if filters.get(name)]
+    pairs += [("deal", str(value)) for value in filters.get("deal") or []]
     return "/?" + urlencode(pairs)

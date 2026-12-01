@@ -2,6 +2,7 @@ import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import type { Card as CardData } from '@/api/types'
 import { currency, fa } from '@/lib/format'
+import { areaNames } from '@/lib/listing-view'
 import { t } from '@/lib/locale'
 import { track } from '@/lib/report'
 import { cn } from '@/lib/utils'
@@ -54,6 +55,7 @@ export default function PriceCheck({ listing }: { listing: CardData }) {
   if (!check || price == null) return null
   const unit = currency(listing.price_currency)
   const cheaper = 100 - check.pct
+  const place = areaNames(listing)[0] ?? ''
   return (
     <section className="rounded-xl border px-3 py-1.5" data-testid="price-check">
       <div className="flex items-center gap-3">
@@ -73,20 +75,31 @@ export default function PriceCheck({ listing }: { listing: CardData }) {
           <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
         </button>
       </div>
-      {open ? (
-        <ul className="m-0 mb-1.5 flex list-none flex-col gap-1 border-t p-0 pt-2 text-[13px] leading-5" data-testid="price-details">
-          <li>
-            {t('قیمت منصفانه')}:{' '}
-            <b className="tabular-nums">
-              {fa(check.lo)} {t('تا')} {fa(check.hi)}
-            </b>{' '}
-            <bdi dir="ltr">{unit}</bdi>
-          </li>
-          <li>{check.pct >= 50 ? t('گران‌تر از {n}٪ آگهی‌های مشابه', { n: fa(check.pct) }) : t('ارزان‌تر از {n}٪ آگهی‌های مشابه', { n: fa(cheaper) })}</li>
-          {check.label === 'very_low' ? <li className="font-bold text-no">{t('قبل از دیدن خانه، پولی واریز نکنید.')}</li> : null}
-          <li className="text-xs text-muted-foreground">{t('فقط قیمت مقایسه شده، نه کیفیت خانه.')}</li>
-        </ul>
-      ) : null}
+      {/* Smooth open and close: rows 0fr to 1fr and opacity in 200 ms; none under prefers-reduced-motion. */}
+      <div
+        className={cn('grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
+        aria-hidden={!open}
+        data-state={open ? 'open' : 'closed'}
+        data-testid="price-details-wrap"
+      >
+        <div className="min-h-0 overflow-hidden">
+          <ul className="m-0 mb-1.5 flex list-none flex-col gap-1 border-t p-0 pt-2 text-[13px] leading-5" data-testid="price-details">
+            <li>
+              {t('قیمت منصفانه')}:{' '}
+              <b className="tabular-nums">
+                {fa(check.lo)} {t('تا')} {fa(check.hi)}
+              </b>{' '}
+              <bdi dir="ltr">{unit}</bdi>
+            </li>
+            <li>{check.pct >= 50 ? t('گران‌تر از {n}٪ آگهی‌های مشابه', { n: fa(check.pct) }) : t('ارزان‌تر از {n}٪ آگهی‌های مشابه', { n: fa(cheaper) })}</li>
+            <li className="text-muted-foreground" data-testid="price-scope">
+              {check.scope === 'area' && place ? t('مقایسه با آگهی‌های مشابه حوالی {area}', { area: place }) : t('مقایسه با آگهی‌های مشابه کل شهر')}
+            </li>
+            {check.label === 'very_low' ? <li className="font-bold text-no">{t('قبل از دیدن خانه، پولی واریز نکنید.')}</li> : null}
+            <li className="text-xs text-muted-foreground">{t('فقط قیمت مقایسه شده، نه کیفیت خانه.')}</li>
+          </ul>
+        </div>
+      </div>
     </section>
   )
 }

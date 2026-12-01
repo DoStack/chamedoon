@@ -25,9 +25,10 @@ export function PriceTag({ check, className }: { check: PriceCheckData; classNam
   )
 }
 
-// On a list card only what helps a choice: a cheap price, or a caution.
-export function CardPriceTag({ card }: { card: CardData }) {
+// On a list card only what helps a choice: a cheap price, or a caution. «منصفانه» only when the person filtered by it;
+// «قیمت بالا» never on a list.
+export function CardPriceTag({ card, showFair = false }: { card: CardData; showFair?: boolean }) {
   const check = card.price_check
-  if (!check || (check.label !== 'low' && check.label !== 'very_low')) return null
+  if (!check || !(check.label === 'low' || check.label === 'very_low' || (showFair && check.label === 'fair'))) return null
   return <PriceTag check={check} />
 }

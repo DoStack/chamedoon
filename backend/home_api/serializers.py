@@ -26,6 +26,11 @@ class PriceCheckSerializer(serializers.Serializer):
     max = serializers.IntegerField(help_text="Scale end: about the top 5% of similar listings.")
     pct = serializers.IntegerField(help_text="Share of similar listings (0 to 100) priced below this one.")
     n = serializers.IntegerField(help_text="Similar listings compared.")
+    scope = serializers.ChoiceField(
+        choices=[("area", "area"), ("metro", "metro")],
+        required=False,
+        help_text="area: compared with listings around its neighbourhood (1 km kernel). metro: too few nearby, so the whole metro. Absent in older files.",
+    )
 
 
 class PublicCardSerializer(serializers.Serializer):
@@ -385,6 +390,12 @@ class FeedQuerySerializer(serializers.Serializer):
     warm = serializers.BooleanField(required=False, default=False)
     reg = serializers.BooleanField(required=False, default=False)
     nowbs = serializers.BooleanField(required=False, default=False)
+    deal = serializers.ListField(
+        child=serializers.ChoiceField(choices=[(value, value) for value in ("very_low", "low", "fair", "high")]),
+        required=False,
+        max_length=4,
+        help_text="«سنجش قیمت» labels, any of. A card with no price_check is out.",
+    )
     sort = serializers.ChoiceField(choices=[(value, value) for value in ("new", "value", "cheap", "dear", "date")], required=False)
     cursor = serializers.RegexField(r"^\d{1,6}$", required=False, help_text="Opaque: send back next_cursor as it came.")
 
@@ -394,6 +405,32 @@ class FeedSerializer(serializers.Serializer):
     results = PublicCardSerializer(many=True)
     total = serializers.IntegerField()
     next_cursor = serializers.CharField(allow_null=True)
+
+
+class PriceQuoteQuerySerializer(serializers.Serializer):
+    """A price being typed in a post form. Nothing is stored."""
+
+    country = serializers.CharField()
+    city = serializers.CharField(help_text="Metro name or slug.")
+    type = serializers.ChoiceField(choices=[(value, value) for value in ("room", "studio", "apartment", "basement", "house", "other")])
+    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=1)
+    period = serializers.ChoiceField(choices=[(value, value) for value in ("month", "week", "night")], required=False, default="month")
+    rooms = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True, min_value=0)
+    area_id = serializers.IntegerField(required=False, allow_null=True)
+    furnished = serializers.ChoiceField(choices=[(value, value) for value in ("yes", "no", "partial", "unknown")], required=False, default="unknown")
+    bills = serializers.ChoiceField(choices=[(value, value) for value in ("yes", "no", "partial", "unknown")], required=False, default="unknown")
+    size = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=2000)
+    basis = serializers.ChoiceField(choices=[(value, value) for value in ("warm", "cold", "unknown")], required=False, default="unknown")
+    mode = serializers.CharField(required=False, allow_blank=True, max_length=24)
+
+
+class PriceQuoteResultSerializer(PriceCheckSerializer):
+    diff_pct = serializers.IntegerField(help_text="Asking price against typical, in percent: 12 is 12% above, -8 is 8% below.")
+    area_fa = serializers.CharField(allow_blank=True, help_text="The neighbourhood's Persian name when scope is area, else blank.")
+
+
+class PriceQuoteSerializer(serializers.Serializer):
+    quote = PriceQuoteResultSerializer(allow_null=True, help_text="Null: not enough similar listings to compare; show nothing.")
 
 
 class CityQuerySerializer(serializers.Serializer):

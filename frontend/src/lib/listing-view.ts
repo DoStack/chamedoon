@@ -40,9 +40,19 @@ export type View = {
   move: string | null
   window: number
   by: string | null
+  deal: string[] // «سنجش قیمت» labels: very_low, low, fair (never high in the UI)
 }
 
 const DEFAULT_WINDOW = 7
+
+// «سنجش قیمت» (backend home/pricing.py). The filter offers these three; «قیمت بالا» stays off lists.
+export const DEALS = ['low', 'fair', 'very_low', 'high'] as const
+export type Deal = (typeof DEALS)[number]
+export const DEAL_OPTIONS: Array<{ id: Deal; label: string }> = [
+  { id: 'low', label: 'قیمت پایین' },
+  { id: 'fair', label: 'منصفانه' },
+  { id: 'very_low', label: 'خیلی پایین' },
+]
 
 function toNumber(value: string | null) {
   if (!value) return null
@@ -76,10 +86,11 @@ export function readView(params: URLSearchParams): View {
     move: isoDate(params.get('move')),
     window: toNumber(params.get('window')) ?? DEFAULT_WINDOW,
     by: isoDate(params.get('by')),
+    deal: params.getAll('deal').filter((label) => DEALS.includes(label as Deal)),
   }
 }
 
-export const FILTER_KEYS = ['kind', 'types', 'min', 'max', 'unpriced', 'areas', 'area_ids', 'parts', 'q', 'sort', 'term', 'furnished', 'bills', 'owner', 'warm', 'reg', 'nowbs', 'gender', 'move', 'window', 'by']
+export const FILTER_KEYS = ['kind', 'types', 'min', 'max', 'unpriced', 'areas', 'area_ids', 'parts', 'q', 'sort', 'term', 'furnished', 'bills', 'owner', 'warm', 'reg', 'nowbs', 'gender', 'move', 'window', 'by', 'deal']
 
 // Other keys (view, city) stay as they are. `sort` is on the URL unless it is the default.
 export function writeView(params: URLSearchParams, view: View) {
@@ -103,6 +114,7 @@ export function writeView(params: URLSearchParams, view: View) {
     if (view.window !== DEFAULT_WINDOW) next.set('window', String(view.window))
   }
   if (view.by) next.set('by', view.by)
+  view.deal.forEach((label) => next.append('deal', label))
   return next
 }
 
@@ -181,6 +193,7 @@ export function matches(card: FilterCard, view: View) {
   }
   if (view.area_ids.length && (card.area_id == null || !view.area_ids.includes(card.area_id))) return false
   if (view.parts.length && !view.parts.includes(card.city)) return false
+  if (view.deal.length && (!card.price_check || !view.deal.includes(card.price_check.label))) return false
   if (view.q && !matchesText(card, view.q)) return false
   if (view.term && termOf(card) !== view.term) return false
   if (view.furnished && card.furnished !== 'yes' && card.furnished !== 'partial') return false
@@ -214,12 +227,12 @@ export function countMatches(cards: Card[], view: View) {
   return cards.reduce((sum, card) => sum + (matches(card, view) ? 1 : 0), 0)
 }
 
-export type Facets = { types: Record<string, number>; term: Record<string, number>; gender: Record<string, number>; areas: Record<string, number>; area_ids: Record<string, number> }
+export type Facets = { types: Record<string, number>; term: Record<string, number>; gender: Record<string, number>; areas: Record<string, number>; area_ids: Record<string, number>; deal: Record<string, number> }
 
 // Each section counts the cards passing every other section. A card counts under each of its tokens. An option with no
 // card is absent, so a missing key reads as 0.
 export function facets(cards: FilterCard[], view: View): Facets {
-  const out: Facets = { types: {}, term: {}, gender: {}, areas: {}, area_ids: {} }
+  const out: Facets = { types: {}, term: {}, gender: {}, areas: {}, area_ids: {}, deal: {} }
   const add = (section: Record<string, number>, key: string) => {
     section[key] = (section[key] ?? 0) + 1
   }
@@ -229,6 +242,7 @@ export function facets(cards: FilterCard[], view: View): Facets {
     if (matches(card, { ...view, areas: [] })) areaNames(card).forEach((name) => add(out.areas, name))
     if (card.area_id != null && matches(card, { ...view, area_ids: [] })) add(out.area_ids, String(card.area_id))
     for (const gender of ['female', 'male', 'couple']) if (matches(card, { ...view, gender })) add(out.gender, gender)
+    if (card.price_check && matches(card, { ...view, deal: [] })) add(out.deal, card.price_check.label)
   }
   return out
 }
@@ -316,6 +330,7 @@ export function appliedChips(view: View, tiles: Tile[], country: string): Chip[]
   if (view.nowbs) chips.push({ id: 'nowbs', label: 'بدون نیاز به WBS', clear: (v) => ({ ...v, nowbs: false }) })
   const gender = GENDERS.find((item) => item.id === view.gender)
   if (view.gender && gender) chips.push({ id: 'gender', label: gender.label, clear: (v) => ({ ...v, gender: null }) })
+  for (const label of view.deal) chips.push({ id: `deal-${label}`, label: DEAL_OPTIONS.find((item) => item.id === label)?.label ?? label, clear: (v) => ({ ...v, deal: v.deal.filter((item) => item !== label) }) })
   if (view.move) chips.push({ id: 'move', label: `از ${formatDate(view.move)}`, clear: (v) => ({ ...v, move: null, sort: v.sort === 'date' ? 'new' : v.sort }) })
   return chips
 }
@@ -343,6 +358,7 @@ export function waysOut(cards: Card[], view: View, top: number): WayOut[] {
   if (view.areas.length) add((n) => `همه‌جا: ${n} آگهی`, { ...view, areas: [] })
   if (view.move && view.window < 14) add((n) => `± ۱۴ روز: ${n} آگهی`, { ...view, window: 14 })
   if (view.furnished) add((n) => `بدون مبله: ${n}`, { ...view, furnished: false })
+  if (view.deal.length) add((n) => `همه‌ی قیمت‌ها: ${n} آگهی`, { ...view, deal: [] })
   if (view.types.length) add((n) => `همه‌ی نوع‌ها: ${n} آگهی`, { ...view, types: [] })
   return ways.slice(0, 3)
 }

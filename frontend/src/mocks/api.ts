@@ -52,6 +52,7 @@ export function answer(method: string, pathname: string): MockResponse {
   if (pathname === '/api/v1/public/cities/') return ok(CITIES)
   if (pathname === '/api/v1/public/deeplink/') return ok(DEEPLINK_LANDING)
   if (pathname === '/api/v1/public/areas/') return ok(TORONTO_AREAS)
+  if (pathname === '/api/v1/public/price-quote/') return ok({ quote: { label: 'fair', typical: 2100, lo: 1800, hi: 2450, min: 1300, max: 2900, pct: 55, n: 34, scope: 'area', diff_pct: 7, area_fa: 'نورث یورک' } })
   if (pathname === '/feeds/manifest.json') return ok(manifest())
   const file = pathname.match(/^\/feeds\/([a-z]+)\.[a-z0-9]+\.json$/)
   if (file) return ok(snapshot(file[1]))
