@@ -21,7 +21,9 @@ logger = logging.getLogger(__name__)
 
 USER_AGENT = "Mozilla/5.0 (compatible; ChamedoonMarketBot/1.0; +https://github.com/DoStack/chamedoon)"
 PREVIEW_URL = "https://t.me/s/{username}"
-HEAD_PAGES = 3
+# The head scan walks back from the newest post until it meets a page it already stored
+# (or the lookback cutoff). One page of 30 lost everything a busy group posted between runs.
+HEAD_PAGES = 15
 BACKFILL_PAGES = 5
 LOOKBACK_PAGES = 80
 BACKFILL_DAYS = 30
@@ -306,7 +308,7 @@ def ingest_market_channel(
         head_created, head_updated, head_pages_used, head_oldest, head_hit_cutoff = _scan_pages(
             username,
             before=None,
-            max_pages=head_pages if head_pages is not None else 1,
+            max_pages=head_pages if head_pages is not None else HEAD_PAGES,
             stop_when_known=True,
             fetch_page=fetch,
             cutoff=cutoff,
