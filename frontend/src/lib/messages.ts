@@ -81,4 +81,17 @@ export const MESSAGES: Record<string, { en?: string; de?: string }> = {
   'از {date}': { en: 'From {date}', de: 'Ab {date}' },
   لیست: { en: 'List', de: 'Liste' },
   'گوش به زنگ روشن': { en: 'Alert on', de: 'Suchauftrag an' },
+
+  // Price check
+  'خیلی پایین': { en: 'Very low', de: 'Sehr niedrig' },
+  'قیمت پایین': { en: 'Low price', de: 'Günstig' },
+  منصفانه: { en: 'Fair', de: 'Fair' },
+  'قیمت بالا': { en: 'High price', de: 'Teuer' },
+  'جزئیات قیمت': { en: 'Price details', de: 'Preisdetails' },
+  'قیمت منصفانه': { en: 'Fair price', de: 'Fairer Preis' },
+  تا: { en: 'to', de: 'bis' },
+  'گران‌تر از {n}٪ آگهی‌های مشابه': { en: 'Higher than {n}% of similar listings', de: 'Teurer als {n} % ähnlicher Anzeigen' },
+  'ارزان‌تر از {n}٪ آگهی‌های مشابه': { en: 'Lower than {n}% of similar listings', de: 'Günstiger als {n} % ähnlicher Anzeigen' },
+  'قبل از دیدن خانه، پولی واریز نکنید.': { en: 'Do not send money before you see the place.', de: 'Überweisen Sie kein Geld, bevor Sie die Wohnung gesehen haben.' },
+  'فقط قیمت مقایسه شده، نه کیفیت خانه.': { en: 'Only the price is compared, not the quality.', de: 'Verglichen wird nur der Preis, nicht die Qualität.' },
 }

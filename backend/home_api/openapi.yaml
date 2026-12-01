@@ -8667,6 +8667,18 @@ components:
       required:
       - city
       - country
+    LabelEnum:
+      enum:
+      - very_low
+      - low
+      - fair
+      - high
+      type: string
+      description: |-
+        * `very_low` - very_low
+        * `low` - low
+        * `fair` - fair
+        * `high` - high
     ListerTypeEnum:
       enum:
       - owner
@@ -9864,6 +9876,51 @@ components:
         * `warm` - Warm (utilities included)
         * `cold` - Cold (utilities extra)
         * `unknown` - Not stated
+    PriceCheck:
+      type: object
+      description: Where the asking price sits among similar listings. Amounts are
+        monthly, in the listing's currency, rounded.
+      properties:
+        label:
+          allOf:
+          - $ref: '#/components/schemas/LabelEnum'
+          description: |-
+            very_low: far below similar listings, a caution. low / fair / high: below, inside, above the fair range.
+
+            * `very_low` - very_low
+            * `low` - low
+            * `fair` - fair
+            * `high` - high
+        typical:
+          type: integer
+          description: Typical price of similar listings.
+        lo:
+          type: integer
+          description: Fair range start.
+        hi:
+          type: integer
+          description: Fair range end.
+        min:
+          type: integer
+          description: 'Scale start: below it a price is very_low.'
+        max:
+          type: integer
+          description: 'Scale end: about the top 5% of similar listings.'
+        pct:
+          type: integer
+          description: Share of similar listings (0 to 100) priced below this one.
+        n:
+          type: integer
+          description: Similar listings compared.
+      required:
+      - hi
+      - label
+      - lo
+      - max
+      - min
+      - n
+      - pct
+      - typical
     PricePeriodEnum:
       enum:
       - month
@@ -9988,6 +10045,12 @@ components:
           nullable: true
           description: Price per m² against its neighbourhood's median, for the value
             sort. Null in detail and without price or size.
+        price_check:
+          allOf:
+          - $ref: '#/components/schemas/PriceCheck'
+          nullable: true
+          description: '«سنجش قیمت» against similar listings of the metro. Null or
+            absent: not enough data for a fair comparison; show nothing.'
         summary_fa:
           type: string
           description: Links, handles and phone numbers are removed.
@@ -10162,6 +10225,12 @@ components:
           nullable: true
           description: Price per m² against its neighbourhood's median, for the value
             sort. Null in detail and without price or size.
+        price_check:
+          allOf:
+          - $ref: '#/components/schemas/PriceCheck'
+          nullable: true
+          description: '«سنجش قیمت» against similar listings of the metro. Null or
+            absent: not enough data for a fair comparison; show nothing.'
         summary_fa:
           type: string
           description: Links, handles and phone numbers are removed.

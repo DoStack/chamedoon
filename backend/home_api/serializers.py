@@ -12,6 +12,22 @@ LISTING_STATES = [("active", "active"), ("closed", "closed")]
 _SRC = re.compile(r"^[a-z0-9-]{1,24}$")
 
 
+class PriceCheckSerializer(serializers.Serializer):
+    """Where the asking price sits among similar listings. Amounts are monthly, in the listing's currency, rounded."""
+
+    label = serializers.ChoiceField(
+        choices=[("very_low", "very_low"), ("low", "low"), ("fair", "fair"), ("high", "high")],
+        help_text="very_low: far below similar listings, a caution. low / fair / high: below, inside, above the fair range.",
+    )
+    typical = serializers.IntegerField(help_text="Typical price of similar listings.")
+    lo = serializers.IntegerField(help_text="Fair range start.")
+    hi = serializers.IntegerField(help_text="Fair range end.")
+    min = serializers.IntegerField(help_text="Scale start: below it a price is very_low.")
+    max = serializers.IntegerField(help_text="Scale end: about the top 5% of similar listings.")
+    pct = serializers.IntegerField(help_text="Share of similar listings (0 to 100) priced below this one.")
+    n = serializers.IntegerField(help_text="Similar listings compared.")
+
+
 class PublicCardSerializer(serializers.Serializer):
     """One listing in a list. Never holds a contact, a source link or a source group name."""
 
@@ -47,6 +63,11 @@ class PublicCardSerializer(serializers.Serializer):
     couples_ok = serializers.BooleanField()
     wbs_required = serializers.BooleanField()
     value_ratio = serializers.FloatField(allow_null=True, help_text="Price per m² against its neighbourhood's median, for the value sort. Null in detail and without price or size.")
+    price_check = PriceCheckSerializer(
+        allow_null=True,
+        required=False,
+        help_text="«سنجش قیمت» against similar listings of the metro. Null or absent: not enough data for a fair comparison; show nothing.",
+    )
     summary_fa = serializers.CharField(allow_blank=True, help_text="Links, handles and phone numbers are removed.")
     summary_en = serializers.CharField(allow_blank=True, help_text="Links, handles and phone numbers are removed.")
     find = serializers.CharField(allow_blank=True, required=False, help_text="The first 160 characters of the post, contact cut out, for the search to read. Absent in an older file.")
