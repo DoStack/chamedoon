@@ -424,6 +424,11 @@ class DoorCommand(AssistantCase):
         menu = self.fake.sent("setChatMenuButton")[0]["menu_button"]
         self.assertEqual((menu["type"], menu["text"], menu["web_app"]["url"]), ("web_app", "آگهی‌های خونه", "https://chamedoon.example/app/home/"))
         self.assertEqual(self.fake.sent("setMyCommands")[0]["commands"], assistant.COMMANDS)
+        from home.management.commands import home_bot_door
+
+        self.assertEqual(self.fake.sent("setMyDescription")[0]["description"], home_bot_door.DESCRIPTION)
+        self.assertLessEqual(len(home_bot_door.DESCRIPTION), 512)
+        self.assertLessEqual(len(home_bot_door.SHORT_DESCRIPTION), 120)
         self.assertEqual([payload["chat_id"] for payload in self.fake.sent()], [222])
         self.assertEqual(len(self.fake.sent("deleteMessage")), 1)
         self.assertIn("removed for 1 of 1", out.getvalue())
