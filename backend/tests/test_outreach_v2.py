@@ -578,3 +578,22 @@ class Audit20261201SeekerTests(V2Case):
         self.assertTrue(set(monthly) <= set(fits))
         self.assertTrue(text.startswith(f"{templates.fa_number(len(fits))} تا "), text)
         self.assertNotIn("۴۲۸", text)
+
+
+@override_settings(OUTREACH_V2="replies,value_card")
+class Audit20261201TownTests(V2Case):
+    """Audit 2026-12-01 20:27, conv 113 T694-T696: «این یونیت تو تورنتو نیست، کزویک هست» got «محله‌ی کزویک ... ثبت\n    کردم», two «ممنون» and a line ending on a colon with its link in the next message."""
+
+    def test_wrong_town_is_owned_on_line_one_once(self) -> None:
+        self.message.text = "سلام وقت بخیر\nآگهی آپارتمان‌تون تو برلین رو رایگان گذاشتیم تو چمدون.\nمن نیلوفرم از چمدون. هنوز موجوده؟"
+        self.message.save()
+        text = self.reply("این یونیت تو برلین نیست، پوتسدام هست", intent="field", field="area", value="پوتسدام")
+        self.assertTrue(text.startswith("حق با شماست، ببخشید؛ آگهی‌تون رو به اسم پوتسدام ثبت کردم."), text)
+        self.assertNotIn("محله", text)
+        self.assertLessEqual(text.count("ممنون"), 1)
+        self.assertFalse(text.rstrip().endswith((":", "：")), text)
+        self.ad.refresh_from_db()
+        self.assertTrue(self.ad.area.lower().startswith("potsdam"), self.ad.area)
+
+    def test_one_thanks_and_no_dangling_colon(self) -> None:
+        self.assertEqual(v2.one_thanks("ممنون، ثبت شد.\nممنون، آگهی‌تون الان کامل شد:"), "ممنون، ثبت شد.\nآگهی‌تون الان کامل شد:")

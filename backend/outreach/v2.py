@@ -444,6 +444,48 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     return agent.act(conversation, decision, chat.now)
 
 
+def town_fix(chat: Chat, text: str) -> str:
+    """They say the ad is in another town than our first message said («این یونیت تو تورنتو نیست، کزویک هست»): line 1
+    owns our mistake and says where it is now (rules 6, 32, 42); the «محله‌ی X» save line goes, a town is no محله."""
+    from outreach import completion
+    from outreach.housing import town_of
+
+    own, first = chat.own, chat.first
+    if own is None or first is None:
+        return text
+    named = agent._towns_in(chat.burst, own.city)
+    if len(named) != 1:
+        return text
+    latin, fa = named[0]
+    said = agent._towns_in(first.text, own.city)
+    metro = city_fa(first.city) if first.city else ""
+    if (said and said[0][1] == fa) or (not said and not (metro and f"تو {metro}" in (first.text or ""))):
+        return text
+    if any(f"به اسم {fa}" in item for item in chat.texts):
+        return text
+    if town_of(own) != fa:
+        completion.apply_values(chat.conversation, own.pk, {"area": latin.title()}, by="agent")
+        own.refresh_from_db()
+        if town_of(own) != fa:
+            tell_mohammad(f"FYI #c{chat.conversation.pk}: گفتن آگهی تو {fa}ه؛ نتونستم شهرش رو درست کنم.")
+            return text
+    kept = [line for line in text.split("\n") if line.strip() and "محله‌ی" not in line and "ممنون" not in line]
+    return join(f"حق با شماست{chat.jan()}، ببخشید؛ آگهی‌تون رو به اسم {fa} ثبت کردم.", *kept)
+
+
+def one_thanks(text: str) -> str:
+    """One «ممنون» per message (rule 103): later lines lose their leading thanks."""
+    lines, seen = [], False
+    for line in text.split("\n"):
+        if seen:
+            line = agent.THANKS_LEAD.sub("", line, count=1)
+        if "ممنون" in line:
+            seen = True
+        if line.strip():
+            lines.append(line)
+    return "\n".join(lines)
+
+
 def unsaid(chat: Chat, text: str, *, bare: bool = False) -> str:
     """The lines not said in this chat yet; a link line may come again when they asked for it (bare) or something new
     goes with it. "" when nothing new is left."""
@@ -664,6 +706,9 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
         return None
     if chat.no_links() and not detail.get("bare"):
         text = "\n".join(line for line in text.split("\n") if not guard.URL.search(line)).strip() or text
+    if not chat.seeker and action not in {"stop", "remove", "rented", "bare_link"}:
+        text = town_fix(chat, text)
+    text = one_thanks(text)
     said_before = text
     text = unsaid(chat, text, bare=bool(detail.get("bare")))
     if not text and (action in {"set_alert", "area"} or agent.asks(chat.burst)):
@@ -685,6 +730,8 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
         if card is not None and guard.URL.search(text) and len(text.split("\n")) > 1:
             # One call to action: the link moves to the card that follows (R2).
             text = "\n".join(line for line in text.split("\n") if not guard.URL.search(line))
+            # A lead-in that pointed at the link now ends the sentence (rule 128: never a dangling colon).
+            text = re.sub(r"[:：]\s*$", ".", text.strip())
     try:
         text = guard.check(text, earlier=agent._sent_texts(conversation), bare_url=bool(detail.get("bare")))
     except guard.Blocked as exc:
