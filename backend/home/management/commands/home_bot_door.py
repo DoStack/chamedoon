@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from home import assistant, bot
 from home.models import HomeChatState
 
-MENU_TEXT = "باز کردن چمدون"
+MENU_TEXT = "آگهی‌های خونه"
 
 
 class Command(BaseCommand):

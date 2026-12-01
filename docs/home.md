@@ -153,6 +153,37 @@ One BotFather step is needed: for `@chamedoon_home_bot` set the main Mini App UR
 
 The filter sheet also has a **text search** (area, city, summary and the original text), a **neighbourhood** box with the most common areas of the chosen city as chips (with counts), a **price range** (min and max monthly rent), and a **term** choice: lease, sublet (a fixed end date or a sublet post) or short stay (a short-stay post or a weekly or nightly price). Under the toolbar, **🔔 گوش به زنگ** opens the housing bot's alert setup with the current filters (see below).
 
+## Housing bot conversation: buttons first (2026-12)
+
+`home/assistant.py`. Every step offers inline buttons, typing still works (the model reads it), and there is no
+persistent reply keyboard: people keep their own keyboard. Casual spoken Persian, short messages.
+
+- `/start`: the welcome card (`miniapp/static/miniapp/bot/welcome.jpg`, source `docs/bot/welcome-card.html`) with
+  «🔎 دنبال خونه‌ام», «🏠 خونه/اتاق دارم» and «📱 آگهی‌های <city> رو ببینم». A person not seen since 2026-11-08 first
+  loses the first bot's keyboard (a silent message, deleted).
+- Looking: city (buttons, «🌍 شهرم اینجا نیست» → waitlist `HomeCityWaitlist`), type, budget, one question at a time,
+  then the results with «📱 دیدن هر N آگهی با عکس» (`home_q<id>`), «🔔 آره، خبرم کن», «🔄 یه جستجوی دیگه». A city
+  we do not have is never mapped to a nearby one.
+- «دنبال خونه» never enters the post flow: a post-like reading without ad words asks «دنبال خونه می‌گردید، یا آگهی
+  دارید؟» with buttons and keeps what was said.
+- Having a place: «➕ ثبت آگهی با عکس» (Mini App `/post`) or «✍️ همین‌جا می‌نویسم». A pasted ad skips the questions;
+  missing city and type are buttons, price is typed. Join gate: channel button + «✅ عضو شدم» that asks Telegram
+  (typed «عضو شدم» does the same). Photos: «🚫 عکس ندارم», «✅ همینا بسه». Preview: «✅ آره، بفرست», «❌ بی‌خیال».
+  A post-like message within 30 minutes of a post asks to edit that post instead of starting a new one.
+- `/start support` (the Mini App's support link) or «💬 سؤال دارم»: the next message becomes a `SupportTicket`.
+- Off-topic, stickers or voice: a short answer with the menu buttons. Service messages (Mini App write access) get
+  no answer.
+- `/start alert_home_<cc>_<city>`: the button alert setup below.
+
+**Measuring.** Every screen is a `HomeBotMessage` with its own `kind` (`welcome`, `ask_city`, `ask_type`,
+`ask_budget`, `results`, `results_none`, `alert_saved`, `own_choice`, `post_ask`, `gate`, `gate_ok`, `gate_no`,
+`photos`, `preview`, `posted`, `offtopic`, `howto`, `not_text`, `waitlist`, `support`, `support_ok`, `role`,
+`post_guard`…); every tap is an inbound `button` row and PostHog `bot_tap` (`button`, digits as `#`). Mini App buttons
+carry `_src-bot-<screen>` (`bot-start`, `bot-res`, `bot-post`, `bot-alert`, `bot-howto`…), so `home_homeentry.source`
+says which screen sent the person. `python manage.py bot_ux_report [--days 7 | --since … --until …] [--json]` prints
+the numbers next to the frozen baseline of 2026-11-08..30 and the goals (start-only under 30 %, gate passed on first
+try over 70 %, no seeker in the post flow…).
+
 ## Alerts («گوش به زنگ») in the housing bot
 
 The housing bot answers in Persian, in the «شما» voice, with no Mini App needed. Housing and courier stay separate bots.
