@@ -141,20 +141,45 @@ class CourierCase(TestCase):
 
 
 class StartAndStepsTests(CourierCase):
-    def test_start_sends_one_line_and_the_two_roles_with_the_five_button_keyboard(self) -> None:
+    def test_start_is_one_welcome_with_inline_buttons_and_no_persistent_keyboard(self) -> None:
         actions = flow.handle_update(message("/start"))
-        hello, question = screens(actions)
+        (hello,) = screens(actions)
         self.assertIn("چمدون باربری", hello["text"])
         self.assertIn("رایگان، بدون کمیسیون", hello["text"])
-        keyboard = [button["text"] for row in hello["reply_markup"]["keyboard"] for button in row]
-        self.assertEqual(
-            keyboard,
-            ["📦 بسته دارم", "🧳 مسافرم", "🔔 گوش به زنگ مسیر", "📋 درخواست‌ها و سفرهای من", "❓ راهنما و ممنوعه‌ها"],
-        )
-        self.assertIn("بسته دارید یا مسافرید؟", question["text"])
-        self.assertEqual(labels(question), ["📦 بسته دارم، دنبال مسافرم", "🧳 مسافرم، جا دارم"])
+        self.assertIn("بسته دارید یا مسافرید؟", hello["text"])
+        self.assertNotIn("keyboard", hello["reply_markup"])
+        self.assertEqual(labels(hello)[:2], ["📦 بسته دارم، دنبال مسافرم", "🧳 مسافرم، جا دارم"])
+        self.assertIn("📋 درخواست‌های من", labels(hello))
+        self.assertIn("💬 سؤال دارم", labels(hello))
         self.assertNotIn("Send Package", str(actions))
-        self.assertNotIn("Cancel", str(actions))
+        # A returning person loses the old keyboard first; the menu buttons do what it did.
+        again = flow.handle_update(message("/start"))
+        self.assertEqual(screens(again)[0]["reply_markup"], {"remove_keyboard": True})
+        self.assertIn("درخواست‌ها و سفرهای شما", last(self.run_flow(tap("cr:mn"))).get("text", ""))
+        self.assertIn("گوش به زنگ مسیر", last(self.run_flow(tap("cr:as")))["text"])
+        self.assertIn("راهنما", last(self.run_flow(tap("cr:hp")))["text"])
+
+    @override_settings(TELEGRAM_MINI_APP_URL="https://chamedoon.example/app")
+    def test_the_welcome_is_a_card(self) -> None:
+        (card,) = [action["payload"] for action in flow.handle_update(message("/start")) if action["method"] == "sendPhoto"]
+        self.assertEqual(card["photo"], "https://chamedoon.example/static/miniapp/bot/courier-welcome.jpg")
+        self.assertIn("بسته دارید یا مسافرید؟", card["caption"])
+
+    def test_support_link_takes_one_message_as_a_ticket(self) -> None:
+        from support.models import SupportTicket
+
+        self.assertIn("سؤال یا مشکلی", last(flow.handle_update(message("/start support")))["text"])
+        reply = last(flow.handle_update(message("بسته‌ام نرسید")))
+        self.assertIn("شماره‌ی پیگیری", reply["text"])
+        self.assertEqual(SupportTicket.objects.get().subject, "OTHER")
+
+    def test_service_messages_get_no_answer(self) -> None:
+        service = message("")
+        service["message"]["write_access_allowed"] = {"web_app_name": "app"}
+        self.assertEqual(flow.handle_update(service), [])
+        sticker = message("")
+        sticker["message"]["sticker"] = {"file_id": "s"}
+        self.assertIn("فقط متن", last(flow.handle_update(sticker))["text"])
 
     def test_steps_edit_one_message_and_number_the_four_steps(self) -> None:
         role = self.run_flow(tap("cr:r:D"))
@@ -212,7 +237,7 @@ class CreateRequestTests(CourierCase):
         noted = last(flow.handle_update(message("دو جلد کتاب")))
         self.assertIn("✅ توضیح: دو جلد کتاب", noted["text"])
         confirm = last(self.run_flow(tap("cr:w:3")))
-        self.assertIn("همه چیز درسته؟", confirm["text"])
+        self.assertIn("همه‌چی درسته؟", confirm["text"])
         self.assertIn("✅ ۱ تا ۳ کیلو", confirm["text"])
         self.run_flow(tap("cr:ok"))
         item = ItemRequest.objects.get(user=self.sara())
@@ -233,7 +258,7 @@ class CreateRequestTests(CourierCase):
     def test_typed_exact_date_in_persian_digits(self) -> None:
         self.run_flow(tap("cr:r:D"), tap("cr:rt:0"))
         asked = last(self.run_flow(tap("cr:m:x")))
-        self.assertIn("تاریخ را بنویسید", asked["text"])
+        self.assertIn("تاریخ رو بنویسید", asked["text"])
         self.assertIn("این تاریخ را نفهمیدم", last(flow.handle_update(message("فردا شب")))["text"])
         wanted = today() + timedelta(days=9)
         size = last(flow.handle_update(message(texts.fa(wanted.isoformat()))))
@@ -759,7 +784,7 @@ class TransportTests(CourierCase):
             "/api/bot/courier/update/", message("/start"), content_type="application/json", HTTP_X_BOT_SECRET=BOT_SECRET
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([action["method"] for action in response.json()["actions"]], ["sendMessage", "sendMessage"])
+        self.assertEqual([action["method"] for action in response.json()["actions"]], ["sendMessage"])
 
     def test_webhook_chat_is_off_by_default(self) -> None:
         with patch("notifications.telegram.call_telegram_api", return_value=OK) as mocked:
@@ -775,7 +800,7 @@ class TransportTests(CourierCase):
             self.client.post("/api/telegram/webhook/", message("/start"), content_type="application/json", HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN=HOOK_SECRET)
             self.client.post("/api/telegram/webhook/", tap("cr:r:S"), content_type="application/json", HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN=HOOK_SECRET)
         methods = [call.args[0] for call in mocked.call_args_list]
-        self.assertEqual(methods, ["sendMessage", "sendMessage", "answerCallbackQuery", "editMessageText"])
+        self.assertEqual(methods, ["sendMessage", "answerCallbackQuery", "editMessageText"])
 
     def test_execute_sends_a_new_message_when_an_edit_fails(self) -> None:
         def fake(method, payload):
