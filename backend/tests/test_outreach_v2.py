@@ -369,6 +369,17 @@ class BuilderCapTests(HousingOutreachTestCase):
         OutreachMessage.objects.create(kind=OutreachKind.P1, recipient_username="q1", token="q1", status=OutreachStatus.QUEUED, text="x")
         self.assertEqual(housing.build_room(timezone.now()), 5)
 
+    def test_old_or_switched_off_queued_rows_hold_no_room(self) -> None:
+        OutreachAccount.objects.create(name="monis", first_daily_cap=1, fresh_hours=72)
+        OutreachAccount.objects.create(name="sara", first_daily_cap=1)
+        old = timezone.now() - timedelta(days=20)
+        for number in range(5):
+            OutreachMessage.objects.create(kind=OutreachKind.P1, recipient_username=f"old{number}", token=f"old{number}", status=OutreachStatus.QUEUED, text="x", source_at=old)
+        OutreachMessage.objects.create(kind=OutreachKind.C1, recipient_username="c1", token="c1x", status=OutreachStatus.QUEUED, text="x", source_at=timezone.now())
+        self.assertEqual(housing.build_room(timezone.now()), 4)
+        OutreachMessage.objects.create(kind=OutreachKind.S1B, recipient_username="new", token="new1", status=OutreachStatus.QUEUED, text="x", source_at=timezone.now() - timedelta(days=5))
+        self.assertEqual(housing.build_room(timezone.now()), 3)
+
     def test_nothing_is_built_when_the_queue_is_full(self) -> None:
         OutreachAccount.objects.create(name="monis", first_daily_cap=1)
         for number in range(2):

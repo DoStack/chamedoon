@@ -689,10 +689,24 @@ def build_room(now: datetime) -> int:
     messages already queued. Stale rows were 53% of all built (review §1.1)."""
     from outreach.models import FIRST_CONTACT_KINDS
 
-    accounts = OutreachAccount.objects.filter(enabled=True, session_ok=True).exclude(paused_until__gt=now)
+    accounts = list(OutreachAccount.objects.filter(enabled=True, session_ok=True).exclude(paused_until__gt=now))
     caps = sum(account.first_daily_cap if account.first_daily_cap is not None else conf.account_daily_limit(account) for account in accounts)
-    queued = OutreachMessage.objects.filter(status=OutreachStatus.QUEUED, kind__in=FIRST_CONTACT_KINDS).count()
-    return max(0, 2 * caps - queued)
+    return max(0, 2 * caps - sendable_queued(now, accounts))
+
+
+def sendable_queued(now: datetime, accounts: list[OutreachAccount]) -> int:
+    """QUEUED first messages some account can still send: a kind that is on, and a post young enough for the most
+    lenient account (its fresh_hours, else max_post_age). Rows past that go stale at claim and never hold room."""
+    from datetime import timedelta as _delta
+
+    from outreach.models import FIRST_CONTACT_KINDS
+
+    limit = conf.max_post_age()
+    windows = [_delta(hours=account.fresh_hours) if account.fresh_hours else limit for account in accounts] or [limit]
+    window = min(max(windows), limit)
+    kinds = [kind for kind in FIRST_CONTACT_KINDS if kind in conf.enabled_kinds()]
+    rows = OutreachMessage.objects.filter(status=OutreachStatus.QUEUED, kind__in=kinds)
+    return rows.filter(Q(source_at__isnull=True) | Q(source_at__gte=now - window)).count()
 
 
 def build_housing_queue(result, seen: set[str], *, now: datetime, dry_run: bool, limit: int | None = None) -> None:
