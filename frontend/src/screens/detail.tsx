@@ -1,5 +1,5 @@
 import { Banknote, CalendarDays, CalendarRange, CircleOff, CircleAlert, Clock, FileCheck, House, ImageOff, MapPin, Pencil, Receipt, RefreshCw, Ruler, SearchX, Sofa, User, BedDouble, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { Card as CardData, DeepLink, Listing, OwnerStats } from '@/api/types'
 import { showToast } from '@/components/app-toast'
@@ -29,6 +29,8 @@ import { useDragScrollOn } from '@/lib/use-drag-scroll'
 import { cn } from '@/lib/utils'
 import { ContactFlow, useContactFlow } from './contact'
 import { ShareButton } from './share'
+
+const PriceCheck = lazy(() => import('@/components/price-check'))
 
 const CLOSED_TEXT: Record<NonNullable<Listing['closed_reason']>, string> = {
   owner: 'این آگهی بسته شد. آگهی‌دهنده خبر داد.',
@@ -525,6 +527,11 @@ function ActiveView({ listing, flow, isOwner, stats, inReview, onBack }: { listi
         }
       >
         <DetailTop listing={listing} />
+        {isOwner || !listing.price_check ? null : (
+          <Suspense fallback={null}>
+            <PriceCheck listing={listing} />
+          </Suspense>
+        )}
         <h1 className="m-0 truncate text-lg leading-7 font-extrabold" data-testid="detail-title">
           {roomsLabel(listing)} · {modeLabel(listing) || 'بلندمدت'}
         </h1>

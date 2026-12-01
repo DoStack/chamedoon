@@ -202,6 +202,7 @@ class HomeSettings(models.Model):
     qa_user_ids = models.TextField(blank=True, help_text="Telegram user ids that get every Mini App feature, the map and smart search while they are off for everyone else, one per line or comma separated. Sent only in their own sign-in answer; /public/meta/ does not change. Courier has its own allowlist in Courier settings.")
     post_daily_cap = models.PositiveSmallIntegerField(default=5, help_text="New posts per person per day from the new Mini App (1 to 50).")
     parse_daily_cap = models.PositiveSmallIntegerField(default=10, help_text="AI readings of a pasted post per person per day (1 to 50).")
+    price_calibration = models.JSONField(null=True, blank=True, editable=False, help_text="«سنجش قیمت» cut points, rebuilt daily by home.pricing.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -482,6 +483,7 @@ class HomeListing(models.Model):
     review_note = models.CharField(max_length=255, blank=True)
     status = models.CharField(max_length=16, choices=ListingStatus.choices, default=ListingStatus.ACTIVE, db_index=True)
     canonical = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="duplicates")
+    price_eval = models.JSONField(null=True, blank=True, editable=False, help_text="«سنجش قیمت» verdict from home.pricing. Null: no fair comparison.")
     dedup_key = models.CharField(max_length=40, blank=True, db_index=True)
     channel = models.ForeignKey(HomeChannel, null=True, blank=True, on_delete=models.SET_NULL, related_name="listings")
     channel_message_id = models.BigIntegerField(null=True, blank=True)

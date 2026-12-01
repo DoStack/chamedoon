@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import type { Card as CardData } from '@/api/types'
 import { BookmarkButton } from '@/components/bookmark'
 import { OwnerVerifiedBadge } from '@/components/owner-stats'
+import { CardPriceTag } from '@/components/price-tag'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -119,7 +120,10 @@ export function ListingCard({ card, closed, action, from = 'feed' }: { card: Car
             ) : null}
           </Photo>
           <div className="flex min-w-0 flex-col gap-1 px-4 pt-3 pb-4">
-            <Price card={card} />
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <Price card={card} />
+              {closed ? null : <CardPriceTag card={card} />}
+            </div>
             <div className="truncate text-sm font-bold">{cardTitle(card)}</div>
             <Place text={cardPlace(card)} />
             {mode || agent || verified ? (
