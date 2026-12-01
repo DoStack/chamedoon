@@ -13,6 +13,20 @@ from home.models import HomeChannel
 from pulse import promo, views
 
 
+def _templates():
+    from copy import deepcopy
+    from pathlib import Path
+
+    from django.conf import settings
+
+    engines = deepcopy(settings.TEMPLATES)
+    engines[0]["DIRS"] = [*engines[0].get("DIRS", []), Path(__file__).resolve().parent.parent / "pulse" / "templates"]
+    return engines
+
+
+PAGE = {"PULSE_ADMIN_ORIGIN": "https://admin.example"}
+
+
 def staff_get(path):
     request = RequestFactory().get(path)
     request.user = SimpleNamespace(is_authenticated=True, is_active=True, is_staff=True, get_username=lambda: "m")
@@ -86,8 +100,12 @@ class PromoTests(TestCase):
         self.assertEqual(totals["follows"]["گروه‌ها"], 3)
         self.assertEqual(v["series"][0]["name"], "گروه‌ها")
 
-    @override_settings(PULSE_ADMIN_ORIGIN="https://admin.example")
+    @override_settings(**PAGE)
     def test_page_renders_in_persian(self):
+        with override_settings(TEMPLATES=_templates()):
+            self._persian()
+
+    def _persian(self):
         response = views.promo(staff_get(f"/admin/pulse/promo/?r=7&city={self.channel.pk}"))
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
@@ -95,10 +113,11 @@ class PromoTests(TestCase):
         self.assertIn("@iranian_hamburg", body)
         self.assertIn("تخمین", body)
 
-    @override_settings(PULSE_ADMIN_ORIGIN="https://admin.example")
+    @override_settings(**PAGE)
     def test_page_renders_empty(self):
         ForwardLog.objects.all().delete()
-        response = views.promo(staff_get("/admin/pulse/promo/?from=2026-11-01&to=2026-11-02"))
+        with override_settings(TEMPLATES=_templates()):
+            response = views.promo(staff_get("/admin/pulse/promo/?from=2026-11-01&to=2026-11-02"))
         self.assertEqual(response.status_code, 200)
         self.assertIn("فورواردی", response.content.decode())
 
