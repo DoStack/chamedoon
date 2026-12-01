@@ -1249,7 +1249,16 @@ def note_open(src: str, user, now: datetime | None = None) -> OutreachMessage | 
         message.opened_by = user
         message.member_at = message.member_at or now
         message.save(update_fields=["opened_at", "opened_by", "member_at", "updated_at"])
-        capture_user("outreach_opened", user, source="server", side="housing", properties={"message_id": message.pk, "kind": message.kind, "variant": message.variant, "city": message.city, "account": message.account.name if message.account else ""})
+        from outreach.attribution import props_for
+
+        capture_user(
+            "outreach_opened",
+            user,
+            source="server",
+            side="housing",
+            properties={"message_id": message.pk, "kind": message.kind, "variant": message.variant, "city": message.city, "account": message.account.name if message.account else ""},
+            person=props_for(user.telegram_user_id) or None,
+        )
     if message.city:
         # A city chosen earlier stays: the link wins this visit only.
         prefs, _created = HomeUserPrefs.objects.get_or_create(user=user)
@@ -1291,8 +1300,11 @@ def landing(src: str, user) -> dict:
     empty = {"is_recipient": False, "kind": "", "listing_id": None, "country": "", "city": "", "alert": None, "bot_url": home_conf.bot_start_link(""), "ask_write_access": False}
     token = token_of(src)
     message = OutreachMessage.objects.select_related("listing", "listing__post").filter(token=token).first() if token else None
-    if message is None or not same_person(message, user):
+    if message is None:
         return empty
+    if not same_person(message, user):
+        # A forwarded outreach link: still an outreach start (source `o`), but it marks nobody's DM.
+        return {**empty, "bot_url": home_conf.bot_start_link(f"o{message.token}")}
     out = {
         **empty,
         "is_recipient": True,

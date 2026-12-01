@@ -6,7 +6,9 @@
     <title>چمدون</title>
     <link rel="icon" href="data:," />
     <link rel="preload" href="/src/assets/fonts/vazirmatn-arabic-wght400-800.woff2" as="font" type="font/woff2" crossorigin />
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- crossorigin: telegram.org answers with Access-Control-Allow-Origin: *, so an error inside a Telegram callback keeps
+         its message and stack instead of «Script error.». -->
+    <script src="https://telegram.org/js/telegram-web-app.js" crossorigin="anonymous"></script>
     <style>
       /* First paint, before the app loads: the logo, the product and the bot. screens/splash.tsx keeps the same frame during boot. */
       html { background: #FAFAF8; }

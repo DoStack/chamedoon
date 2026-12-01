@@ -219,8 +219,8 @@ def mini_app_link(listing_id: int | None = None, *, start: str = "") -> str:
 
 
 def bot_start_link(start: str) -> str:
-    """A chat with the housing bot that opens with /start <start>."""
-    return f"https://t.me/{bot_username()}?start={start}"
+    """A chat with the housing bot that opens with /start <start>. No payload: the plain chat, never an empty `start=`."""
+    return f"https://t.me/{bot_username()}?start={start}" if start else f"https://t.me/{bot_username()}"
 
 
 def publish_batch() -> int:

@@ -1,6 +1,6 @@
 import type { ServerCode } from '@/api/codes.gen'
 import type { Exchange, GateChannel, JoinChat, Prefs } from '@/api/types'
-import { identifyTelemetry, report } from './report'
+import { identifyTelemetry, report, track } from './report'
 import { getWebApp } from './telegram'
 import { csrfToken, isWeb, requestLogin, setWebUser, webSession, webUser } from './web'
 
@@ -78,8 +78,27 @@ function readRetryAfter(response: Response) {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined
 }
 
+// The route of an API path for telemetry: no query, ids and tokens become placeholders (`/api/v1/home/listings/:id/`).
+export function apiRoute(path: string) {
+  const pathname = path.split(/[?#]/)[0]
+  return pathname
+    .split('/')
+    .map((part) => (/^\d+$/.test(part) ? ':id' : part.length >= 12 && /\d/.test(part) && /^[\w-]+$/.test(part) ? ':token' : part))
+    .join('/')
+    .slice(0, 120)
+}
+
+// Every failed API call, with its route and status only: never a body, a query or a header. Aborts are not failures.
+async function request<T>(path: string, init: ApiInit): Promise<ApiResult<T>> {
+  const result = await call<T>(path, init)
+  if (!result.ok && result.code !== 'aborted') {
+    track('api_request_failed', { path: apiRoute(path), method: (init.method ?? 'GET').toUpperCase(), status: result.status ?? 0, code: result.code })
+  }
+  return result
+}
+
 // Never rejects: every outcome of the call comes back as a value. `detail` goes to the log only.
-async function request<T>(path: string, { timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...init }: ApiInit): Promise<ApiResult<T>> {
+async function call<T>(path: string, { timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...init }: ApiInit): Promise<ApiResult<T>> {
   const controller = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {
