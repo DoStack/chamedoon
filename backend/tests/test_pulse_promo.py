@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 
 from django.core.cache import cache
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
 from adminyar import forwards
@@ -86,6 +86,7 @@ class PromoTests(TestCase):
         self.assertEqual(totals["follows"]["گروه‌ها"], 3)
         self.assertEqual(v["series"][0]["name"], "گروه‌ها")
 
+    @override_settings(PULSE_ADMIN_ORIGIN="https://admin.example")
     def test_page_renders_in_persian(self):
         response = views.promo(staff_get(f"/admin/pulse/promo/?r=7&city={self.channel.pk}"))
         self.assertEqual(response.status_code, 200)
@@ -94,6 +95,7 @@ class PromoTests(TestCase):
         self.assertIn("@iranian_hamburg", body)
         self.assertIn("تخمین", body)
 
+    @override_settings(PULSE_ADMIN_ORIGIN="https://admin.example")
     def test_page_renders_empty(self):
         ForwardLog.objects.all().delete()
         response = views.promo(staff_get("/admin/pulse/promo/?from=2026-11-01&to=2026-11-02"))
