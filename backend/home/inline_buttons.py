@@ -369,27 +369,35 @@ def eligible(conversation) -> bool:
     return conversation.turns.filter(direction=TurnDirection.IN).exists()
 
 
-def send_second_message_inline(conversation, *, roll=random.random, plan: tuple | None = None) -> bool:
-    """The adapter outreach v2's `send_second_message` calls before its plain link.
+def choose_inline(conversation, *, roll=random.random, plan: tuple | None = None) -> tuple | None:
+    """Decide, queue nothing: the card plan when this conversation's second message is a glass-button card, else None.
 
-    True: a card was queued (or already is), the caller sends no plain link. False: send the plain message as before.
-    The variant is drawn only for a conversation that could get a card, so both arms hold the same kind of people.
-    `plan` is v2's own pick, (kind, listing, listing ids), so both arms show the same listings; else card_plan decides.
+    The variant is drawn (once, stored) only for a conversation that could get a card, so both arms hold the same
+    kind of people. `plan` is v2's own pick, (kind, listing, listing ids), so both arms show the same listings.
+    The caller queues the card with `queue_card` only once its reply is on its way (a blocked reply sends no card).
     """
     from outreach.models import InlineCardStatus, OutreachInlineCard
 
     if not enabled() or not _key() or not eligible(conversation):
-        return False
-    existing = OutreachInlineCard.objects.filter(conversation=conversation).exclude(status=InlineCardStatus.FAILED).exists()
-    if existing:
-        return True
+        return None
     if conversation.inline_variant == PLAIN:
-        return False
+        return None
     plan = plan if plan is not None and plan[2] else card_plan(conversation)
     if plan is None:
-        return False
+        return None
+    if OutreachInlineCard.objects.filter(conversation=conversation).exclude(status=InlineCardStatus.FAILED).exists():
+        return plan  # already queued or sent: no plain card either; queue_card adds nothing
     if assign_variant(conversation, roll=roll) != INLINE:
-        return False
+        return None
+    return plan
+
+
+def queue_card(conversation, plan: tuple) -> bool:
+    """Queue the card of `choose_inline` (one per conversation). True when one is queued or already went."""
+    from outreach.models import InlineCardStatus, OutreachInlineCard
+
+    if OutreachInlineCard.objects.filter(conversation=conversation).exclude(status=InlineCardStatus.FAILED).exists():
+        return True
     kind, listing, listing_ids = plan
     for _ in range(3):
         try:
@@ -400,6 +408,12 @@ def send_second_message_inline(conversation, *, roll=random.random, plan: tuple 
         except IntegrityError:  # a token clash: draw again
             continue
     return False
+
+
+def send_second_message_inline(conversation, *, roll=random.random, plan: tuple | None = None) -> bool:
+    """Decide and queue in one call. True: a card is queued (or already is), send no plain link. False: plain as before."""
+    chosen = choose_inline(conversation, roll=roll, plan=plan)
+    return bool(chosen) and queue_card(conversation, chosen)
 
 
 # ---------------------------------------------------------------------------

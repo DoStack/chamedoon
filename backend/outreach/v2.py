@@ -609,7 +609,9 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
     out = OutreachTurn.objects.create(
         conversation=conversation, direction=TurnDirection.OUT, text=text, status=TurnStatus.ANSWERING, claimed_at=now, action=action, action_detail={"v2": True}
     )
-    if card is not None and conversation.state == ConversationState.OPEN and not card.get("inline"):
+    if card is not None and card.get("inline") and conversation.state == ConversationState.OPEN:
+        _queue_inline(conversation, card["plan"])  # only now: a reply the guard blocked never gets a card behind it
+    elif card is not None and conversation.state == ConversationState.OPEN:
         OutreachTurn.objects.create(
             conversation=conversation,
             direction=TurnDirection.OUT,
@@ -645,8 +647,9 @@ def send_second_message(conversation: OutreachConversation, *, listings: list[Ho
             return None
         from outreach import completion
 
-        if _inline_card(conversation, "poster", own, [own.pk]):
-            return {"text": "", "inline": True}
+        plan = _inline_card(conversation, "poster", own, [own.pk])
+        if plan is not None:
+            return {"text": "", "inline": True, "plan": plan}
         link = completion.view_link(own, first.token)
         urls = photo_urls(own)
         text = f"آگهی‌تون تو چمدون این شکلی دیده می‌شه: {link}"
@@ -661,8 +664,9 @@ def send_second_message(conversation: OutreachConversation, *, listings: list[Ho
     top = provable_matches(alert, limit=3)
     if not top:
         return None
-    if _inline_card(conversation, "seeker", wanted, [item.pk for item in top]):
-        return {"text": "", "inline": True}
+    plan = _inline_card(conversation, "seeker", wanted, [item.pk for item in top])
+    if plan is not None:
+        return {"text": "", "inline": True, "plan": plan}
     budget = int(alert.max_price)
     kind = (alert.property_types or [""])[0] if len(alert.property_types or []) == 1 else ""
     link = agent._feed_link(conversation, band=(0, budget), kind=kind)
@@ -671,17 +675,29 @@ def send_second_message(conversation: OutreachConversation, *, listings: list[Ho
     return {"text": text, "photo_url": urls[0]} if urls else {"text": text, "preview": True, "invert_media": True}
 
 
-def _inline_card(conversation: OutreachConversation, kind: str, listing: HomeListing, listing_ids: list[int]) -> bool:
-    """The A/B of the card (home/inline_buttons.py): True when a «glass button» card was queued instead of this plain one.
+def _inline_card(conversation: OutreachConversation, kind: str, listing: HomeListing, listing_ids: list[int]) -> tuple | None:
+    """The A/B of the card (home/inline_buttons.py): the card plan when a «glass button» card replaces this plain one.
 
-    Off (`inline_buttons_enabled`), the plain arm, or any error: False, and the plain card goes as before.
+    Nothing is queued here: reply() queues it after its own reply turn exists. Off (`inline_buttons_enabled`), the
+    plain arm, or any error: None, and the plain card goes as before.
     """
     try:
-        from home.inline_buttons import send_second_message_inline
+        from home.inline_buttons import choose_inline
 
-        return send_second_message_inline(conversation, plan=(kind, listing, listing_ids))
+        return choose_inline(conversation, plan=(kind, listing, listing_ids))
     except Exception:  # noqa: BLE001 - the plain card is the fallback, never no card
         import logging
 
+        logging.getLogger(__name__).exception("inline card not chosen")
+        return None
+
+
+def _queue_inline(conversation: OutreachConversation, plan: tuple) -> None:
+    try:
+        from home.inline_buttons import queue_card
+
+        queue_card(conversation, plan)
+    except Exception:  # noqa: BLE001 - a lost card never breaks the reply
+        import logging
+
         logging.getLogger(__name__).exception("inline card not queued")
-        return False

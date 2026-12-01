@@ -510,6 +510,18 @@ class InlineValueCardTests(V2Case):
         self.assertFalse(OutreachTurn.objects.filter(action="value_card").exists())
         self.assertIsNone(agent.next_reply("niloofar"))
 
+    def test_a_blocked_reply_queues_no_card(self) -> None:
+        from unittest.mock import patch
+
+        from outreach import guard
+        from outreach.models import OutreachInlineCard
+
+        self.switch(100)
+        with patch("outreach.guard.check", side_effect=guard.Blocked("duplicate")), patch("outreach.agent._said_again", return_value=None):
+            self.reply("بله موجوده", intent="available")
+        self.assertFalse(OutreachInlineCard.objects.exists())
+        self.assertFalse(OutreachTurn.objects.filter(action="value_card").exists())
+
     def test_plain_arm_keeps_the_plain_card(self) -> None:
         from outreach.models import OutreachInlineCard
 
