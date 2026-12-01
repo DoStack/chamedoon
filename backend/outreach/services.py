@@ -526,7 +526,7 @@ def claim_next_message(
             text = message.text
             try:
                 text = current_text(message, now)
-                if rewrite and message.kind in WRITTEN_FIRST:
+                if rewrite and message.kind in WRITTEN_FIRST and not text_locked(message):
                     from outreach import writer
 
                     # The hook says what to say; the model writes it for this person (operating plan v1).
@@ -822,8 +822,16 @@ def current_text(message: OutreachMessage, now: datetime) -> str:
     return no_emoji(_current_text(message, now))
 
 
+def text_locked(message: OutreachMessage) -> bool:
+    """An audit replaced this row's text by hand: it goes word for word, never re-rendered or rewritten (audit
+    2026-12-01 07:20: the fixes for #736-#743 would have been undone by the send-time render)."""
+    return bool((message.extra or {}).get("text_locked"))
+
+
 def _current_text(message: OutreachMessage, now: datetime) -> str:
     """Re-render with today's facts and wording; keeps the stored text if nothing matches."""
+    if text_locked(message):
+        return message.text
     if message.kind != OutreachKind.C1:
         from outreach import courier, followups, housing
 

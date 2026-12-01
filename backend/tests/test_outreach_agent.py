@@ -292,7 +292,7 @@ class LiveRulesTests(AgentTestCase):
             # A bare hello gets the intro alone: no answer to a question nobody asked. An intro that opens the message
             # drops its «راستی،» (audit 2026-11-12 15:20).
             opening = [agent.RASTI.sub("", text, count=1) for text in agent.INTRO_TEXTS.values()]
-            self.assertIn(intro["text"].rsplit("\n", 1)[0], opening)
+            self.assertIn(agent.ungreeted(intro["text"]).rsplit("\n", 1)[0], opening)
             self.assertFalse(intro["text"].startswith("راستی"))
             self.assertTrue(intro["text"].endswith(agent.bot_line(False)))
             agent.reply_sent(intro["turn_id"], ok=True, telegram_message_id=801)
@@ -359,7 +359,7 @@ class LiveRulesTests(AgentTestCase):
         with model_says(intent="available", listing="L1"):
             intro = self.answer(with_intro=True)
             # Their yes is thanked first, then the intro, in one message.
-            self.assertTrue(intro["text"].startswith("ممنون، آگهی‌تون"))
+            self.assertTrue(agent.ungreeted(intro["text"]).startswith("ممنون، آگهی‌تون"))
             self.assertIn(intro["text"].split("\n", 1)[1].rsplit("\n", 1)[0], agent.INTROS["owner"].values())
             self.assertTrue(intro["text"].endswith(agent.bot_line(False)))
             self.assertEqual(OutreachTurn.objects.get(pk=intro["turn_id"]).action_detail["intro"][:2], "HO")
