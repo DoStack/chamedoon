@@ -912,6 +912,12 @@ def _int(raw) -> int | None:
         return None
 
 
+def _fmt_year(dt) -> str:
+    """Dec 1, 2026 14:05 (Toronto)."""
+    dt = dt.astimezone(TZ)
+    return f"{dt:%b} {dt.day}, {dt.year} {dt:%H:%M}"
+
+
 @staff_only
 def promo(request):
     from pulse import promo as p
@@ -926,10 +932,9 @@ def promo(request):
     post_chart, post_rows = p.post_views(days, w.start, w.end, TZ, post_channel)
     feed = p.feed(w.start, w.end, admin_id, channel_id)
     for row in feed:
-        row["local"] = _fmt(row["at"].astimezone(TZ))
-        row["shamsi"] = p.shamsi(row["at"].astimezone(TZ))
+        row["local"] = _fmt_year(row["at"])
     for row in groups:
-        row["last_local"] = _fmt(row["last"].astimezone(TZ)) if row["last"] else ""
+        row["last_local"] = _fmt_year(row["last"]) if row["last"] else ""
     chans = p.channels()
     charts = {
         "fwd-day": p.forwards_by_day(days, w.start, w.end, TZ, admin_id, channel_id),
@@ -946,10 +951,10 @@ def promo(request):
         "opens": round(sum(g["opens"] for g in groups), 1),
     }
     return _render(
-        request, "promo.html", "promo", "Promo · فوروارد و ادمین‌ها", charts,
+        request, "promo.html", "promo", "Promo & admins", charts,
         groups=groups, team=team, feed=feed, totals=totals, src=src_totals, posts=post_rows,
-        chans=[(c.pk, p.place(c), c.username) for c in chans], admins=[(a.pk, a.name or a.telegram_user_id) for a in p.admins()],
+        chans=[(c.pk, p.channel_name(c), c.username) for c in chans], admins=[(a.pk, a.name or a.telegram_user_id) for a in p.admins()],
         sel_admin=admin_id, sel_city=channel_id, post_channel=post_channel,
-        post_channel_name=next((p.place(c) for c in chans if c.pk == post_channel), ""),
+        post_channel_name=next((p.channel_name(c) for c in chans if c.pk == post_channel), ""),
         fake_members=p.FAKE_SPONSOR_MEMBERS, last_forward=p.last_forward_at(),
     )

@@ -15,24 +15,18 @@ from django.db.models import Count, Max
 
 from adminyar import attribution, forwards
 from adminyar.models import AdminRole, AdminUser, AuditLog, ChannelDayStats, ForwardLog, PostViewSnapshot
-from adminyar.posts import J_MONTHS, place
 from home.models import HomeChannel
 from outreach.models import OutreachMessage, OutreachStatus, SentBy
 
 FAKE_SPONSOR_MEMBERS = 2000  # per channel, bought on 2026-11-08 (baseline); Telegram counts them as members
 TOP_POSTS = 6
 FEED_SIZE = 40
-SOURCES_FA = {
-    "Followers": "اعضا", "Groups": "گروه‌ها", "Channels": "کانال‌ها", "Search": "جستجو", "Private chats": "پی‌وی",
-    "PM": "پی‌وی", "Other": "سایر", "URL": "لینک", "Invite links": "لینک دعوت", "Similar channels": "کانال‌های مشابه",
-}
+SOURCE_NAMES = {"PM": "Private chats", "URL": "Links"}  # Telegram graph labels, kept in English
 
 
-def shamsi(dt) -> str:
-    import jdatetime
-
-    j = jdatetime.date.fromgregorian(date=dt.date())
-    return f"{j.day} {J_MONTHS[j.month - 1]}"
+def channel_name(channel) -> str:
+    """English place name of one of our channels: the city, or the country for a country channel."""
+    return channel.city or {"DE": "Germany", "CA": "Canada"}.get(channel.country, channel.country)
 
 
 def channels() -> list[HomeChannel]:
@@ -63,7 +57,7 @@ def group_table(since, until, admin_id=None, channel_id=None) -> list[dict]:
     for s in forwards.group_stats(since, until, **_fw_filters(admin_id, channel_id)):
         g = s.group
         out.append({
-            "label": g.label, "link": f"https://t.me/{g.username}" if g.username else "", "place": place(g.channel),
+            "label": g.label, "link": f"https://t.me/{g.username}" if g.username else "", "place": channel_name(g.channel),
             "forwards": s.forwards, "alive": s.alive, "gone": s.gone, "unknown": s.forwards - s.alive - s.gone,
             "views": s.views, "joins": round(s.joins, 1), "starts": round(s.starts, 1), "opens": round(s.opens, 1),
             "shared": s.shared, "pending": s.pending, "last": s.last,
@@ -114,10 +108,10 @@ def forwards_by_day(day_list: list[str], since, until, tz, admin_id=None, channe
     per = defaultdict(lambda: defaultdict(int))
     qs = ForwardLog.objects.filter(posted_at__gte=since, posted_at__lt=until, **_fw_filters(admin_id, channel_id)).select_related("admin_user")
     for row in qs:
-        who = f"ایجنت · {row.account}" if row.source == "agent" else (row.admin_user.name if row.admin_user else (row.account or "؟"))
+        who = f"Agent · {row.account}" if row.source == "agent" else (row.admin_user.name if row.admin_user else (row.account or "؟"))
         per[who][row.posted_at.astimezone(tz).date().isoformat()] += 1
     series = [{"name": who, "data": [days.get(d, 0) for d in day_list]} for who, days in sorted(per.items())]
-    return {"type": "bars", "x": day_list, "stack": True, "series": series or [{"name": "فوروارد", "data": [0] * len(day_list)}]}
+    return {"type": "bars", "x": day_list, "stack": True, "series": series or [{"name": "Forwards", "data": [0] * len(day_list)}]}
 
 
 # --- 3. channel posts -------------------------------------------------------------------
@@ -140,12 +134,12 @@ def channel_sources(day_list: list[str], since, until, channel_id=None) -> tuple
     def chart(data):
         keys = sorted(data, key=lambda k: -sum(data[k].values()))
         return {"type": "bars", "x": day_list, "stack": True,
-                "series": [{"name": SOURCES_FA.get(k, k), "data": [data[k].get(d, 0) for d in day_list]} for k in keys] or [{"name": "—", "data": [0] * len(day_list)}]}
+                "series": [{"name": SOURCE_NAMES.get(k, k), "data": [data[k].get(d, 0) for d in day_list]} for k in keys] or [{"name": "—", "data": [0] * len(day_list)}]}
 
     in_range = [d for d in day_list if since.date().isoformat() <= d]
     totals = {
-        "views": {SOURCES_FA.get(k, k): sum(v.get(d, 0) for d in in_range) for k, v in views.items()},
-        "follows": {SOURCES_FA.get(k, k): sum(v.get(d, 0) for d in in_range) for k, v in follows.items()},
+        "views": {SOURCE_NAMES.get(k, k): sum(v.get(d, 0) for d in in_range) for k, v in views.items()},
+        "follows": {SOURCE_NAMES.get(k, k): sum(v.get(d, 0) for d in in_range) for k, v in follows.items()},
         "joined": sum(joined.get(d, 0) for d in in_range),
         "days": len({d for v in views.values() for d in v if d in in_range}),
     }
@@ -206,7 +200,7 @@ def feed(since, until, admin_id=None, channel_id=None) -> list[dict]:
             v1h = snap.views if snap else None
         gain = lambda v: (v - row.views_start) if v is not None and row.views_start is not None else None  # noqa: E731
         out.append({
-            "at": row.posted_at, "link": row.link, "group": row.group.label, "place": place(ch) if ch else "",
+            "at": row.posted_at, "link": row.link, "group": row.group.label, "place": channel_name(ch) if ch else "",
             "admin": row.admin_user.name if row.admin_user else "", "account": row.account, "source": row.source,
             "post": f"https://t.me/{ch.username}/{row.channel_message_id}" if ch and row.channel_message_id else "",
             "post_id": row.channel_message_id, "v0": row.views_start, "v1h": v1h, "v24": row.views_24h, "g1h": gain(v1h), "g24": gain(row.views_24h),

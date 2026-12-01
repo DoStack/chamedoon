@@ -1,100 +1,100 @@
 {% extends "pulse/base.html" %}
 
-
 {% block content %}
-<div class="fa" dir="rtl" lang="fa">
+<div class="promo">
 <div class="card"><div class="body">
   <form method="get" class="filters">
     {% for k, v in range_keep %}{% if k != 'admin' and k != 'city' and k != 'pch' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
     {% if w.custom %}<input type="hidden" name="from" value="{{ w.from_date }}"><input type="hidden" name="to" value="{{ w.to_date }}">{% else %}<input type="hidden" name="r" value="{{ w.key }}">{% endif %}
-    <label>شهر / کانال
-      <select name="city" onchange="this.form.submit()"><option value="">همه</option>{% for id, name, user in chans %}<option value="{{ id }}"{% if id == sel_city %} selected{% endif %}>{{ name }} (@{{ user }})</option>{% endfor %}</select></label>
-    <label>ادمین
-      <select name="admin" onchange="this.form.submit()"><option value="">همه</option>{% for id, name in admins %}<option value="{{ id }}"{% if id == sel_admin %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
-    <span class="muted">بازه: {{ w.label }} · آخرین فوروارد ثبت‌شده: {% if last_forward %}<span class="num">{{ last_forward|date:"M j H:i" }}</span>{% else %}هنوز هیچ{% endif %}</span>
+    <label>City / channel
+      <select name="city" onchange="this.form.submit()"><option value="">All</option>{% for id, name, user in chans %}<option value="{{ id }}"{% if id == sel_city %} selected{% endif %}>{{ name }} (@{{ user }})</option>{% endfor %}</select></label>
+    <label>Admin
+      <select name="admin" onchange="this.form.submit()"><option value="">All</option>{% for id, name in admins %}<option value="{{ id }}"{% if id == sel_admin %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <span class="muted">Range: {{ w.label }} · last forward logged: {% if last_forward %}{{ last_forward|date:"M j, Y H:i" }}{% else %}none yet{% endif %}</span>
   </form>
-  <p class="fnote"><span class="tag ex">دقیق</span> شمردن مستقیم از داده‌ی ما یا خود تلگرام. <span class="tag es">تخمین</span> عضو، استارت ربات و باز کردن اپ روی کانال همان شهر در ۲۴ ساعت بعد از فوروارد، منهای یک روز عادی همان کانال (میانگین ۱۴ روز بی‌فوروارد)، تقسیم بین فورواردهای هم‌زمان. ویوی به‌دست‌آمده = ویوی پست ۲۴ ساعت بعد منهای لحظه‌ی فوروارد. تلگرام نمی‌گوید هر نفر از کدام گروه آمد.</p>
+  <p class="fnote"><span class="tag ex">exact</span> counted directly from our data or Telegram's own numbers.
+    <span class="tag es">estimate</span> joins, bot starts and Mini App opens on that city's channel in the 24 h after a forward, minus a normal day of the same channel (average of the last 14 days without forwards), split among forwards whose windows overlap. Views gained = the post's views 24 h after the forward minus at the forward. Telegram does not say which group a person came from.</p>
 </div></div>
 
 <div class="kpis">
-  <div class="kpi"><span class="l">فوروارد در گروه <span class="tag ex">دقیق</span></span><span class="v num">{{ totals.forwards }}</span><span class="s">پاک‌شده {{ totals.gone }}</span></div>
-  <div class="kpi"><span class="l">ویوی به‌دست‌آمده <span class="tag es">تخمین</span></span><span class="v num">{{ totals.views }}</span></div>
-  <div class="kpi"><span class="l">عضو کانال ۲۴ساعته <span class="tag es">تخمین</span></span><span class="v num">{{ totals.joins }}</span></div>
-  <div class="kpi"><span class="l">استارت ربات <span class="tag es">تخمین</span></span><span class="v num">{{ totals.starts }}</span></div>
-  <div class="kpi"><span class="l">باز کردن مینی‌اپ <span class="tag es">تخمین</span></span><span class="v num">{{ totals.opens }}</span></div>
+  <div class="kpi"><span class="l">Forwards into groups <span class="tag ex">exact</span></span><span class="v">{{ totals.forwards }}</span><span class="s">deleted {{ totals.gone }}</span></div>
+  <div class="kpi"><span class="l">Views gained <span class="tag es">estimate</span></span><span class="v">{{ totals.views }}</span></div>
+  <div class="kpi"><span class="l">Channel joins, 24 h <span class="tag es">estimate</span></span><span class="v">{{ totals.joins }}</span></div>
+  <div class="kpi"><span class="l">Bot starts <span class="tag es">estimate</span></span><span class="v">{{ totals.starts }}</span></div>
+  <div class="kpi"><span class="l">Mini App opens <span class="tag es">estimate</span></span><span class="v">{{ totals.opens }}</span></div>
 </div>
 
-<div class="card"><header><h2>۱. هر گروه</h2><span class="sp"></span><span class="muted">مرتب بر اساس عضو، ربات، ویو</span></header>
+<div class="card"><header><h2>1. Per group</h2><span class="sp"></span><span class="muted">sorted by joins, bot starts, views</span></header>
   <div class="tw"><table><thead><tr>
-    <th>گروه</th><th>شهر</th><th>فوروارد <span class="tag ex">دقیق</span></th><th>هنوز هست / پاک‌شده <span class="tag ex">دقیق</span></th>
-    <th>ویوی به‌دست‌آمده <span class="tag es">تخمین</span></th><th>عضو ۲۴س <span class="tag es">تخمین</span></th><th>ربات ۲۴س <span class="tag es">تخمین</span></th><th>اپ ۲۴س <span class="tag es">تخمین</span></th>
-    <th>آخرین فوروارد</th><th>یادداشت</th></tr></thead><tbody>
+    <th>Group</th><th>City</th><th>Forwards <span class="tag ex">exact</span></th><th>Still there / deleted <span class="tag ex">exact</span></th>
+    <th>Views gained <span class="tag es">estimate</span></th><th>Joins 24 h <span class="tag es">estimate</span></th><th>Bot starts 24 h <span class="tag es">estimate</span></th><th>App opens 24 h <span class="tag es">estimate</span></th>
+    <th>Last forward</th><th>Notes</th></tr></thead><tbody>
   {% for g in groups %}<tr>
-    <td>{% if g.link %}<a class="tg" href="{{ g.link }}" target="_blank" rel="noopener">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</td><td>{{ g.place }}</td>
-    <td class="num">{{ g.forwards }}</td><td class="num">{{ g.alive }} / {{ g.gone }}{% if g.unknown %} <span class="muted">(؟ {{ g.unknown }})</span>{% endif %}</td>
-    <td class="num">{% if g.views is not None %}+{{ g.views }}{% else %}<span class="muted">؟</span>{% endif %}</td>
-    <td class="num">~{{ g.joins }}</td><td class="num">~{{ g.starts }}</td><td class="num">~{{ g.opens }}</td>
-    <td class="num muted">{{ g.last_local }}</td>
-    <td class="muted">{% if g.shared %}هم‌زمان با گروه دیگر {{ g.shared }}{% endif %}{% if g.pending %} · هنوز ۲۴س نشده {{ g.pending }}{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="10" class="empty">در این بازه فورواردی در گروه ثبت نشده. ادمین‌ها با دکمه‌ی «📌 فوروارد در گروه» در ادمین‌یار ثبت می‌کنند.</td></tr>{% endfor %}
+    <td class="tg-name">{% if g.link %}<a class="tg" href="{{ g.link }}" target="_blank" rel="noopener">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</td><td>{{ g.place }}</td>
+    <td>{{ g.forwards }}</td><td>{{ g.alive }} / {{ g.gone }}{% if g.unknown %} <span class="muted">(unknown {{ g.unknown }})</span>{% endif %}</td>
+    <td>{% if g.views is not None %}+{{ g.views }}{% else %}<span class="muted">?</span>{% endif %}</td>
+    <td>~{{ g.joins }}</td><td>~{{ g.starts }}</td><td>~{{ g.opens }}</td>
+    <td class="muted">{{ g.last_local }}</td>
+    <td class="muted">{% if g.shared %}overlaps another group {{ g.shared }}{% endif %}{% if g.pending %} · 24 h not over {{ g.pending }}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="10" class="empty">No forwards into groups in this range. Admins log them with the 📌 "forward into group" button in the adminyar bot.</td></tr>{% endfor %}
   </tbody></table></div>
-  <footer><span class="src">adminyar_forwardlog · targetgroup · channeladminevent · users_botstart · home_homeentry (adminyar.forwards.group_stats، همان /groups)</span></footer></div>
+  <footer><span class="src">adminyar_forwardlog · targetgroup · channeladminevent · users_botstart · home_homeentry (adminyar.forwards.group_stats, same as /groups)</span></footer></div>
 
-<div class="card"><header><h2>۲. کار هر ادمین</h2><span class="sp"></span><span class="muted">انسان: دکمه‌های ادمین‌یار · ایجنت: ورکر روی همان اکانت</span></header>
+<div class="card"><header><h2>2. Each admin's work</h2><span class="sp"></span><span class="muted">human: adminyar buttons · agent: the worker on the same account</span></header>
   <div class="tw"><table><thead><tr>
-    <th>ادمین</th><th>اکانت</th><th>فوروارد در گروه</th><th>گروه‌های استفاده‌شده</th><th>فوروارد پست به فرد</th>
-    <th>مأموریت انجام‌شده</th><th>ناموفق</th><th>در جریان</th><th>جواب</th><th>عکس آگهی</th>
-    <th>ربات</th><th>عضو</th><th>آگهی</th><th>ایجنت: پیام / فوروارد گروه</th><th>آخرین حضور</th></tr></thead><tbody>
+    <th>Admin</th><th>Account</th><th>Group forwards</th><th>Groups used</th><th>Post forwards to people</th>
+    <th>Missions done</th><th>Failed</th><th>In progress</th><th>Replies</th><th>Listing photos</th>
+    <th>Bot starts</th><th>Joins</th><th>Listings</th><th>Agent: messages / group forwards</th><th>Last seen</th></tr></thead><tbody>
   {% for a in team %}<tr>
-    <td><a href="?{% if w.custom %}from={{ w.from_date }}&amp;to={{ w.to_date }}{% else %}r={{ w.key }}{% endif %}&amp;admin={{ a.id }}">{{ a.name }}</a>{% if a.owner %} <span class="muted">(مالک)</span>{% endif %}</td>
-    <td class="num">{{ a.account|default:"—" }}</td>
-    <td class="num">{{ a.group_forwards }}</td><td class="num">{{ a.groups_used }}</td><td class="num">{{ a.person_forwards }}</td>
-    <td class="num">{{ a.done }}</td><td class="num">{{ a.failed }}</td><td class="num">{{ a.pending }}</td><td class="num">{{ a.replied }}</td><td class="num">{{ a.photos }}</td>
-    <td class="num">{{ a.starts }}</td><td class="num">{{ a.joins }}</td><td class="num">{{ a.listings }}</td>
-    <td class="num muted">{{ a.agent_sent }} / {{ a.agent_forwards }}</td>
-    <td class="num muted">{{ a.last_seen|date:"M j H:i"|default:"—" }}</td></tr>
-  {% empty %}<tr><td colspan="15" class="empty">ادمینی نیست.</td></tr>{% endfor %}
+    <td class="tg-name"><a href="?{% if w.custom %}from={{ w.from_date }}&amp;to={{ w.to_date }}{% else %}r={{ w.key }}{% endif %}&amp;admin={{ a.id }}">{{ a.name }}</a>{% if a.owner %} <span class="muted">(owner)</span>{% endif %}</td>
+    <td>{{ a.account|default:"—" }}</td>
+    <td>{{ a.group_forwards }}</td><td>{{ a.groups_used }}</td><td>{{ a.person_forwards }}</td>
+    <td>{{ a.done }}</td><td>{{ a.failed }}</td><td>{{ a.pending }}</td><td>{{ a.replied }}</td><td>{{ a.photos }}</td>
+    <td>{{ a.starts }}</td><td>{{ a.joins }}</td><td>{{ a.listings }}</td>
+    <td class="muted">{{ a.agent_sent }} / {{ a.agent_forwards }}</td>
+    <td class="muted">{{ a.last_seen|date:"M j, Y H:i"|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="15" class="empty">No admins.</td></tr>{% endfor %}
   </tbody></table></div>
-  <footer><span class="src">adminyar_adminuser · auditlog (photo_attach=ok، ready_forward) · forwardlog · outreach_outreachmessage (sent_by human/agent، SENDING = در جریان) · admintouch (adminyar.attribution.stats)</span>
-  <span class="muted">ربات / عضو / آگهی: افرادی که از لینک خود ادمین یا پیام او آمدند. مأموریت‌های ایجنت در missions.jsonl روی سرور هنوز به دیتابیس نمی‌آیند.</span></footer></div>
+  <footer><span class="src">adminyar_adminuser · auditlog (photo_attach=ok, ready_forward) · forwardlog · outreach_outreachmessage (sent_by human/agent, SENDING = in progress) · admintouch (adminyar.attribution.stats)</span>
+  <span class="muted">Bot starts / joins / listings: people who came through the admin's own link or message. Agent missions in missions.jsonl on the server are not in the database yet.</span></footer></div>
 
 <div class="grid">
-  <div class="card" style="grid-column:span 12"><header><h2>فوروارد در گروه، روزانه</h2><span class="sp"></span><span class="muted">هر ادمین یک رنگ؛ «ایجنت · اکانت» = کار خودکار</span></header><div class="body"><div class="ch" id="ch-fwd-day"></div></div><footer><span class="src">adminyar_forwardlog.posted_at · source</span></footer></div>
+  <div class="card" style="grid-column:span 12"><header><h2>Group forwards per day</h2><span class="sp"></span><span class="muted">one colour per admin; "Agent · account" = automatic</span></header><div class="body"><div class="ch" id="ch-fwd-day"></div></div><footer><span class="src">adminyar_forwardlog.posted_at · source</span></footer></div>
 </div>
 
-<div class="card"><header><h2>۳. پست‌های کانال</h2><span class="sp"></span>
+<div class="card"><header><h2>3. Channel posts</h2><span class="sp"></span>
   <form method="get">{% for k, v in request.GET.items %}{% if k != 'pch' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
     <select name="pch" onchange="this.form.submit()" style="font:inherit">{% for id, name, user in chans %}<option value="{{ id }}"{% if id == post_channel %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></form></header>
-  <div class="body"><p class="fnote">هر کانال حدود {{ fake_members }} عضو اسپانسری غیرواقعی دارد (پایه‌ی ۸ نوامبر ۲۰۲۶ / ۱۷ آبان). عدد اعضای تلگرام را با این کم کنید؛ ویوی آن‌ها نزدیک صفر است.</p>
+  <div class="body"><p class="fnote">Each channel has about {{ fake_members }} fake sponsor members (baseline Nov 8, 2026). Subtract them from Telegram's member count; their views are close to zero.</p>
   <div class="ch" id="ch-post-views"></div></div>
-  <div class="tw"><table><thead><tr><th>پست ({{ post_channel_name }})</th><th>ویو اولین ثبت</th><th>ویو آخرین ثبت <span class="tag ex">دقیق</span></th><th>افزایش</th><th>فوروارد تلگرام</th><th>آخرین ثبت</th></tr></thead><tbody>
+  <div class="tw"><table><thead><tr><th>Post ({{ post_channel_name }})</th><th>Views, first snapshot</th><th>Views, last snapshot <span class="tag ex">exact</span></th><th>Gain</th><th>Telegram forwards</th><th>Last snapshot</th></tr></thead><tbody>
   {% for r in posts|slice:":30" %}<tr><td><a class="tg" href="{{ r.link }}" target="_blank" rel="noopener">#{{ r.id }}</a></td>
-    <td class="num">{{ r.first }}</td><td class="num">{{ r.last }}</td><td class="num">+{{ r.gain }}</td><td class="num">{{ r.forwards }}</td><td class="num muted">{{ r.last_at|date:"M j H:i" }}</td></tr>
-  {% empty %}<tr><td colspan="6" class="empty">برای این کانال در این بازه عکس‌برداری ویو نیست.</td></tr>{% endfor %}</tbody></table></div>
-  <footer><span class="src">adminyar_postviewsnapshot (tg_archive هر ۳ ساعت، پست‌های تا ۷ روز، فقط وقتی عدد عوض شد)</span></footer></div>
+    <td>{{ r.first }}</td><td>{{ r.last }}</td><td>+{{ r.gain }}</td><td>{{ r.forwards }}</td><td class="muted">{{ r.last_at|date:"M j, Y H:i" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No view snapshots for this channel in this range.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">adminyar_postviewsnapshot (tg_archive every 3 h, posts up to 7 days old, only when the count changed)</span></footer></div>
 
 <div class="grid">
-  <div class="card c6"><header><h2>ویو بر اساس منبع <span class="tag ex">دقیق</span></h2><span class="sp"></span><span class="muted">{% if sel_city %}کانال انتخاب‌شده{% else %}همه‌ی کانال‌ها{% endif %}</span></header><div class="body"><div class="ch" id="ch-src-views"></div>
-    <p class="fnote">جمع بازه: {% for k, v in src.views.items %}{{ k }} <span class="num">{{ v }}</span>{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p></div>
+  <div class="card c6"><header><h2>Views by source <span class="tag ex">exact</span></h2><span class="sp"></span><span class="muted">{% if sel_city %}selected channel{% else %}all channels{% endif %}</span></header><div class="body"><div class="ch" id="ch-src-views"></div>
+    <p class="fnote">Range total: {% for k, v in src.views.items %}{{ k }} {{ v }}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p></div>
     <footer><span class="src">adminyar_channeldaystats.views_by_source (stats.getBroadcastStats)</span></footer></div>
-  <div class="card c6"><header><h2>عضو جدید بر اساس منبع <span class="tag ex">دقیق</span></h2><span class="sp"></span><span class="muted">{{ src.days }} روز داده</span></header><div class="body"><div class="ch" id="ch-src-follows"></div>
-    <p class="fnote">جمع بازه: {% for k, v in src.follows.items %}{{ k }} <span class="num">{{ v }}</span>{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %} · کل عضو جدید <span class="num">{{ src.joined }}</span></p></div>
-    <footer><span class="src">adminyar_channeldaystats.new_followers_by_source · joined</span><span class="muted">آلمان: آمار تلگرام برای خواننده بسته است</span></footer></div>
+  <div class="card c6"><header><h2>New followers by source <span class="tag ex">exact</span></h2><span class="sp"></span><span class="muted">{{ src.days }} days of data</span></header><div class="body"><div class="ch" id="ch-src-follows"></div>
+    <p class="fnote">Range total: {% for k, v in src.follows.items %}{{ k }} {{ v }}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %} · all new members {{ src.joined }}</p></div>
+    <footer><span class="src">adminyar_channeldaystats.new_followers_by_source · joined</span><span class="muted">Germany: Telegram stats closed to the reader account</span></footer></div>
 </div>
 
-<div class="card"><header><h2>۴. آخرین فورواردها</h2><span class="sp"></span><span class="muted">ویوی پست در لحظه‌ی فوروارد، ~۱ ساعت و ۲۴ ساعت بعد</span></header>
-  <div class="tw"><table><thead><tr><th>زمان</th><th>گروه</th><th>شهر</th><th>ادمین</th><th>انسان / ایجنت</th><th>پست</th><th>ویو شروع</th><th>~۱س <span class="tag es">تخمین</span></th><th>۲۴س</th><th>وضعیت</th></tr></thead><tbody>
+<div class="card"><header><h2>4. Latest forwards</h2><span class="sp"></span><span class="muted">post views at the forward, ~1 h and 24 h after</span></header>
+  <div class="tw"><table><thead><tr><th>Time</th><th>Group</th><th>City</th><th>Admin</th><th>Human / agent</th><th>Post</th><th>Views at start</th><th>~1 h <span class="tag es">estimate</span></th><th>24 h</th><th>Status</th></tr></thead><tbody>
   {% for f in feed %}<tr>
-    <td class="num">{{ f.local }} <small class="muted">({{ f.shamsi }})</small></td>
-    <td><a class="tg" href="{{ f.link }}" target="_blank" rel="noopener">{{ f.group }}</a></td><td>{{ f.place }}</td>
-    <td>{{ f.admin|default:"—" }}{% if f.account %} <small class="muted">{{ f.account }}</small>{% endif %}</td>
-    <td>{% if f.source == 'agent' %}<span class="pill n">ایجنت</span>{% else %}<span class="pill ok">انسان</span>{% endif %}</td>
-    <td>{% if f.post %}<a class="tg" href="{{ f.post }}" target="_blank" rel="noopener">#{{ f.post_id }}</a>{% else %}<span class="muted">هنوز خوانده نشده</span>{% endif %}</td>
-    <td class="num">{{ f.v0|default_if_none:"—" }}</td>
-    <td class="num">{% if f.v1h is not None %}{{ f.v1h }} <small class="muted">(+{{ f.g1h }})</small>{% else %}<span class="muted">—</span>{% endif %}</td>
-    <td class="num">{% if f.v24 is not None %}{{ f.v24 }} <small class="muted">(+{{ f.g24 }})</small>{% else %}<span class="muted">—</span>{% endif %}</td>
-    <td>{% if f.alive is True %}<span class="pill ok">هست</span>{% elif f.alive is False %}<span class="pill bad">پاک‌شده</span>{% else %}<span class="pill n">؟</span>{% endif %}{% if f.note %} <small class="muted">{{ f.note }}</small>{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="10" class="empty">هنوز فورواردی ثبت نشده.</td></tr>{% endfor %}</tbody></table></div>
-  <footer><span class="src">adminyar_forwardlog (views_start، views_24h) · postviewsnapshot (~۱س = آخرین عکس تا ۹۰ دقیقه بعد؛ عکس‌ها هر ساعت/۳ ساعت)</span></footer></div>
+    <td>{{ f.local }}</td>
+    <td class="tg-name"><a class="tg" href="{{ f.link }}" target="_blank" rel="noopener">{{ f.group }}</a></td><td>{{ f.place }}</td>
+    <td class="tg-name">{{ f.admin|default:"—" }}{% if f.account %} <small class="muted">{{ f.account }}</small>{% endif %}</td>
+    <td>{% if f.source == 'agent' %}<span class="pill n">agent</span>{% else %}<span class="pill ok">human</span>{% endif %}</td>
+    <td>{% if f.post %}<a class="tg" href="{{ f.post }}" target="_blank" rel="noopener">#{{ f.post_id }}</a>{% else %}<span class="muted">not read yet</span>{% endif %}</td>
+    <td>{{ f.v0|default_if_none:"—" }}</td>
+    <td>{% if f.v1h is not None %}{{ f.v1h }} <small class="muted">(+{{ f.g1h }})</small>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% if f.v24 is not None %}{{ f.v24 }} <small class="muted">(+{{ f.g24 }})</small>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% if f.alive is True %}<span class="pill ok">there</span>{% elif f.alive is False %}<span class="pill bad">deleted</span>{% else %}<span class="pill n">?</span>{% endif %}{% if f.note %} <small class="muted">{{ f.note }}</small>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="10" class="empty">No forwards logged yet.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">adminyar_forwardlog (views_start, views_24h) · postviewsnapshot (~1 h = last snapshot up to 90 min after; snapshots hourly/3-hourly)</span></footer></div>
 </div>
 {% endblock %}
