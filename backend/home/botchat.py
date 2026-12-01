@@ -720,6 +720,9 @@ def handle_update(update: dict) -> None:
             note_join(update["chat_member"])
         except Exception:  # noqa: BLE001 - counting must never stop the bot
             logger.exception("admin join not counted")
+        from outreach.attribution import note_channel_join
+
+        note_channel_join(update["chat_member"])  # an outreach recipient joined: PostHog only, never raises
         return
 
     if web_login(update):  # «ورود با تلگرام» from a browser: never reaches the rest of the bot

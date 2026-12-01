@@ -698,6 +698,9 @@ def record_result(
         message.sent_at = now
         message.telegram_message_id = telegram_message_id
         _finish(message, OutreachStatus.SENT, extra=["sent_at", "telegram_message_id", "recipient_telegram_id"])
+        from outreach.attribution import note_sent
+
+        note_sent(message)
         return message
     if account is not None:
         unstamp_sent(account, message)
@@ -964,7 +967,7 @@ def open_outreach(token: str, user: User, now: datetime | None = None) -> str:
         message.opened_at = now
         message.opened_by = user
         message.save(update_fields=["opened_at", "opened_by", "updated_at"])
-        capture_user("outreach_opened", user, source="server", side="courier", properties={"message_id": message.pk, "request_id": message.demand_request_id, "matches": len(matches)})
+        capture_user("outreach_opened", user, source="server", side="courier", properties={"message_id": message.pk, "request_id": message.demand_request_id, "matches": len(matches)}, person=_outreach_props(user))
     merge_shadow_user(message.recipient, user)
     message.demand_request.refresh_from_db(fields=["user"])
     if message.demand_request.user_id != user.id:
@@ -973,6 +976,12 @@ def open_outreach(token: str, user: User, now: datetime | None = None) -> str:
         # Straight to the traveler: contact details and the prefilled «message» button.
         return f"/app/matches/{matches[0].pk}/"
     return f"/app/requests/{message.demand_request_id}/"
+
+
+def _outreach_props(user: User) -> dict | None:
+    from outreach.attribution import props_for
+
+    return props_for(user.telegram_user_id) or None
 
 
 def _open_own_request(message: OutreachMessage, user: User, now: datetime) -> str:
@@ -987,7 +996,7 @@ def _open_own_request(message: OutreachMessage, user: User, now: datetime) -> st
         message.opened_by = user
         message.member_at = message.member_at or now
         message.save(update_fields=["opened_at", "opened_by", "member_at", "updated_at"])
-        capture_user("outreach_opened", user, source="server", side="courier", properties={"message_id": message.pk, "kind": message.kind, "variant": message.variant})
+        capture_user("outreach_opened", user, source="server", side="courier", properties={"message_id": message.pk, "kind": message.kind, "variant": message.variant}, person=_outreach_props(user))
     if message.recipient is not None:
         merge_shadow_user(message.recipient, user)
     request.refresh_from_db(fields=["user"])

@@ -107,6 +107,10 @@ export function startPostHog(): Sink {
       posthog.capture(name, side === undefined ? rest : { ...rest, route_side: side }, { timestamp: new Date(at) })
     },
     context: (props) => posthog.register(props),
+    // An error from before PostHog loaded (report.ts holds them): same `$exception` event and stack as its own capture.
+    exception: (error) => {
+      posthog.captureException(error instanceof Error ? error : new Error(String(error ?? 'unknown')), { early: true })
+    },
     identify: (telegramId) => {
       const language = getLocale()
       posthog.identify(`tg_${telegramId}`, { language, tg_platform: app?.platform ?? 'outside' }, { first_side: courier ? 'courier' : 'housing', first_launch_source: launchSource(start) })
