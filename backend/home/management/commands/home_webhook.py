@@ -43,7 +43,7 @@ class Command(BaseCommand):
         payload = {
             "url": f"{base}{PATH}",
             "secret_token": secret,
-            "allowed_updates": ["message", "callback_query", "chat_member"],
+            "allowed_updates": ["message", "callback_query", "chat_member", "inline_query", "chosen_inline_result"],
             "drop_pending_updates": True,
         }
         shown = {**payload, "secret_token": "(set)" if secret else "(MISSING)"}

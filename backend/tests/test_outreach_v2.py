@@ -501,6 +501,50 @@ class ValueCardTests(V2Case):
         self.assertTrue(handed is None or OutreachTurn.objects.get(pk=handed["turn_id"]).action != "value_card")
 
 
+@override_settings(OUTREACH_V2="replies,value_card", OUTREACH_SERVICE_SECRET="inline-test-secret")
+class InlineValueCardTests(V2Case):
+    """home/inline_buttons.py through v2's hook: the inline arm queues a glass-button card and no plain card turn."""
+
+    def switch(self, share: int) -> None:
+        from outreach.models import OutreachAccount, OutreachSettings
+
+        OutreachAccount.objects.filter(name="niloofar").update(telegram_user_id=7000001)
+        OutreachSettings.objects.update_or_create(pk=1, defaults={"inline_buttons_enabled": True, "inline_buttons_share": share})
+
+    def test_inline_arm_queues_a_card_instead_of_the_plain_one(self) -> None:
+        from outreach import agent
+        from outreach.models import OutreachInlineCard
+
+        self.switch(100)
+        self.reply("بله موجوده", intent="available")
+        card = OutreachInlineCard.objects.get()
+        self.assertEqual(card.conversation.inline_variant, "inline")
+        self.assertTrue(card.listing_ids)
+        self.assertFalse(OutreachTurn.objects.filter(action="value_card").exists())
+        self.assertIsNone(agent.next_reply("niloofar"))
+
+    def test_a_blocked_reply_queues_no_card(self) -> None:
+        from unittest.mock import patch
+
+        from outreach import guard
+        from outreach.models import OutreachInlineCard
+
+        self.switch(100)
+        with patch("outreach.guard.check", side_effect=guard.Blocked("duplicate")), patch("outreach.agent._said_again", return_value=None):
+            self.reply("بله موجوده", intent="available")
+        self.assertFalse(OutreachInlineCard.objects.exists())
+        self.assertFalse(OutreachTurn.objects.filter(action="value_card").exists())
+
+    def test_plain_arm_keeps_the_plain_card(self) -> None:
+        from outreach.models import OutreachInlineCard
+
+        self.switch(0)
+        self.reply("بله موجوده", intent="available")
+        self.assertFalse(OutreachInlineCard.objects.exists())
+        self.assertTrue(OutreachTurn.objects.filter(action="value_card").exists())
+        self.assertEqual(OutreachConversation.objects.get().inline_variant, "plain")
+
+
 class V2OffTests(AgentTestCase):
     def test_v1_composer_without_the_switch(self) -> None:
         self.assertFalse(conf.v2("replies"))

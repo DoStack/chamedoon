@@ -291,6 +291,7 @@ class OutreachAdminTests(OutreachTestCase):
             "min_score": "85",
             "max_post_age_days": "",
             "cooldown_days": "",
+            "inline_buttons_share": "50",
         }
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 302, getattr(response, "context_data", None) and response.context_data["adminform"].form.errors)

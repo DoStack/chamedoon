@@ -250,6 +250,13 @@ class OutreachSettingsAdmin(ModelAdmin):
         ("Agent and group", {"fields": ("agent_enabled", "followups_enabled", "agent_model", "transcript_chat_id", "alert_chat_id", "operator_ids")}),
         ("Sending window (the recipient city's clock)", {"fields": ("send_start_hour", "send_end_hour")}),
         ("Who gets a message", {"fields": ("min_score", "max_post_age_days", "cooldown_days")}),
+        (
+            "Glass button cards (A/B)",
+            {
+                "fields": ("inline_buttons_enabled", "inline_buttons_share"),
+                "description": "After a reply, the second message goes as a card with the housing bot's buttons to this percent of conversations. Report: manage.py outreach_inline_report --days 7.",
+            },
+        ),
         ("In effect now", {"fields": ("effective_now",)}),
     )
     readonly_fields = ("effective_now",)
@@ -281,8 +288,8 @@ class OutreachSettingsAdmin(ModelAdmin):
 class OutreachAccountAdmin(ModelAdmin):
     list_display = ("name", "enabled", "session_ok", "paused_until", "pause_reason", "hourly_limit", "daily_limit", "min_gap_minutes", "sent_today", "last_sent_at", "last_heartbeat_at", "note")
     list_editable = ("enabled", "hourly_limit", "daily_limit", "min_gap_minutes")
-    fields = ("name", "enabled", "session_ok", "paused_until", "pause_reason", "hourly_limit", "daily_limit", "min_gap_minutes", "note", "last_sent_at", "next_send_at", "last_heartbeat_at")
-    readonly_fields = ("last_sent_at", "next_send_at", "last_heartbeat_at")
+    fields = ("name", "enabled", "session_ok", "paused_until", "pause_reason", "hourly_limit", "daily_limit", "min_gap_minutes", "note", "last_sent_at", "next_send_at", "last_heartbeat_at", "telegram_user_id")
+    readonly_fields = ("last_sent_at", "next_send_at", "last_heartbeat_at", "telegram_user_id")
     actions = ("enable_selected", "disable_selected")
 
     @admin.display(description="Attempted in 24 hours")
