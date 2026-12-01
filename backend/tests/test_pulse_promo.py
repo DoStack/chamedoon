@@ -1,6 +1,8 @@
 """Pulse promo page: forwards per group, per admin, channel post views, feed."""
 
-from datetime import date, timedelta
+import re
+from datetime import timedelta
+from datetime import timezone as dt_timezone
 from types import SimpleNamespace
 
 from django.core.cache import cache
@@ -96,22 +98,24 @@ class PromoTests(TestCase):
         since, until = self.span()
         days = [(since.date() + timedelta(days=i)).isoformat() for i in range(8)]
         v, f, totals = promo.channel_sources(days, since, until)
-        self.assertEqual(totals["views"]["گروه‌ها"], 40)
-        self.assertEqual(totals["follows"]["گروه‌ها"], 3)
-        self.assertEqual(v["series"][0]["name"], "گروه‌ها")
+        self.assertEqual(totals["views"]["Groups"], 40)
+        self.assertEqual(totals["follows"]["Groups"], 3)
+        self.assertEqual(v["series"][0]["name"], "Groups")
 
     @override_settings(**PAGE)
-    def test_page_renders_in_persian(self):
+    def test_page_renders_in_english(self):
         with override_settings(TEMPLATES=_templates()):
-            self._persian()
+            self._english()
 
-    def _persian(self):
+    def _english(self):
         response = views.promo(staff_get(f"/admin/pulse/promo/?r=7&city={self.channel.pk}"))
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
-        self.assertIn('dir="rtl"', body)
+        self.assertNotIn('dir="rtl"', body)
+        self.assertIn("Per group", body)
         self.assertIn("@iranian_hamburg", body)
-        self.assertIn("تخمین", body)
+        self.assertIn("estimate", body)
+        self.assertIsNone(re.search("[؀-ۿ]", body.split("<select name=\"admin\"")[0].split("<section")[1]))
 
     @override_settings(**PAGE)
     def test_page_renders_empty(self):
@@ -119,8 +123,8 @@ class PromoTests(TestCase):
         with override_settings(TEMPLATES=_templates()):
             response = views.promo(staff_get("/admin/pulse/promo/?from=2026-11-01&to=2026-11-02"))
         self.assertEqual(response.status_code, 200)
-        self.assertIn("فورواردی", response.content.decode())
+        self.assertIn("No forwards into groups in this range", response.content.decode())
 
-    def test_shamsi(self):
-        self.assertEqual(promo.shamsi(timezone.datetime(2026, 12, 1)), "10 آذر")
-        self.assertEqual(date(2026, 12, 1).isoformat(), "2026-12-01")
+    def test_dates_are_gregorian_with_year(self):
+        self.assertEqual(views._fmt_year(timezone.datetime(2026, 12, 1, 19, 5, tzinfo=dt_timezone.utc)), "Dec 1, 2026 14:05")
+        self.assertEqual(promo.channel_name(self.channel), "Hamburg")

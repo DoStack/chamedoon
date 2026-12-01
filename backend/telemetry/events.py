@@ -59,6 +59,8 @@ def payload_kind(payload: str) -> str:
         return "none"
     if value.startswith("alert_home"):
         return "alert_home"
+    if re.fullmatch(r"o_?(?:[0-9a-f]{16})?", value):
+        return "outreach"
     if value == "home" or value.startswith("home_"):
         return "home_listing" if re.search(r"_l?\d+(?:_|$)", value) else "home"
     head = re.split(r"[_-]", value, maxsplit=1)[0]

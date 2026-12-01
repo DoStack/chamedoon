@@ -6,7 +6,7 @@
     dg wk mo deal cc   content-runner posts (home.content.links)
     ch<xxx>         a city or country channel post (`..._src-chtor`, home.deeplink.source_tag)
     a-<code>        an admin's link (adminyar), bot `a_<code>` or Mini App `src-a-<code>`
-    o               an outreach DM (`o_<token>`, `src-o-<token>`): the token never leaves this module
+    o               an outreach DM (bot `o<token>` or `o_<token>`, Mini App `src-o-<token>`): the token never leaves this module
     share           a listing a user shared from the Mini App (`src-share`)
     alert           the «گوش به زنگ» link of a channel post (`alert_home_<cc>_<city>`)
     bot             a button the bot itself sent (home_alerts, home_q<id> without src, ...)
@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 
 REPEAT_WINDOW = timedelta(minutes=30)
 _SRC = re.compile(r"^[a-z0-9-]{1,32}$")
+# The outreach chats' bot link: `o<token>` (outreach.attribution.bot_link), tokens are 16 hex; a bare `o` has no row.
+OUTREACH_START = re.compile(r"^o(?:[0-9a-f]{16})?$")
 _COURIER = re.compile(r"^(?:request|match|explore|ticket)_\d+$|^(?:demand|supply|requests|matches|explore|support|courier|courier_alerts)$")
 
 
@@ -55,7 +57,7 @@ def source_of(value: str | None, src: str = "") -> tuple[str, str]:
     content = content_links.parse(lower)
     if content is not None:
         return content.source, content.city
-    if lower.startswith("o_"):
+    if lower.startswith("o_") or OUTREACH_START.match(lower):
         return "o", ""
     if lower.startswith("a_") and len(lower) > 2:
         return _tag(f"a-{lower[2:]}"), ""
@@ -84,6 +86,7 @@ def source_of(value: str | None, src: str = "") -> tuple[str, str]:
 
 
 def _send(event: str, telegram_user_id: int, *, source: str, city: str, via: str, new: bool, team: bool) -> None:
+    from outreach.attribution import props_for
     from telemetry import capture
 
     capture(
@@ -92,7 +95,8 @@ def _send(event: str, telegram_user_id: int, *, source: str, city: str, via: str
         source="bot_housing" if via == "bot" else "api",
         side="housing",
         properties={"entry_src": source, "entry_city": city, "new_user": new},
-        person={"last_src": source, "is_team": team},
+        # An outreach recipient keeps their DM's tags (kind, variant, account, segment) on every entry.
+        person={"last_src": source, "is_team": team, **props_for(telegram_user_id)},
         person_once={"initial_src": source, "initial_city": city, "initial_via": via},
     )
 

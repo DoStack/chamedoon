@@ -723,8 +723,9 @@ def _feed_link(conversation: OutreachConversation, *, band: tuple[int, int] | No
 
 
 def _bot_link(conversation: OutreachConversation) -> str:
-    first = conversation.first_message
-    return home_conf.bot_start_link(f"o{first.token}" if first else "")
+    from outreach.attribution import bot_link
+
+    return bot_link(conversation)
 
 
 def _hook_bot(conversation: OutreachConversation, *, seeker: bool) -> str:
