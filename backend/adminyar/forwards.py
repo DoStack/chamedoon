@@ -175,6 +175,7 @@ class GroupStats:
     opens: float = 0.0
     shared: int = 0  # forwards whose window overlapped another forward of the same channel
     pending: int = 0  # forwards whose window is not over yet
+    last: datetime | None = None  # newest forward in the range
     notes: list = field(default_factory=list)
 
 
@@ -194,12 +195,14 @@ def forward_estimate(row: ForwardLog, *, cache: dict | None = None) -> dict:
     return out | {"shared": overlap > 1, "done": end <= timezone.now(), "raw": got}
 
 
-def group_stats(since: datetime, until: datetime) -> list[GroupStats]:
+def group_stats(since: datetime, until: datetime, **filters) -> list[GroupStats]:
+    """Per group over [since, until). `filters` narrow the forwards (ORM lookups on ForwardLog, e.g. admin_user_id=3)."""
     out: dict[int, GroupStats] = {}
     cache: dict = {}
-    for row in ForwardLog.objects.filter(posted_at__gte=since, posted_at__lt=until).select_related("group__channel", "channel"):
+    for row in ForwardLog.objects.filter(posted_at__gte=since, posted_at__lt=until, **filters).select_related("group__channel", "channel"):
         s = out.setdefault(row.group_id, GroupStats(group=row.group))
         s.forwards += 1
+        s.last = max(s.last, row.posted_at) if s.last else row.posted_at
         if row.alive is True:
             s.alive += 1
         elif row.alive is False:

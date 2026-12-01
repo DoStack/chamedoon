@@ -11,6 +11,7 @@ urlpatterns = [
     path("admin/pulse/users/<int:user_id>/", views.user_detail, name="user"),
     path("admin/pulse/flows/", views.flows, name="flows"),
     path("admin/pulse/outreach/", views.outreach, name="outreach"),
+    path("admin/pulse/promo/", views.promo, name="promo"),
     path("admin/pulse/pipeline/", views.pipeline, name="pipeline"),
     path("admin/pulse/posts/", views.posts, name="posts"),
     path("admin/pulse/posts/<int:post_id>/", views.post_detail, name="post"),
