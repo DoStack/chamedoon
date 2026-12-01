@@ -377,7 +377,9 @@ class BuilderCapTests(HousingOutreachTestCase):
             OutreachMessage.objects.create(kind=OutreachKind.P1, recipient_username=f"old{number}", token=f"old{number}", status=OutreachStatus.QUEUED, text="x", source_at=old)
         OutreachMessage.objects.create(kind=OutreachKind.C1, recipient_username="c1", token="c1x", status=OutreachStatus.QUEUED, text="x", source_at=timezone.now())
         self.assertEqual(housing.build_room(timezone.now()), 4)
-        OutreachMessage.objects.create(kind=OutreachKind.S1B, recipient_username="new", token="new1", status=OutreachStatus.QUEUED, text="x", source_at=timezone.now() - timedelta(days=5))
+        OutreachMessage.objects.create(kind=OutreachKind.S1B, recipient_username="mid", token="mid1", status=OutreachStatus.QUEUED, text="x", source_at=timezone.now() - timedelta(days=5))
+        self.assertEqual(housing.build_room(timezone.now()), 4)  # past the 48 h horizon: claims reach it only when nothing newer is left
+        OutreachMessage.objects.create(kind=OutreachKind.S1B, recipient_username="new", token="new1", status=OutreachStatus.QUEUED, text="x", source_at=timezone.now() - timedelta(hours=20))
         self.assertEqual(housing.build_room(timezone.now()), 3)
 
     def test_nothing_is_built_when_the_queue_is_full(self) -> None:

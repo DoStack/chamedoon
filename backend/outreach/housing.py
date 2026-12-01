@@ -694,16 +694,20 @@ def build_room(now: datetime) -> int:
     return max(0, 2 * caps - sendable_queued(now, accounts))
 
 
+BUILD_HORIZON = timedelta(hours=48)
+
+
 def sendable_queued(now: datetime, accounts: list[OutreachAccount]) -> int:
-    """QUEUED first messages some account can still send: a kind that is on, and a post young enough for the most
-    lenient account (its fresh_hours, else max_post_age). Rows past that go stale at claim and never hold room."""
+    """QUEUED first messages that will really be sent: a kind that is on, and a post from the last BUILD_HORIZON (the
+    two days of sending the 2x cap plans for), never older than the most lenient account allows. Claims take the
+    newest first, so older rows only go out when nothing newer is left and must not keep fresh seekers out."""
     from datetime import timedelta as _delta
 
     from outreach.models import FIRST_CONTACT_KINDS
 
     limit = conf.max_post_age()
     windows = [_delta(hours=account.fresh_hours) if account.fresh_hours else limit for account in accounts] or [limit]
-    window = min(max(windows), limit)
+    window = min(max(windows), limit, BUILD_HORIZON)
     kinds = [kind for kind in FIRST_CONTACT_KINDS if kind in conf.enabled_kinds()]
     rows = OutreachMessage.objects.filter(status=OutreachStatus.QUEUED, kind__in=kinds)
     return rows.filter(Q(source_at__isnull=True) | Q(source_at__gte=now - window)).count()
