@@ -713,6 +713,12 @@ def shared_contact(update: dict) -> bool:
 def handle_update(update: dict) -> None:
     from web.bot import handle as web_login
 
+    if update.get("inline_query") or update.get("chosen_inline_result"):  # outreach cards: our own accounts only
+        from home.inline_buttons import handle_inline_update
+
+        handle_inline_update(update)
+        return
+
     if update.get("chat_member"):  # a join or leave in one of our channels: only admin invite links are counted
         try:
             from adminyar.attribution import note_join

@@ -297,6 +297,10 @@ def outreach_heartbeat(request: Request) -> Response:
     record_heartbeat()
     data = _payload(request)
     record_account_heartbeat(data.get("account"))
+    if data.get("telegram_user_id"):
+        from home.inline_buttons import record_account_identity
+
+        record_account_identity(data.get("account"), data.get("telegram_user_id"))
     from outreach.health import self_check
 
     self_check()
