@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-dorm-1600.avif",
+  "ph-dorm-1600.webp",
+  "ph-dorm-800.avif",
+  "ph-dorm-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "kyf",
+  "cover-800.webp": "z68",
+  "cover.avif": "1tmh",
+  "cover.jpg": "4q0q",
+  "og.jpg": "2h84",
+  "ph-dorm-1600.avif": "1dnc",
+  "ph-dorm-1600.webp": "23ha",
+  "ph-dorm-800.avif": "fed",
+  "ph-dorm-800.webp": "p48",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "چمدان باز روی تخت با لباس گرم، پوشه مدارک و لپ‌تاپ، آماده سفر",
+   "ai": true
+  },
+  "inline": {
+   "dorm": {
+    "alt": "اتاق خالی یک خوابگاه دانشجویی با تخت، میز تحریر، کمد و پنجره رو به درخت",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

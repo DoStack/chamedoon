@@ -1,0 +1,71 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-towers-1600.avif",
+  "ph-towers-1600.webp",
+  "ph-towers-800.avif",
+  "ph-towers-800.webp",
+  "ph-vancouver-1600.avif",
+  "ph-vancouver-1600.webp",
+  "ph-vancouver-800.avif",
+  "ph-vancouver-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "s5e",
+  "cover-800.webp": "1e9g",
+  "cover.avif": "2xba",
+  "cover.jpg": "6s1e",
+  "og.jpg": "3e50",
+  "ph-towers-1600.avif": "245r",
+  "ph-towers-1600.webp": "3c4s",
+  "ph-towers-800.avif": "p5q",
+  "ph-towers-800.webp": "1798",
+  "ph-vancouver-1600.avif": "2wv1",
+  "ph-vancouver-1600.webp": "6sdu",
+  "ph-vancouver-800.avif": "vef",
+  "ph-vancouver-800.webp": "1kmu",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "خط آسمان مرکز شهر تورنتو با برج سی‌ان از روی دریاچه انتاریو",
+   "author": "Erik Drost",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Toronto_skyline_2025.jpg",
+   "byRequired": true
+  },
+  "inline": {
+   "towers": {
+    "alt": "برج‌های آپارتمانی اجاره‌ای قدیمی در محله ماس پارک تورنتو",
+    "width": 1600,
+    "height": 1082,
+    "author": "GTD Aquitaine",
+    "licence": "Public domain",
+    "licenceUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Moss_Park_Buildings_Toronto.jpg",
+    "byRequired": false
+   },
+   "vancouver": {
+    "alt": "مرکز شهر ونکوور با برج‌های مسکونی، خلیج فالس کریک و کوه‌های شمال شهر",
+    "width": 1600,
+    "height": 1067,
+    "author": "Quintin Soloviev",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Skyline_of_Vancouver,_BC.jpg",
+    "byRequired": true
+   }
+  }
+ }
+}
