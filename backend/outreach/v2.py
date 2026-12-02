@@ -450,6 +450,10 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
         return join("حتماً، آگهی مناسب که بیاد خبرتون می‌کنم.", "" if agent.gave_bot(chat.texts) or chat.no_links() else bot_line(chat)), "set_alert", {}
     if intent in ("field", "phone", "phone_yes", "which", "where_ad", "link_broken", "is_bot"):
         return agent.act(conversation, decision, chat.now)
+    if BARE_NO.match(burst or ""):
+        answered = bare_no_answer(chat)
+        if answered is not None:
+            return answered
     if (intent == "thanks" or THANKS_WORDS.search(burst)) and not agent.asks(burst) and intent in ("thanks", "hello", "other"):
         # A thank-you is answered with a short «خواهش می‌کنم» on our first answer only (the greeting back adds
         # «سلام، »), never an intro, a bot line or a link (audit 2026-12-01 20:15, conv 112 T687/T688; R7).
@@ -469,6 +473,49 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
 
 # Spellings people write for a town, folded to the name in outreach.housing.TOWNS.
 TOWN_WORDS = (("کزویک", "کزیک"),)
+
+
+# «خیر», «نه», «نخیر», «نه دیگه», «no»: a bare no (rule 215).
+BARE_NO = re.compile(r"^\s*(?:خیر|نخیر|نه(?:\s*دیگه)?|no|nope)[\s.!،,]*$", re.IGNORECASE)
+STILL_THERE = "هنوز موجوده؟"
+
+
+def last_question(chat: Chat) -> tuple[str, OutreachMessage | None]:
+    """Our last words to them: the newest outbound turn or proactive message (P3, P5, any kind) sent into this chat,
+    whichever is later. A P5 is an OutreachMessage, not a turn (audit 2026-12-02 11:15, conv 46 T708)."""
+    conversation = chat.conversation
+    turn = conversation.turns.filter(direction=TurnDirection.OUT).order_by("-created_at").first()
+    proactive = (
+        OutreachMessage.objects.filter(conversation=conversation, status="SENT", sent_at__isnull=False)
+        .exclude(pk=conversation.first_message_id)
+        .order_by("-sent_at")
+        .first()
+    )
+    if proactive is not None and (turn is None or proactive.sent_at > turn.created_at):
+        return proactive.text or "", proactive
+    return (turn.text if turn else "") or "", None
+
+
+def bare_no_answer(chat: Chat) -> tuple[str, str, dict] | None:
+    """A bare no answers our last yes/no question, never a thanks. After «هنوز موجوده؟» the flat is gone: every copy is
+    closed and one short line goes, no link, no intro, no video (rule 215)."""
+    text, proactive = last_question(chat)
+    if not text.rstrip().endswith(("؟", "?")):
+        return None
+    if STILL_THERE not in text:
+        return "", "uncovered", {"u": "bare_no"}
+    from outreach import actions
+
+    listing = proactive.listing if proactive is not None and proactive.listing_id else agent.completion_chat_listing(chat.conversation, chat.listings)
+    closed_ids = []
+    if listing is not None:
+        root = listing.canonical if listing.canonical_id else listing
+        copies = HomeListing.objects.filter(pk__in=[listing.pk, root.pk]) | HomeListing.objects.filter(canonical_id__in=[listing.pk, root.pk])
+        for copy in copies.distinct():
+            if copy.status in (ListingStatus.ACTIVE, ListingStatus.EXPIRED):
+                actions.mark_rented(copy)
+            closed_ids.append(copy.pk)
+    return f"ممنون که خبر دادید{chat.jan()}؛ آگهی‌تون دیگه تو چمدون نشون داده نمی‌شه.", "rented", {"u": "bare_no", "listings": closed_ids}
 
 
 def town_fix(chat: Chat, text: str) -> str:
