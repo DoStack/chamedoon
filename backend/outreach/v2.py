@@ -331,11 +331,21 @@ def match_lines(listings: list[HomeListing]) -> list[str]:
     return lines
 
 
+def state_city_name(area: str) -> str:
+    from home.alerts import state_city
+
+    return state_city(area)
+
+
 def matches_text(chat: Chat, budget: Decimal, found: Matches, *, links: bool = True) -> str:
     what = agent._type_label(agent.wanted_kind(chat.conversation), chat.listings)
     what = "خونه" if what == "آگهی" else what
     money = templates.money(budget, currency(chat))
-    place = place_name(found.alert.area if found.alert is not None and found.alert.area else "") or chat.city
+    area = found.alert.area if found.alert is not None and found.alert.area else ""
+    place = place_name(area) if area and not state_city_name(area) else ""
+    if not place or not re.search(r"[؀-ۿ]", place):
+        # Never a Latin place name in a Persian reply (rule 216): the city's Persian name instead.
+        place = city_fa(chat.city) or chat.city
     lines: list[str] = []
     if found.top:
         if found.count > len(found.top) and found.count >= templates.MIN_COUNT:

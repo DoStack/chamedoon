@@ -486,6 +486,23 @@ def find_user(telegram_user_id: int):
     return User.objects.filter(telegram_user_id=telegram_user_id).first()
 
 
+# A state or region is never an alert area: it maps to the city whose channel carries that state's posts (rule 216;
+# audit 2026-12-02 16:20, alert 31 had city '' and area «North Rhine-Westphalia», so it matched nothing).
+STATE_CITY = {
+    "north rhine-westphalia": "Cologne", "north rhine westphalia": "Cologne", "nordrhein-westfalen": "Cologne",
+    "nordrhein westfalen": "Cologne", "nrw": "Cologne", "نوردراین‌وستفالن": "Cologne", "نوردراین وستفالن": "Cologne",
+    "نورد راین وستفالن": "Cologne", "ان آر و": "Cologne",
+    "berlin-brandenburg": "Berlin", "brandenburg": "Berlin",
+    "ontario": "Toronto", "انتاریو": "Toronto", "british columbia": "Vancouver", "بریتیش کلمبیا": "Vancouver",
+    "quebec": "Montreal", "québec": "Montreal", "کبک": "Montreal",
+}
+
+
+def state_city(name: str) -> str:
+    """The target city for a state or region name, or ""."""
+    return STATE_CITY.get((name or "").strip().casefold(), "")
+
+
 def alert_from_wanted(wanted: HomeListing, city: str, *, telegram_id: int) -> dict:
     """The fields of an alert copied from a wanted post. Only what the post states counts as answered; the rest stays strict."""
     if wanted.property_type in {"apartment", "basement", "house"}:
@@ -501,6 +518,10 @@ def alert_from_wanted(wanted: HomeListing, city: str, *, telegram_id: int) -> di
     if wanted.roommate_gender in {"female", "male", "couple"}:
         answered.append("gender")
     area = wanted.area if wanted.area and wanted.area.casefold() != city.casefold() else ""
+    if state_city(area):
+        # «North Rhine-Westphalia» is a state: the alert covers its city instead, with no area filter.
+        city = city or state_city(area)
+        area = ""
     return {
         "telegram_user_id": telegram_id,
         "chat_id": telegram_id,
@@ -513,6 +534,8 @@ def alert_from_wanted(wanted: HomeListing, city: str, *, telegram_id: int) -> di
         "term": term,
         "area": area,
         "gender": wanted.roommate_gender if wanted.roommate_gender in {"female", "male", "couple"} else "any",
+        # They need to register (Anmeldung/ملد): only flats that allow it (alert 33 had it off).
+        **({"needs_registration": True} if getattr(wanted, "registration", "") == "yes" else {}),
         "answered": answered,
         "complete": True,
     }
