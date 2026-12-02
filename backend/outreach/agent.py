@@ -773,6 +773,11 @@ def _seeker_alert(conversation: OutreachConversation, listings: list[HomeListing
     if alert is None:
         alert = HomeAlert.objects.create(**fields, user=find_user(conversation.telegram_user_id))
     else:
+        if fields.get("max_price") is None and alert.max_price:
+            # A budget they already gave stays: a post with no budget never wipes it (alert 33, audit 2026-12-02).
+            fields.pop("max_price")
+        if not fields.get("needs_registration") and getattr(alert, "needs_registration", False):
+            fields.pop("needs_registration", None)
         for name, value in fields.items():
             setattr(alert, name, value)
         alert.active = True
