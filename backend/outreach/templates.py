@@ -142,6 +142,12 @@ NO_SEARCHING = "نیازی نیست همه‌ی گروه‌های خونه رو 
 
 
 def hello(name: str) -> str:
+    """«سلام امیر جان،». A Latin name is spelled in Persian when we know it, else the plain greeting: no Latin letter
+    ever goes into a first message (rule 217; audit 2026-12-02 17:20, #771-#773 «سلام Mary/Paria/Amir جان»)."""
+    if name and re.search(r"[A-Za-z]", name):
+        from outreach.first_names import FA
+
+        name = FA.get(name.casefold(), "")
     return f"سلام {name} جان،" if name else "سلام وقت بخیر،"
 
 

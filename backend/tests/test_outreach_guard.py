@@ -245,7 +245,7 @@ class AuditRuleTests(AgentTestCase):
 
         text, _variant = templates.p5(random.Random(1), "Reza", "Toronto")
         self.assertNotIn("از تیم چمدون", text)
-        self.assertTrue(text.startswith("سلام Reza جان،"))
+        self.assertTrue(text.startswith("سلام رضا جان،"), text)  # rule 217: a Latin name is spelled in Persian
 
     def test_rule_20_a_past_move_in_date_is_left_out(self) -> None:
         from datetime import timedelta

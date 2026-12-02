@@ -110,6 +110,6 @@ FA = {
     "pejman": "پژمان", "sadegh": "صادق", "salman": "سلمان", "shervin": "شروین", "sohrab": "سهراب", "arshia": "عرشیا",
     "bardia": "بردیا", "aram": "آرام", "foad": "فواد", "iraj": "ایرج", "mamad": "ممد", "mobin": "مبین", "rasoul": "رسول",
     "rasool": "رسول", "sobhan": "سبحان", "yahya": "یحیی", "parvin": "پروین", "tannaz": "طناز", "avin": "آوین",
-    "baran": "باران", "elmira": "المیرا", "kosar": "کوثر", "kowsar": "کوثر", "mahdis": "مهدیس", "paria": "پریا",
+    "baran": "باران", "elmira": "المیرا", "kosar": "کوثر", "kowsar": "کوثر", "mahdis": "مهدیس", "paria": "پریا", "mary": "مری", "maryam": "مریم",
     "roza": "رزا", "sahra": "صحرا", "tiam": "تیام", "jamil": "جمیل", "ehsaan": "احسان", "mehrab": "مهراب",
 }  # fmt: skip
