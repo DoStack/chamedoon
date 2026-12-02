@@ -1156,9 +1156,56 @@ def p1_variant(message: OutreachMessage, now: datetime) -> tuple[str, int]:
     return ("demand", seekers) if seekers >= templates.MIN_COUNT else ("", 0)
 
 
+# «Bayview & 16 th», «Yonge and Elgin Mills», «Highway 7 / Jane»: two streets, no town word.
+INTERSECTION = re.compile(r"\S\s*(?:&|/|\band\b|\bو\b|تقاطع)\s*\S", re.IGNORECASE)
+
+
+def _intersection_key(area: str) -> str:
+    from home.places import fold
+
+    text = re.sub(r"(\d)\s*(?:st|nd|rd|th)\b", r"\1", fold(area or ""))
+    return re.sub(r"[\s&/]+|\band\b", "", re.sub(r"\b(?:ave|avenue|street|st|rd|road|dr|drive)\b", "", text))
+
+
+def intersection_only(listing: HomeListing | None) -> bool:
+    """The area is a street intersection that resolved to no area or town of its own."""
+    area = ((listing.area if listing is not None else "") or "").strip()
+    return bool(area) and bool(INTERSECTION.search(area)) and not getattr(listing, "home_area_id", None)
+
+
+def poster_town(listing: HomeListing | None) -> str:
+    """The town the same poster's earlier listing at the same intersection was filed under, when it is not the group
+    city (audit 2026-12-02 03:15 #757: «Bayview & 16 th» is Richmond Hill, as the same poster's 6540 says)."""
+    if listing is None or not listing.post_id or not intersection_only(listing):
+        return ""
+    author = getattr(listing.post, "author_id", None)
+    if not author:
+        return ""
+    from home.city_names import city_fa as known_city_fa
+
+    key = _intersection_key(listing.area)
+    earlier = HomeListing.objects.filter(post__author_id=author).exclude(pk=listing.pk).exclude(city__iexact=listing.city or "")
+    for other in earlier.only("area", "city").order_by("-pk")[:50]:
+        if other.city and _intersection_key(other.area) == key:
+            named = known_city_fa(other.city)
+            return named if named and named != other.city else ""
+    return ""
+
+
+def town_unresolved(message: OutreachMessage) -> bool:
+    """An intersection with no area, no town and no earlier listing to tell its town: the group city may be wrong, so a
+    person checks it before anything says «تو <city>» (rules 42, 49)."""
+    listing = message.listing
+    if listing is None or message.kind not in (OutreachKind.P1, OutreachKind.P1Q) or not intersection_only(listing):
+        return False
+    if (message.extra or {}).get("town") or town_of(listing) or poster_town(listing):
+        return False
+    return True
+
+
 def named_town(message: OutreachMessage, text: str, city: str) -> str:
     """«تو تورنتو» becomes the ad's own town when it is a separate one (rules 39/42/59)."""
-    town = (message.extra or {}).get("town") or ("" if town_only_landmark(message.listing) else town_of(message.listing))
+    town = (message.extra or {}).get("town") or ("" if town_only_landmark(message.listing) else (town_of(message.listing) or poster_town(message.listing)))
     two = "" if (message.extra or {}).get("town") else both_towns(message.listing)
     if two and (not town or town in two.split(" و ")):
         town = two
