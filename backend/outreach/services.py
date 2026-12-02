@@ -523,6 +523,15 @@ def claim_next_message(
             if not human and not cities.in_send_window(country, city, now):
                 outside_window = True
                 continue
+            if (message.extra or {}).get("hold_on_few_fits") and message.listing is not None:
+                from outreach.housing import fit_count
+
+                fits = fit_count(message)
+                if fits in (1, 2):
+                    # Mohammad's override for this row (2026-12-01 #750): 0 fits sends S2, 3+ sends S1, 1 or 2 waits for a
+                    # person instead of a «۱ تا» or «۲ تا» message.
+                    _finish(message, OutreachStatus.HELD, error_code="few_fits", error_detail=f"{fits} priced fits at claim")
+                    continue
             from outreach import guard, guide, kindcheck
 
             if message.kind == OutreachKind.G1 and guide.write(message) is None:
