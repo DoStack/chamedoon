@@ -1205,6 +1205,25 @@ def town_unresolved(message: OutreachMessage) -> bool:
     return True
 
 
+# Landmarks of a separate municipality, for a post that names no town (audit 2026-12-02 06:10 #763: «لوهيدمال ٦
+# دقيقه پياده» is Burnaby, the text said «تو ونکوور»). Spellings are matched with spaces and ZWNJ removed.
+LANDMARKS = (
+    (("lougheed", "لوهید", "لاهید"), "لوهید مال", "برنابی"),
+    (("metrotown", "متروتان", "متروتاون"), "متروتان", "برنابی"),
+    (("lonsdale", "لانزدیل", "لونزدیل"), "لانزدیل", "نورث ونکوور"),
+    (("coquitlamcentre", "coquitlamcenter", "کوکیتلامسنتر"), "کوکیتلام سنتر", "کوکیتلام"),
+)
+
+
+def post_landmark(listing: HomeListing | None) -> str:
+    """«لوهید مال» when the post names a landmark of another municipality and the ad has no area of its own."""
+    if listing is None or not listing.post_id or (listing.area or "").strip() or getattr(listing, "home_area_id", None):
+        return ""
+    text = re.sub(r"[\s‌_#-]+", "", (listing.post.text or "").replace("ي", "ی").replace("ك", "ک").casefold())
+    found = {fa for words, fa, _town in LANDMARKS if any(word in text for word in words)}
+    return found.pop() if len(found) == 1 else ""
+
+
 def named_town(message: OutreachMessage, text: str, city: str) -> str:
     """«تو تورنتو» becomes the ad's own town when it is a separate one (rules 39/42/59)."""
     town = (message.extra or {}).get("town") or ("" if town_only_landmark(message.listing) else (town_of(message.listing) or poster_town(message.listing)))
@@ -1221,6 +1240,11 @@ def named_town(message: OutreachMessage, text: str, city: str) -> str:
     if town:
         # A town outside the stored city is named by the town (rule 39).
         text = text.replace(f"تو {templates.city_fa(city)}", f"تو {town}", 1)
+        return text
+    landmark = post_landmark(message.listing)
+    if landmark:
+        # No area, no town, but a landmark of another municipality: named by the landmark, never the group city.
+        text = text.replace(f"تو {templates.city_fa(city)}", f"نزدیک {landmark}", 1)
     return text
 
 
