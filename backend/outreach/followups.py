@@ -246,13 +246,40 @@ def skip_reason(message: OutreachMessage, now: datetime) -> str:
     return ""
 
 
+def _link_in_chat(message: OutreachMessage, url: str) -> bool:
+    """The same ad link already went into this chat (rule 44): never send it twice."""
+    if not message.conversation_id or not url:
+        return False
+    base = url.split("_src-")[0]
+    return message.conversation.turns.filter(direction="out", text__contains=base).exists()
+
+
+def p3_quiet(message: OutreachMessage, numbers: dict) -> str:
+    """Numbers under 3 are never written (rule 23): the ad is live, someone came for it, is it still there?"""
+    from home.publish import place_fa
+    from outreach.housing import _type_word
+
+    word = _type_word(message.listing) or "خونه"
+    area = place_fa(message.listing.area or "") if (message.listing.area or "").strip() else ""
+    where = f" تو {area}" if area else ""
+    came = " و این هفته از همون‌جا برای تماس سراغش اومدن" if numbers.get("contacts") else ""
+    return f"سلام وقت بخیر، آگهی {word}‌تون{where} هنوز تو اپ چمدون فعاله{came}. هنوز موجوده؟"
+
+
 def p3_render(message: OutreachMessage, now: datetime) -> str:
-    """A P3 says this week's outside numbers at send time, never the numbers it was built with."""
+    """A P3 says this week's outside numbers at send time, never the numbers it was built with. A number under 3 is
+    never written (rule 23), and a link the chat already has is not sent again (rule 44)."""
     numbers = _p3_numbers(message.listing, message.recipient_telegram_id, now) if message.listing_id else None
     url = _url(message.text)
     if numbers is None or not url:
         return message.text
-    return templates.p3(numbers["views"], numbers["saves"], numbers["contacts"], url)[0]
+    shown = [value for value in (numbers["views"], numbers["saves"], numbers["contacts"]) if value]
+    if any(value < 3 for value in shown):
+        return p3_quiet(message, numbers)
+    text = templates.p3(numbers["views"], numbers["saves"], numbers["contacts"], url)[0]
+    if _link_in_chat(message, url):
+        text = text.split(":", 1)[0] + "."
+    return text
 
 
 def contact_taken(listing: HomeListing) -> None:
