@@ -604,7 +604,7 @@ class Audit20261201SeekerTests(V2Case):
         self.offers([500])
         self.reply("تا ۸۰۰", intent="budget", budget=800)
         second = self.reply("گفتم تا ۸۰۰", intent="budget", budget=800)
-        self.assertIn("ثبت شد؛ از این به بعد فقط آگهی‌های برلین زیر ۸۰۰ یورو براتون میاد.", second)
+        self.assertIn("ثبت شد؛ از این به بعد فقط آگهی‌های اتاق تو برلین زیر ۸۰۰ یورو براتون میاد.", second)
         third = self.reply("تا ۸۰۰ دیگه", intent="budget", budget=800)
         self.assertIsNone(third)
         last_in = OutreachTurn.objects.filter(direction=TurnDirection.IN).order_by("-pk").first()
