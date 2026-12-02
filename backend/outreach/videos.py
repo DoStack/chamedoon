@@ -113,6 +113,16 @@ def _outs_since_their_last(conversation: OutreachConversation) -> int:
     return (outs.filter(created_at__gt=last_in) if last_in else outs).count()
 
 
+def _asked_last(conversation: OutreachConversation) -> bool:
+    """Their last message asked something: the video waits until a message that asks nothing (audit 2026-12-02 01:15,
+    conv 111 T706 went after two wrong answers to «برای ایرانی هست؟»; rules 35, 210)."""
+    from outreach.agent import asks
+    from outreach.models import OutreachTurn, TurnDirection
+
+    last = conversation.turns.filter(direction=TurnDirection.IN).order_by("-created_at", "-pk").values_list("text", flat=True)[:2]
+    return any(asks(text or "") for text in last)
+
+
 def claim_video(account: OutreachAccount, now: datetime) -> OutreachMessage | None:
     """A first message of this account whose person answered, and we just answered them back: its video is due now."""
     answered = OutreachConversation.objects.filter(
@@ -131,7 +141,7 @@ def claim_video(account: OutreachAccount, now: datetime) -> OutreachMessage | No
     people = [
         c.telegram_user_id
         for c in answered
-        if c.last_outbound_at > c.last_inbound_at and c.pk not in waiting and not (c.awaiting or {}).get("media") and _last_out_action(c) != "operator" and _outs_since_their_last(c) < 2 and not _waits_after_intro(c)
+        if c.last_outbound_at > c.last_inbound_at and c.pk not in waiting and not (c.awaiting or {}).get("media") and _last_out_action(c) != "operator" and _outs_since_their_last(c) < 2 and not _waits_after_intro(c) and not _asked_last(c)
     ]
     owed = OutreachMessage.objects.filter(
         account=account,

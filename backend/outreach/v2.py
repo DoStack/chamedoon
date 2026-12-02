@@ -66,7 +66,11 @@ CALL = re.compile(r"زنگ\s*(?:بزنید|بزنین|بزنم|بزن|بزنی)|
 WHO = re.compile(
     r"چمدون\s*(?:چیه|کیه|چی\s*هست|چیست|چی\s*هستش|کجاست)|چمدان\s*(?:چیه|کیه|چی)|(?:شما|تو)\s*کی\s*(?:هستید|هستین|هستی)"
     r"|کی\s*هستید|تیم\s*چمدون\s*[؟?]|چی\s*هست(?:ید|ین)"
+    r"|آشنا\s*نیستم|آشنایی\s*ندارم|آشنا\s*نیستیم|نمی\s*‌?\s*شناسم"
 )
+# «سوالم این هست 👆», «بالا رو ببینید»: they point at a message they already sent (audit 2026-12-02 01:15, conv 111 T704).
+POINTER = re.compile(r"سوال(?:م|ام)\s*(?:این|همین|اینه|همینه)|(?:بالا|پیام\s*قبلی|پیام\s*بالا)\s*(?:رو|را)?\s*(?:ببینید|بخونید|بخوانید)|👆|☝")
+LISTING_DETAIL_ASK = re.compile(r"(?:اونی|اون|همونی|همون|این)\s*(?:که|یکی)?[^\n؟?]{0,20}?(?P<price>\d{3,5})")
 FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 CHAT_BUDGET = re.compile(
     r"(?:تا|حداکثر|نهایت|نهایتا|نهایتاً|ماکزیمم|ماکسیمم|max|بودجه(?:م|‌ام|\s*ام)?)\s*:?\s*(\d{3,5})|(\d{3,5})\s*(?:یورو|€|eur|euro|دلار|\$|cad)",
@@ -149,6 +153,15 @@ def read(conversation: OutreachConversation, turn: OutreachTurn, decision: agent
     chat.city = city_fa(first.city) if first is not None and first.city else ""
     chat.texts = agent._out_texts(conversation)
     chat.replies_before = conversation.turns.filter(direction=TurnDirection.OUT).exclude(action__in=["by_person"]).count()
+    if POINTER.search(chat.burst):
+        # The question they point at is answered, not the pointer (rule: re-read the pointed message).
+        burst_ids = [item.pk for item in agent._burst(conversation, turn)]
+        earlier = (
+            conversation.turns.filter(direction=TurnDirection.IN, created_at__lte=turn.created_at).exclude(pk__in=burst_ids).order_by("-created_at", "-pk").values_list("text", flat=True)[:3]
+        )
+        asked = next((text for text in earlier if agent.asks(text or "")), "")
+        if asked:
+            chat.burst = asked + "\n" + chat.burst
     return chat
 
 
@@ -308,14 +321,21 @@ def seeker_matches(chat: Chat, budget: Decimal | None) -> Matches:
 def match_lines(listings: list[HomeListing]) -> list[str]:
     from outreach.housing import teaser
 
-    return [f"{templates.fa_number(index)}) {teaser(item)}" for index, item in enumerate(listings, start=1)]
+    lines = []
+    for index, item in enumerate(listings, start=1):
+        text = teaser(item)
+        if item.area and item.area in text:
+            # «اتاق تو Moabit» reads «اتاق تو موآبیت» when the place has a Persian name.
+            text = text.replace(item.area, place_name(item.area), 1)
+        lines.append(f"{templates.fa_number(index)}) {text}")
+    return lines
 
 
 def matches_text(chat: Chat, budget: Decimal, found: Matches, *, links: bool = True) -> str:
     what = agent._type_label(agent.wanted_kind(chat.conversation), chat.listings)
     what = "خونه" if what == "آگهی" else what
     money = templates.money(budget, currency(chat))
-    place = (found.alert.area if found.alert is not None and found.alert.area else "") or chat.city
+    place = place_name(found.alert.area if found.alert is not None and found.alert.area else "") or chat.city
     lines: list[str] = []
     if found.top:
         if found.count > len(found.top) and found.count >= templates.MIN_COUNT:
@@ -395,6 +415,9 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     if BARE_LINK.search(burst):
         url = ad_link(chat) if not chat.seeker and chat.own is not None else agent._feed_link(conversation, band=(0, int(known_budget(chat))) if known_budget(chat) else None)
         return url, "bare_link", {"u": "U11", "bare": True}
+    named = named_listing(chat)
+    if named is not None:
+        return listing_answer(chat, named)
     if chat.seeker and AREA_ONLY.search(burst):
         return area_answer(chat)
     if chat.seeker and ALREADY_SAID.search(burst) and known_budget(chat):
@@ -533,6 +556,9 @@ def greeting_answer(chat: Chat) -> tuple[str, str, dict]:
 def who_answer(chat: Chat) -> tuple[str, str, dict]:
     place = f" {chat.city}" if chat.city else ""
     line = f"چمدون یه اپ رایگان توی تلگرامه که آگهی‌های خونه‌ی همه‌ی گروه‌های ایرانی{place} رو یه‌جا جمع می‌کنه."
+    if THANKS_WORDS.search(chat.burst) and not chat.replies_before:
+        # They thanked us first: one thanks back, then the line (audit 2026-12-02 01:15, conv 114 T697/T698).
+        line = f"خواهش می‌کنم{chat.jan()}. {line}"
     if chat.seeker:
         cta = next_cta(chat) if known_budget(chat) else budget_question(chat)
     else:
@@ -617,11 +643,100 @@ def area_answer(chat: Chat) -> tuple[str, str, dict]:
 
 def confirm_line(chat: Chat) -> str:
     """A new line that confirms what the alert now holds, for a correction whose answer was already said."""
-    budget = known_budget(chat)
-    place = chat_area(chat) or chat.city
+    wanted = chat.wanted
+    alert = HomeAlert.objects.filter(wanted_listing=wanted).first() if wanted is not None else None
+    budget = (Decimal(alert.max_price) if alert is not None and alert.max_price else None) or known_budget(chat)
     if not budget:
         return ""
-    return f"ثبت شد؛ از این به بعد فقط آگهی‌های {place} زیر {templates.money(budget, currency(chat))} براتون میاد."
+    # The alert row says what is saved: its area in Persian, its price and type, never the chat city (T705).
+    place = place_name(alert.area if alert is not None and alert.area else chat_area(chat)) or chat.city
+    what = type_word(alert)
+    money = templates.money(budget, (alert.currency if alert is not None and alert.currency else currency(chat)))
+    return f"ثبت شد؛ از این به بعد فقط آگهی‌های {what}{place} زیر {money} براتون میاد."
+
+
+def place_name(area: str) -> str:
+    """An area as people read it: «متروتان», never «Metrotown»."""
+    if not area:
+        return ""
+    from home.area_catalog import CATALOG
+    from home.publish import place_fa
+
+    named = place_fa(area) or area
+    if re.search(r"[؀-ۿ]", named):
+        return named
+    key = area.strip().casefold()
+    if key in PLACE_WORDS:
+        return PLACE_WORDS[key]
+    for rows in CATALOG.values():
+        for row in rows:
+            if row[0] == key:
+                return row[1]
+    return named
+
+
+# Places people name that the catalog keeps only as an alias of a larger area («Metrotown» is in Burnaby).
+PLACE_WORDS = {"metrotown": "متروتان", "metrotown burnaby": "متروتان برنابی", "brentwood": "برنت‌وود", "lougheed": "لاهید"}
+
+
+def type_word(alert: HomeAlert | None) -> str:
+    kinds = list(alert.property_types or []) if alert is not None else []
+    word = {"room": "اتاق", "studio": "استودیو", "apartment": "آپارتمان", "basement": "بیسمنت", "house": "خونه"}.get(kinds[0], "") if len(kinds) == 1 else ""
+    return f"{word} تو " if word else ""
+
+
+def named_listing(chat: Chat) -> HomeListing | None:
+    """They ask about a listing we named in our last messages by its price («اونی که ۱۰۰۰ دلار هست، ...؟»)."""
+    if not agent.asks(chat.burst):
+        return None
+    found = LISTING_DETAIL_ASK.search(chat.burst.translate(FA_DIGITS))
+    if not found:
+        return None
+    price = int(found.group("price"))
+    recent = list(chat.conversation.turns.filter(direction=TurnDirection.OUT, created_at__lt=chat.turn.created_at).order_by("-created_at").values_list("text", "action_detail")[:3])
+    said = [text or "" for text, _ in recent]
+    if not any(re.search(rf"(?<!\d){price}(?!\d)", text.translate(FA_DIGITS)) for text in said):
+        return None
+    ids = [pk for _, detail in recent for pk in ((detail or {}).get("matches") or [])]
+    first = chat.first
+    pool = HomeListing.objects.filter(kind=ListingKind.OFFER, status=ListingStatus.ACTIVE, price_amount=price)
+    if ids:
+        hit = pool.filter(pk__in=ids).first()
+        if hit is not None:
+            return hit
+    if first is None:
+        return None
+    candidates = [item for item in pool.filter(country=first.country).select_related("home_area")[:20] if any(_named_in(item, text) for text in said)]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _named_in(listing: HomeListing, text: str) -> bool:
+    names = {listing.area or "", place_name(listing.area or "")}
+    if listing.home_area_id:
+        names |= {listing.home_area.fa or "", listing.home_area.canonical or ""}
+    return any(name and name.strip() and name.strip() in text for name in names)
+
+
+IRANIAN = re.compile(r"ایرانی|فارسی\s*زبان|هم\s*وطن|هموطن")
+
+
+def listing_answer(chat: Chat, listing: HomeListing) -> tuple[str, str, dict]:
+    """Line 1 answers their question about that one listing from its row and post, then its link."""
+    from home.publish import place_fa
+
+    post = (listing.post.text if listing.post_id else "") or ""
+    money = templates.money(listing.price_amount, listing.price_currency)
+    place = place_fa(listing.area) if listing.area else chat.city
+    head = f"اون {money}ی تو {place}"
+    facts = []
+    if IRANIAN.search(chat.burst):
+        facts.append("تو متن آگهیش به ایرانی بودن اشاره شده" if IRANIAN.search(post) else "تو متن آگهیش چیزی درباره‌ی ایرانی بودن نیومده، ولی از یه گروه ایرانی اومده")
+    gender = {"female": "فقط برای خانم‌هاست", "male": "فقط برای آقایونه", "couple": "برای زوجه"}.get(listing.roommate_gender or "")
+    if gender:
+        facts.append(gender)
+    line = f"{head}: {'؛ '.join(facts)}." if facts else f"{head} الان فعاله."
+    link = "" if chat.no_links() else f"جزئیات کاملش و دکمه‌ی پیام به صاحبش اینجاست: {ad_link(chat, listing)}"
+    return join(line, link), "listing_answer", {"listing": listing.pk}
 
 
 def budget_answer(chat: Chat) -> tuple[str, str, dict]:
