@@ -883,6 +883,16 @@ def text_locked(message: OutreachMessage) -> bool:
 def _current_text(message: OutreachMessage, now: datetime) -> str:
     """Re-render with today's facts and wording; keeps the stored text if nothing matches."""
     if text_locked(message):
+        # A locked text may carry an end: after `locked_until` the audit's second text goes instead (audit 2026-12-02
+        # 02:10 #756: «این هفته» stops being true at a known moment).
+        extra = message.extra or {}
+        until, after = extra.get("locked_until"), extra.get("text_after")
+        if until and after:
+            from django.utils.dateparse import parse_datetime
+
+            moment = parse_datetime(str(until))
+            if moment is not None and now >= moment:
+                return after
         return message.text
     if message.kind != OutreachKind.C1:
         from outreach import courier, followups, housing

@@ -169,7 +169,10 @@ class FollowupTests(HousingOutreachTestCase):
         self.assertEqual(skip_reason(p3, now), "")
         for person in range(5):
             record(self.ad, 400 + person, StatKind.VIEW)
-        self.assertIn("۵ بازدید", _current_text(p3, now))
+        # One contact is still a number under 3: the send-time text names none (audit 2026-12-02 02:10 #756, rule 23).
+        sent = _current_text(p3, now)
+        self.assertNotIn("۱ نفر", sent)
+        self.assertIn("برای تماس سراغش اومدن", sent)
         HomeListingStat.objects.filter(telegram_user_id=200).delete()
         HomeListingStat.objects.filter(telegram_user_id__gte=400).delete()
         self.assertEqual(skip_reason(p3, now), "no_outside_stats")
