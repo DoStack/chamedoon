@@ -501,6 +501,12 @@ def claim_next_message(
                 if owner_ad_moved(message) is False:
                     _finish(message, OutreachStatus.HELD, error_code="listing_not_live", error_detail=skip_detail(message))
                     continue
+                from outreach.housing import town_unresolved
+
+                if not text_locked(message) and town_unresolved(message):
+                    # An intersection whose town we cannot tell: held for a person, never «تو <group city>» (#757).
+                    _finish(message, OutreachStatus.HELD, error_code="town_unresolved", error_detail=f"area={message.listing.area}")
+                    continue
             reason = skip_reason(message, now)
             if reason:
                 _finish(message, OutreachStatus.SKIPPED, error_code=reason, error_detail=skip_detail(message))
