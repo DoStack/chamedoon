@@ -950,6 +950,23 @@ def wanted_type(fields: dict, text: str, kind: str) -> None:
         fields["property_type"] = found[0][1]
 
 
+# «خانه یا اتاق», «خونه یا یه اتاق»: a whole home or a room (audit 2026-12-02 21:20, conv 117, post of listing 10098).
+WHOLE_HOME_WORD = re.compile(r"(?<![آ-ی‌])(?<!در\s)(?<!تو\s)(?<!توی\s)(?:خانه|خونه|واحد)(?!‌?ی?\s*(?:مشترک|اشتراکی))|آپارتمان|اپارتمان|استودیو|استدیو|(?<![a-z])(?:apartment|studio|wohnung)(?![a-z])", re.IGNORECASE)
+
+
+def wanted_types_both(fields: dict, text: str, kind: str) -> None:
+    """A wanted post that names a whole home and a room keeps both types, so the alert is never narrowed to one."""
+    if kind != ListingKind.WANTED:
+        return
+    clean = _arabic_letters(text or "")
+    room = dict(WANTED_TYPE_WORDS)["room"].search(clean)
+    if not (room and WHOLE_HOME_WORD.search(WANTED_TYPE_WORDS[3][1].sub(" ", clean))):
+        return
+    flags = dict(fields.get("flags") or {})
+    flags["wanted_types"] = sorted(set(flags.get("wanted_types") or []) | {"room", "studio", "apartment"})
+    fields["flags"] = flags
+
+
 def seeker_facts(fields: dict, post: HomePost, kind: str) -> None:
     if kind != ListingKind.WANTED:
         return
@@ -1284,6 +1301,7 @@ def normalize_listing(post: HomePost, data: dict) -> tuple[dict | None, list[str
     short_stay_price(fields, post.text)
     seeker_facts(fields, post, kind)
     wanted_type(fields, post.text, kind)
+    wanted_types_both(fields, post.text, kind)
     if (
         fields.get("property_type") == "apartment"
         and BASEMENT_WORD.search(BASEMENT_EXTRA.sub(" ", post.text or ""))

@@ -171,6 +171,7 @@ def record_inbound(
     *,
     has_video: bool = False,
     sent_at: str = "",
+    media: str = "",
 ) -> Inbound:
     """Store one message to a sending account. Only people we wrote to get a chat; anyone else is only shown to the group."""
     now = now or timezone.now()
@@ -208,7 +209,7 @@ def record_inbound(
             conversation=conversation,
             direction=TurnDirection.IN,
             telegram_message_id=message_id,
-            defaults={"text": text[:4000], "has_photo": has_photo, "action_detail": {"media": "video"} if has_video else {}},
+            defaults={"text": text[:4000], "has_photo": has_photo, "action_detail": {"media": "video"} if has_video else ({"media": media} if media else {})},
         )
         if not created:
             return Inbound(turn, want_photo=has_photo and not turn.photo_key)

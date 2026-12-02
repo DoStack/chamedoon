@@ -223,6 +223,24 @@ async def send_replies(client: TelegramClient, name: str) -> None:
         await call(api_client.agent_result, answer["turn_id"], ok=True, telegram_message_id=sent.id)
 
 
+def media_kind(message) -> str:
+    """What a message with no photo carries, so the backend never reads it as an empty «hello» (rule 200; audit
+    2026-12-02 21:20, conv 118 T726 was a voice note)."""
+    if getattr(message, "voice", None):
+        return "voice"
+    if getattr(message, "video_note", None):
+        return "video_note"
+    if getattr(message, "sticker", None):
+        return "sticker"
+    if getattr(message, "gif", None):
+        return "gif"
+    if getattr(message, "audio", None):
+        return "audio"
+    if getattr(message, "document", None) and not getattr(message, "video", None):
+        return "document"
+    return ""
+
+
 async def record_incoming(client: TelegramClient, name: str, telegram_user_id: int, username: str, message) -> dict:
     """One inbound message to the backend, and its photo when the backend wants it: the same for a live message, an
     album item and a backfilled one (audit 2026-11-12 16:18, conv 38: album items 2 and 3 were stored with no photo)."""
@@ -236,6 +254,7 @@ async def record_incoming(client: TelegramClient, name: str, telegram_user_id: i
         text=message.raw_text or "",
         has_photo=has_photo,
         has_video=bool(message.video),
+        media=media_kind(message),
         sent_at=message.date.isoformat() if message.date else "",
     )
     if has_photo and (answer or {}).get("want_photo") and (getattr(message.photo, "sizes", None) or message.file):

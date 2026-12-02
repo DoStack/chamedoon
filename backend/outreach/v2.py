@@ -327,6 +327,13 @@ def match_lines(listings: list[HomeListing]) -> list[str]:
         if item.area and item.area in text:
             # «اتاق تو Moabit» reads «اتاق تو موآبیت» when the place has a Persian name.
             text = text.replace(item.area, place_name(item.area), 1)
+        if re.search(r"[A-Za-z]", text):
+            # A place with no Persian name is never written in Latin (rules 216/217; audit 2026-12-02 21:20, conv 117
+            # T724 «اتاق تو Sherbrooke Street West»): the town or the city in Persian instead.
+            from outreach.housing import town_of
+
+            where = town_of(item) or city_fa(item.city) or ""
+            text = re.sub(r" تو [^،]*[A-Za-z][^،]*", f" تو {where}" if where else "", text, count=1)
         lines.append(f"{templates.fa_number(index)}) {text}")
     return lines
 
@@ -389,6 +396,12 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
 
     if intent in ("stop", "remove"):
         return agent.act(conversation, decision, chat.now)
+    media = (chat.turn.action_detail or {}).get("media") if chat.turn is not None else ""
+    if not (burst or "").strip() and media in VOICE_MEDIA:
+        # A voice note or video note we cannot hear: one line asking for text, never «hello» (rule 200).
+        return VOICE_ANSWER, "voice", {"media": media}
+    if not (burst or "").strip() and media in SILENT_MEDIA:
+        return "", "none", {"media": media}
     if intent == "rented":
         reply, action, detail = agent.act(conversation, decision, chat.now)
         if action != "rented":
@@ -528,6 +541,11 @@ def bare_no_answer(chat: Chat) -> tuple[str, str, dict] | None:
     return f"ممنون که خبر دادید{chat.jan()}؛ آگهی‌تون دیگه تو چمدون نشون داده نمی‌شه.", "rented", {"u": "bare_no", "listings": closed_ids}
 
 
+VOICE_MEDIA = {"voice", "video_note", "audio"}
+SILENT_MEDIA = {"sticker", "gif", "document"}
+VOICE_ANSWER = "ببخشید، پیام صوتی رو نمی‌تونم گوش بدم. اگه ممکنه همین رو کوتاه بنویسید."
+
+
 def town_fix(chat: Chat, text: str) -> str:
     """They say the ad is in another town than our first message said («این یونیت تو تورنتو نیست، کزویک هست»): line 1
     owns our mistake and says where it is now (rules 6, 32, 42); the «محله‌ی X» save line goes, a town is no محله."""
@@ -603,6 +621,11 @@ def greeting_answer(chat: Chat) -> tuple[str, str, dict]:
     hooks = list(chat.conversation.hooks_done or [])
     if "asked_again" not in hooks:
         question = opening_question(chat)
+        first_text = re.sub(r"\s+", "", (chat.first.text if chat.first is not None else "") or "")
+        if question and len(question.split()) > 4 and re.sub(r"\s+", "", question) in first_text:
+            # The first message already asked it in full: a reply never repeats that sentence (rule 4; conv 118 T727).
+            # A short open question («هنوز موجوده؟», U15) may be asked again.
+            question = ""
         if question:
             chat.conversation.hooks_done = [*hooks, "asked_again"]
             return f"سلام{chat.jan()}، وقت بخیر. {question}", "hello", {"u": "U15"}
