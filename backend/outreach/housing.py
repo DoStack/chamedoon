@@ -322,6 +322,8 @@ TOWNS = (
     ("west vancouver", "وست ونکوور"),
     ("new westminster", "نیو وستمینستر"),
     ("port moody", "پورت مودی"),
+    # Before «coquitlam»: «در پورت کوکیتلام» is Port Coquitlam, never Coquitlam (audit 2026-12-02 05:10 #762, rule 213).
+    ("port coquitlam", "پورت کوکیتلام"),
     ("burnaby", "برنابی"),
     ("coquitlam", "کوکیتلام"),
     ("surrey", "ساری"),
