@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -559,6 +561,10 @@ def claim_next_message(
             except guard.Blocked as exc:
                 _finish(message, OutreachStatus.SKIPPED, error_code=f"blocked_{exc.reason}"[:64], error_detail=f"text: {text}"[:500])
                 continue
+            if message.kind in FIRST_CONTACT_KINDS and latin_outside_links(message.text):
+                # A first message is Persian only: any Latin letter outside a link waits for a person (rule 217).
+                _finish(message, OutreachStatus.HELD, error_code="latin_text", error_detail=f"text: {message.text}"[:500])
+                continue
             if message.kind == OutreachKind.G1 and guide.reveals(message.text):
                 # Never the poster outside the Mini App: no @, no other link, no phone.
                 _finish(message, OutreachStatus.SKIPPED, error_code=f"blocked_{guide.reveals(message.text)}"[:64], error_detail=f"text: {message.text}"[:500])
@@ -878,6 +884,12 @@ def current_text(message: OutreachMessage, now: datetime) -> str:
 def v2_text(message: OutreachMessage) -> bool:
     """A v2 first message goes word for word as approved: the writer never rewords it (it dropped the persona line)."""
     return conf.v2("first") and (message.variant or "").startswith("v2")
+
+
+def latin_outside_links(text: str) -> bool:
+    """Any Latin letter in the text once links and @handles are taken out."""
+    rest = re.sub(r"https?://\S+|@\w+", " ", text or "")
+    return bool(re.search(r"[A-Za-z]", rest))
 
 
 def text_locked(message: OutreachMessage) -> bool:
