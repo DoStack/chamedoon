@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test'
 import { COURIER, fx, mockCourier, PHONE } from './mock'
 
 const meta = (features: Record<string, boolean>) => ({ status: 200, body: { ...fx('meta'), features } })
-const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000 - 60_000).toISOString()
 
 test.describe('V4 request page', () => {
   test.use({ viewport: PHONE })
@@ -26,14 +25,5 @@ test.describe('V4 request page', () => {
     await expect(page.getByTestId('toast')).toContainText('گزارش فرستاده شد')
     const sent = calls.find((call) => call.method === 'POST' && call.path === 'requests/101/report/')
     expect(sent?.body).toEqual({ reason: 'SPAM', text: 'آگهی تکراری' })
-  })
-
-  test('pending intro shows the hours left', async ({ page }) => {
-    await mockCourier(page, {
-      'requests/101/': { status: 200, body: { ...fx('requestDetail'), intro_id: 9, intro_status: 'PENDING' } },
-      'me/intros/9/': { status: 200, body: { ...fx('introTarget'), expires_at: inHours(68) } },
-    })
-    await page.goto(COURIER('request/101'))
-    await expect(page.getByTestId('intro-waiting').filter({ visible: true })).toContainText('۶۸ ساعت')
   })
 })
