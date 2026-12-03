@@ -1,4 +1,11 @@
-"""«💬» two-sided intro with consent.
+"""«💬» contact for courier requests.
+
+2026-12-03 (owner): the two-sided intro is retired. Whoever opens a trip or a package sees the other
+side's Telegram contact at once (username, else a tg://user link) plus the source post, and messages
+them directly. «💬» answers with that contact; nobody is asked to accept. The intro tables and the
+accept/reject handlers stay only so old asks still in chats get an answer.
+
+Old text, kept for the handlers below:
 
 The requester taps «💬 n». The owner of that request gets «… می‌خواهد با شما در ارتباط باشد ·
 قبول / نه». Only on accept do both get the other's username. Every message to the other person
@@ -191,16 +198,66 @@ def deliver_intro(started: IntroStart) -> bool:
     return False
 
 
+def direct_contact(item: ItemRequest) -> dict:
+    """Everything we hold to reach the owner of a request: username, else the Telegram id, and the source post."""
+    user = item.user
+    username = clean_telegram_username(user.telegram_username) or None
+    chat = None if username else reachable_chat(user)
+    source = item.source_url if (item.source_url or "").startswith("https://") else ""
+    return {
+        "first_name": user.first_name or "",
+        "telegram_username": username,
+        "telegram_user_id": chat,
+        "telegram_url": f"https://t.me/{username}" if username else (f"tg://user?id={chat}" if chat else ""),
+        "source_url": source or None,
+    }
+
+
+def contact_line(item: ItemRequest) -> str:
+    """One line for a card in the bot: how to reach this person, or empty when we hold nothing."""
+    found = direct_contact(item)
+    if found["telegram_username"]:
+        return f"💬 @{texts.esc(found['telegram_username'])}"
+    if found["telegram_user_id"]:
+        return f'💬 <a href="{found["telegram_url"]}">{texts.esc(found["first_name"] or "پیام بده")}</a>'
+    if found["source_url"]:
+        return f'🔗 <a href="{texts.esc(found["source_url"])}">آگهی اصلی</a>'
+    return ""
+
+
+def direct_reply(item: ItemRequest) -> Reply:
+    """The bot's answer to «💬»: the contact right away, or the source post, or plainly nothing."""
+    found = direct_contact(item)
+    word = "مسافر" if item.type == RequestType.SUPPLY else "صاحب بسته"
+    lines: list[str] = []
+    buttons: list = []
+    if found["telegram_username"]:
+        lines.append(f"💬 راه تماس با {word}: @{texts.esc(found['telegram_username'])}")
+        buttons.append([{"text": "💬 پیام بده", "url": found["telegram_url"]}])
+    elif found["telegram_user_id"]:
+        name = texts.esc(found["first_name"] or word)
+        lines.append(f'💬 راه تماس با {word}: <a href="{found["telegram_url"]}">{name}</a> (روی نام بزنید)')
+    if found["source_url"]:
+        buttons.append([{"text": "🔗 آگهی اصلی", "url": found["source_url"]}])
+    if not lines and not buttons:
+        return Reply("راه تماسی از ایشان نداریم. مسافرها و بسته‌های دیگر همین مسیر را ببینید.", code="no_contact")
+    if lines:
+        lines.append("مستقیم پیام بدهید و هزینه و تحویل را خودتان هماهنگ کنید.")
+    else:
+        lines.append("💬 راه تماس با ایشان در آگهی اصلی است.")
+    lines.append(texts.PROHIBITED_HINT)
+    return Reply("\n".join(lines), buttons, code="direct")
+
+
 def request_intro(requester, target_request: ItemRequest) -> Reply:
-    started = start_intro(requester, target_request)
-    if started.code == "intro_sent" and conf.intro_everywhere_on():
-        if not deliver_intro(started):
-            started.code = "intro_undelivered"
-        started.others = []
-    reply = _intro_reply(started, target_request)
-    reply.code = started.code
-    if started.code in {"intros_off", "intro_unreachable"} and any(public_contact(target_request)):
-        capture_user("courier_contact_revealed", requester, source="bot_courier", side="courier", properties={"request_id": target_request.pk, "via": "public_post"})
+    """«💬» in the bot and the manual match: no intro any more, the contact at once (2026-12-03)."""
+    if target_request.user_id == requester.pk:
+        return Reply("این درخواست خودتونه 🙂", code="own_request")
+    if target_request.status != RequestStatus.ACTIVE:
+        return Reply("این درخواست دیگه فعال نیست.", code="request_inactive")
+    reply = direct_reply(target_request)
+    if reply.code == "direct":
+        capture_user("courier_contact_revealed", requester, source="bot_courier", side="courier", properties={"request_id": target_request.pk, "via": "direct"})
     return reply
 
 
@@ -272,27 +329,13 @@ def intro_accepted(match) -> bool:
 
 
 def contact_released(match) -> bool:
-    """For /api/v1/courier/, whatever the switches say: both sides agreed in an intro, or the old rule
-    already told both before that API first opened. Never opened means no such match. The bot and templates
-    read legacy_contact_open instead.
-    """
-    if intro_accepted(match):
-        return True
-    opened = conf.courier_api_opened_at()
-    return opened is not None and match.created_at < opened
+    """Contact is never held back any more (2026-12-03): every visible match shows it."""
+    return True
 
 
 def legacy_contact_open(match) -> bool:
-    """For the bot, templates and old API. Switch off: today's rule, a visible match shows contact.
-    Switch on: a match from before it first went on keeps its contact, a later one needs an accepted intro.
-    """
-    saved = conf.row()
-    if not saved.courier_intro_everywhere:
-        return True
-    since = saved.intro_everywhere_since
-    if since is not None and match.created_at < since:
-        return True
-    return intro_accepted(match)
+    """Contact is never held back any more (2026-12-03)."""
+    return True
 
 
 def intros_for(user):

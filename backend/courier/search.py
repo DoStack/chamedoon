@@ -87,6 +87,11 @@ def public_text(text: str, known: tuple[str, ...] = ()) -> str:
     return redact_contact(_ANNOUNCED_FA.sub(r"\1", text or ""), known)
 
 
+def shown_text(text: str) -> str:
+    """Free text on a request's own page: contact shows at once (2026-12-03), so nothing is redacted."""
+    return text or ""
+
+
 def has_way_to_reach(item: ItemRequest) -> bool:
     """An imported post whose author never joined and published nothing cannot be reached, so it is not listed."""
     if 0 < int(item.user.telegram_user_id or 0) < SYNTHETIC_TELEGRAM_USER_ID:

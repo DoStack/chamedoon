@@ -96,7 +96,7 @@ for (const [size, viewport] of [
       await expect(page.getByTestId('outside-screen')).toBeVisible()
     })
 
-    test('courier: anonymous board, detail without contact, intro opens the login sheet', async ({ page }) => {
+    test('courier: anonymous board, detail without contact, message opens the login sheet', async ({ page }) => {
       const reads: string[] = []
       await open(page, '/app/', {}, reads)
       const cards = page.getByTestId('request-card')
@@ -107,9 +107,9 @@ for (const [size, viewport] of [
       expect(await noSideScroll(page)).toBe(true)
       await cards.first().click()
       await expect(page).toHaveURL(/\/app\/request\/\d+/)
-      await expect(page.getByTestId('published-contact')).toHaveCount(0)
-      await expect(page.getByTestId('intro-connected')).toHaveCount(0)
-      await page.getByTestId('intro-ask').locator('visible=true').first().click()
+      await expect(page.getByTestId('direct-contact')).toHaveCount(0)
+      await expect(page.getByTestId('contact-send')).toHaveCount(0)
+      await page.getByTestId('contact-login').locator('visible=true').first().click()
       await expect(page.getByTestId('web-login-sheet')).toBeVisible()
       await expect(page.getByTestId('web-login-match')).toHaveText('42')
       expect(await noSideScroll(page)).toBe(true)
@@ -119,7 +119,7 @@ for (const [size, viewport] of [
       await open(page, '/app/', {}, [])
       await page.getByTestId('request-card').first().click()
       await expect(page).toHaveURL(/\/app\/request\/\d+/)
-      await page.getByTestId('intro-ask').locator('visible=true').first().click()
+      await page.getByTestId('contact-login').locator('visible=true').first().click()
       await expect(page.getByTestId('web-login-sheet')).toBeVisible()
       await page.goBack()
       await expect(page.getByTestId('web-login-sheet')).toHaveCount(0)
@@ -142,7 +142,7 @@ for (const [size, viewport] of [
     test('courier: closing the sheet with its button leaves history as it was', async ({ page }) => {
       await open(page, '/app/', {}, [])
       await page.getByTestId('request-card').first().click()
-      await page.getByTestId('intro-ask').locator('visible=true').first().click()
+      await page.getByTestId('contact-login').locator('visible=true').first().click()
       const sheet = page.getByTestId('web-login-sheet')
       await expect(sheet).toBeVisible()
       await sheet.getByRole('button', { name: 'بستن' }).click()

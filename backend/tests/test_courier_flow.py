@@ -411,84 +411,57 @@ class ResultsTests(CourierCase):
 
 
 class IntroTests(CourierCase):
+    """2026-12-03: «💬» shows the contact at once. Old asks still in chats keep their accept/reject answers."""
+
     def setUp(self) -> None:
         super().setUp()
         self.trip = supply(self.omar, 5)
         flow.handle_update(message("/start"))
 
-    def test_switch_off_shows_the_published_contact_and_sends_nothing(self) -> None:
-        shadow = make_user(telegram_user_id=SHADOW_ID, first_name="Ali", telegram_username="ali_public")
-        imported = supply(shadow, 6, imported=True, source_url="https://t.me/some_channel/55")
-        actions = self.run_flow(tap(f"cr:i:{imported.pk}"))
+    def old_ask(self) -> CourierIntro:
+        return CourierIntro.objects.create(requester=self.sara(), target=self.omar, target_request=self.trip)
+
+    def test_tap_shows_the_username_at_once_and_sends_nothing(self) -> None:
+        actions = self.run_flow(tap(f"cr:i:{self.trip.pk}"))
         reply = last(actions)
-        self.assertIn("معرفی دوطرفه هنوز روشن نشده", reply["text"])
-        self.assertIn("@ali_public", reply["text"])
-        self.assertEqual(data_of(reply, "🔗 آگهی اصلی در کانال"), "https://t.me/some_channel/55")
+        self.assertIn("@omar_fly", reply["text"])
+        self.assertEqual(data_of(reply, "💬 پیام بده"), "https://t.me/omar_fly")
+        self.assertNotIn("معرفی", reply["text"])
         self.assertEqual([p["chat_id"] for p in screens(actions)], [SARA])
-        native = last(self.run_flow(tap(f"cr:i:{self.trip.pk}")))
-        self.assertIn("راه تماس عمومی ندارند", native["text"])
-        self.assertNotIn("omar_fly", native["text"])
         self.assertFalse(CourierIntro.objects.exists())
 
     @override_settings(COURIER_INTROS_ENABLED=True)
-    def test_consent_flow_swaps_usernames_only_on_accept(self) -> None:
+    def test_switch_on_changes_nothing(self) -> None:
         actions = self.run_flow(tap(f"cr:i:{self.trip.pk}"))
-        mine, theirs = screens(actions)
-        self.assertEqual(mine["chat_id"], SARA)
-        self.assertIn("درخواست معرفی فرستاده شد", mine["text"])
-        self.assertNotIn("omar_fly", mine["text"])
-        self.assertEqual(theirs["chat_id"], 7101)
-        self.assertIn("<b>Sara</b> می‌خواهد با شما در ارتباط باشد", theirs["text"])
-        self.assertNotIn("sara_t", theirs["text"])
-        intro = CourierIntro.objects.get()
-        self.assertEqual(intro.status, IntroStatus.PENDING)
-        self.assertEqual(labels(theirs), ["✅ قبول", "نه، ممنون"])
-        self.assertIn("قبلاً رفته", last(self.run_flow(tap(f"cr:i:{self.trip.pk}")))["text"])
-        stranger = self.run_flow(tap(f"cr:ia:{intro.pk}"))
-        self.assertIn("قدیمیه", last(stranger)["text"])
-        accepted = self.run_flow(tap(f"cr:ia:{intro.pk}", uid=7101, first="Omar", username="omar_fly"))
-        omar_view, sara_view = screens(accepted)
-        self.assertIn("@sara_t", omar_view["text"])
-        self.assertEqual(sara_view["chat_id"], SARA)
-        self.assertIn("@omar_fly", sara_view["text"])
-        self.assertEqual(data_of(sara_view, "💬 پیام به Omar"), "https://t.me/omar_fly")
-        intro.refresh_from_db()
-        self.assertEqual(intro.status, IntroStatus.ACCEPTED)
-        self.assertIn("قبلاً وصل شدید", last(self.run_flow(tap(f"cr:i:{self.trip.pk}")))["text"])
+        self.assertIn("@omar_fly", last(actions)["text"])
+        self.assertEqual([p["chat_id"] for p in screens(actions)], [SARA])
+        self.assertFalse(CourierIntro.objects.exists())
 
-    @override_settings(COURIER_INTROS_ENABLED=True)
-    def test_decline_keeps_ids_private(self) -> None:
-        self.run_flow(tap(f"cr:i:{self.trip.pk}"))
-        intro = CourierIntro.objects.get()
-        declined = self.run_flow(tap(f"cr:in:{intro.pk}", uid=7101, first="Omar", username="omar_fly"))
-        omar_view, sara_view = screens(declined)
-        self.assertIn("آیدی شما به ایشان داده نمی‌شود", omar_view["text"])
-        self.assertIn("انجام نشد", sara_view["text"])
-        self.assertNotIn("omar_fly", sara_view["text"])
-        intro.refresh_from_db()
-        self.assertEqual(intro.status, IntroStatus.DECLINED)
-        self.assertIn("ثبت شده", last(self.run_flow(tap(f"cr:ia:{intro.pk}", uid=7101, first="Omar", username="omar_fly")))["text"])
+    def test_no_username_gives_a_telegram_id_link(self) -> None:
+        no_name = make_user(telegram_user_id=7202, first_name="Reza")
+        trip = supply(no_name, 6)
+        reply = last(self.run_flow(tap(f"cr:i:{trip.pk}")))
+        self.assertIn('href="tg://user?id=7202"', reply["text"])
 
-    @override_settings(COURIER_INTROS_ENABLED=True)
-    def test_rate_limit_and_expiry(self) -> None:
-        row = CourierSettings.load()
-        row.intro_daily_limit = 1
-        row.save()
-        other = supply(self.reza, 7)
-        self.run_flow(tap(f"cr:i:{self.trip.pk}"))
-        self.assertIn("فردا دوباره", last(self.run_flow(tap(f"cr:i:{other.pk}")))["text"])
-        intro = CourierIntro.objects.get()
-        CourierIntro.objects.filter(pk=intro.pk).update(created_at=timezone.now() - timedelta(hours=conf.INTRO_EXPIRE_HOURS + 1))
-        expired = self.run_flow(tap(f"cr:ia:{intro.pk}", uid=7101, first="Omar", username="omar_fly"))
-        self.assertIn("منقضی", last(expired)["text"])
+    def test_imported_post_shows_handle_and_source(self) -> None:
+        shadow = make_user(telegram_user_id=SHADOW_ID, first_name="Ali", telegram_username="ali_public")
+        imported = supply(shadow, 6, imported=True, source_url="https://t.me/some_channel/55")
+        reply = last(self.run_flow(tap(f"cr:i:{imported.pk}")))
+        self.assertIn("@ali_public", reply["text"])
+        self.assertEqual(data_of(reply, "🔗 آگهی اصلی"), "https://t.me/some_channel/55")
 
-    @override_settings(COURIER_INTROS_ENABLED=True)
-    def test_unreachable_owner_and_own_or_closed_requests(self) -> None:
+    def test_source_only_and_nothing_at_all(self) -> None:
         shadow = make_user(telegram_user_id=SHADOW_ID, first_name="Ali")
         imported = supply(shadow, 6, imported=True, source_url="https://t.me/some_channel/56")
         reply = last(self.run_flow(tap(f"cr:i:{imported.pk}")))
-        self.assertIn("ربات چمدون را باز نکرده", reply["text"])
+        self.assertIn("آگهی اصلی", reply["text"])
         self.assertIn("https://t.me/some_channel/56", str(reply))
+        bare = supply(make_user(telegram_user_id=SHADOW_ID + 1, first_name="Nobody"), 7, imported=True)
+        nothing = last(self.run_flow(tap(f"cr:i:{bare.pk}")))
+        self.assertIn("راه تماسی از ایشان نداریم", nothing["text"])
+        self.assertFalse(CourierIntro.objects.exists())
+
+    def test_own_or_closed_requests(self) -> None:
         mine = supply(self.sara(), 8)
         self.assertIn("خودتونه", last(self.run_flow(tap(f"cr:i:{mine.pk}")))["text"])
         ItemRequest.objects.filter(pk=self.trip.pk).update(status=RequestStatus.CANCELLED)
@@ -496,11 +469,28 @@ class IntroTests(CourierCase):
         self.assertEqual(self.run_flow(tap("cr:i:999999"))[0]["payload"]["text"], flow.OLD_BUTTON)
 
     @override_settings(COURIER_INTROS_ENABLED=True)
-    def test_intro_carries_the_requesters_own_request(self) -> None:
-        demand(self.sara(), 4)
-        actions = self.run_flow(tap(f"cr:i:{self.trip.pk}"))
-        self.assertIn("📦 بسته‌ی ایشان:", screens(actions)[1]["text"])
-        self.assertEqual(CourierIntro.objects.get().requester_request.user_id, self.sara().pk)
+    def test_old_ask_still_answers_accept(self) -> None:
+        intro = self.old_ask()
+        stranger = self.run_flow(tap(f"cr:ia:{intro.pk}"))
+        self.assertIn("قدیمیه", last(stranger)["text"])
+        accepted = self.run_flow(tap(f"cr:ia:{intro.pk}", uid=7101, first="Omar", username="omar_fly"))
+        omar_view, sara_view = screens(accepted)
+        self.assertIn("@sara_t", omar_view["text"])
+        self.assertIn("@omar_fly", sara_view["text"])
+        intro.refresh_from_db()
+        self.assertEqual(intro.status, IntroStatus.ACCEPTED)
+
+    @override_settings(COURIER_INTROS_ENABLED=True)
+    def test_old_ask_still_answers_decline_and_expiry(self) -> None:
+        intro = self.old_ask()
+        declined = self.run_flow(tap(f"cr:in:{intro.pk}", uid=7101, first="Omar", username="omar_fly"))
+        self.assertIn("انجام نشد", screens(declined)[1]["text"])
+        intro.refresh_from_db()
+        self.assertEqual(intro.status, IntroStatus.DECLINED)
+        other = CourierIntro.objects.create(requester=self.sara(), target=self.omar, target_request=supply(self.omar, 9))
+        CourierIntro.objects.filter(pk=other.pk).update(created_at=timezone.now() - timedelta(hours=conf.INTRO_EXPIRE_HOURS + 1))
+        expired = self.run_flow(tap(f"cr:ia:{other.pk}", uid=7101, first="Omar", username="omar_fly"))
+        self.assertIn("منقضی", last(expired)["text"])
 
 
 class RouteAlertTests(CourierCase):

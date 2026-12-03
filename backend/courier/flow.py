@@ -375,6 +375,9 @@ def results_screen(chat: CourierChat, item: ItemRequest, page: int = 0) -> tuple
         lines.extend(["", f"هنوز {noun}ی برای این مسیر و زمان پیدا نشد. «🔔 خبرم کن» را بزنید تا همین‌جا خبرتان کنیم."])
     for offset, other in enumerate(shown, start=page * PAGE_SIZE + 1):
         lines.extend(["", f"<b>{texts.fa(offset)}.</b> " + search.card_lines(other)[0], *search.card_lines(other)[1:]])
+        reach = intros.contact_line(other)
+        if reach:
+            lines.append(reach)
     chat.data["results"] = [other.pk for other in found]
     rows: list = []
     intro_row = [
@@ -448,7 +451,7 @@ def help_screen() -> tuple[str, list]:
         "❓ <b>راهنما</b>",
         "📦 <b>بسته دارم</b>: مسیر، زمان و اندازه را بگویید؛ مسافرهای همان مسیر را نزدیک‌ترین تاریخ اول می‌بینید.",
         "🧳 <b>مسافرم</b>: تاریخ پرواز و جای خالی را بگویید؛ بسته‌های همان مسیر را می‌بینید.",
-        "💬 <b>معرفی</b>: به طرف مقابل پیام می‌دهیم؛ فقط اگر قبول کند آیدی‌ها رد و بدل می‌شود.",
+        "💬 <b>راه تماس</b>: آیدی تلگرام طرف مقابل را همان لحظه می‌بینید و مستقیم پیام می‌دهید.",
         f"🔔 <b>گوش به زنگ</b>: تا {texts.fa(conf.MAX_ALERTS_PER_USER)} مسیر؛ مسافر یا بسته‌ی تازه که بیاید خبرتان می‌کنیم.",
         "💬 هزینه را خودتان توافق می‌کنید؛ چمدون کمیسیون نمی‌گیرد.",
         "",
