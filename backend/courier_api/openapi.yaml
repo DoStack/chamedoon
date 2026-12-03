@@ -6653,9 +6653,8 @@ paths:
   /api/v1/courier/requests/{id}/published/:
     get:
       operationId: request_published_contact
-      description: 'Only for an imported post whose author never joined: the handle
-        and the source post the author made public. Anyone reachable through an intro
-        is `contact_not_accepted`. Sends nothing.'
+      description: 'Kept for old clients: the handle and the source post. The request
+        detail now carries `contact` and `source_url` itself. Sends nothing.'
       parameters:
       - in: path
         name: id
@@ -6695,9 +6694,8 @@ paths:
                     type: string
                     description: For logs only. Never shown or switched on.
         '403':
-          description: '`contact_not_accepted`: No contact before the other side accepts.
-            `intro_id` says where to go.; `flag_off`: The new courier app is off for
-            this user.; `user_blocked`: This account is deactivated.'
+          description: '`flag_off`: The new courier app is off for this user.; `user_blocked`:
+            This account is deactivated.'
           content:
             application/json:
               schema:
@@ -6709,15 +6707,11 @@ paths:
                   code:
                     type: string
                     enum:
-                    - contact_not_accepted
                     - flag_off
                     - user_blocked
                   detail:
                     type: string
                     description: For logs only. Never shown or switched on.
-                  intro_id:
-                    type: integer
-                    nullable: true
         '404':
           description: '`not_found`: No such route or resource, or it is not this
             user''s.'
@@ -6851,8 +6845,7 @@ paths:
                     type: string
                     description: For logs only. Never shown or switched on.
         '503':
-          description: '`intros_off`: The intro switch is off. No contact is shown.;
-            `maintenance`: Maintenance is on. See /meta/.'
+          description: '`maintenance`: Maintenance is on. See /meta/.'
           content:
             application/json:
               schema:
@@ -6864,7 +6857,6 @@ paths:
                   code:
                     type: string
                     enum:
-                    - intros_off
                     - maintenance
                   detail:
                     type: string
@@ -6872,10 +6864,8 @@ paths:
       x-error-codes:
       - auth_invalid
       - auth_required
-      - contact_not_accepted
       - flag_off
       - intro_no_public_contact
-      - intros_off
       - maintenance
       - method_not_allowed
       - not_found
@@ -8277,12 +8267,14 @@ components:
       - their_score
     ReachEnum:
       enum:
+      - direct
       - intro
       - published
       - none
       - 'off'
       type: string
       description: |-
+        * `direct` - direct
         * `intro` - intro
         * `published` - published
         * `none` - none
@@ -8459,6 +8451,13 @@ components:
           type: string
         reach:
           $ref: '#/components/schemas/ReachEnum'
+        contact:
+          allOf:
+          - $ref: '#/components/schemas/Contact'
+          nullable: true
+        source_url:
+          type: string
+          nullable: true
         intro_id:
           type: integer
           nullable: true
@@ -8474,6 +8473,7 @@ components:
       required:
       - capacity_kg
       - categories
+      - contact
       - created_at
       - date
       - date_kind
@@ -8486,6 +8486,7 @@ components:
       - origin
       - reach
       - refused
+      - source_url
       - stops
       - trust_count
       - type

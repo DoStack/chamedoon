@@ -51,7 +51,8 @@ def courier_v2_for(telegram_user_id: int | None) -> bool:
 
 
 def intro_everywhere_on() -> bool:
-    return row().courier_intro_everywhere
+    """Retired 2026-12-03: courier contact shows at once, so the saved switch no longer gates anything."""
+    return False
 
 
 def courier_api_opened_at():
