@@ -24,7 +24,7 @@ from home.review import apply_review, precheck, revive_from_repost, why_not_revi
 from home.vision import vision_candidates
 from matching.models import Match, MatchRating, MatchStatus
 from tests.helpers import bearer_auth
-from tests.test_courier_intro_everywhere import IntroCase
+from tests.test_courier_api import ApiCase
 from tests.test_home import ACCEPT, make_post, make_source
 from tests.test_home_miniapp import MiniAppCase
 from tests.test_home_publish import ca_listing, de_listing
@@ -270,6 +270,16 @@ class LeaseTransferNameTests(TestCase):
         germany = de_listing(2, rental_mode="lease_transfer")
         self.assertIn("Nachmieter", channel_format.mode_line(germany))
         self.assertEqual(TERM_LABEL_DE["lease_transfer"], "Nachmieter")
+
+
+class IntroCase(ApiCase):
+    """Accepted intros from before 2026-12-03 can still be finished. The bot's sends are stubbed."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        patcher = patch("courier.intros.courier_bot.call_telegram_api_detailed", return_value=({"ok": True, "result": {"message_id": 1}}, {}))
+        self.delivery = patcher.start()
+        self.addCleanup(patcher.stop)
 
 
 class IntroFinishTests(IntroCase):
