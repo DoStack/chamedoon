@@ -41,8 +41,19 @@ class IntroEmailTests(TestCase):
         self.package = create_item_request(self.sara, package_payload(), sync_channel=False)
 
     def ask(self, requester, target_request):
+        """The old ask, still behind asks already sent; «💬» no longer starts one (2026-12-03)."""
         with self.captureOnCommitCallbacks(execute=True):
-            return intros.request_intro(requester, target_request)
+            started = intros.start_intro(requester, target_request)
+            reply = intros._intro_reply(started, target_request)
+            reply.code = started.code
+            return reply
+
+    def test_tap_on_an_email_only_post_sends_no_mail_and_says_there_is_no_contact(self) -> None:
+        with self.captureOnCommitCallbacks(execute=True):
+            reply = intros.request_intro(self.sara, self.trip)
+        self.assertEqual(reply.code, "no_contact")
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(CourierIntro.objects.exists())
 
     def test_ask_to_email_only_target_goes_by_email(self) -> None:
         reply = self.ask(self.sara, self.trip)
