@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-viewing-1600.avif",
+  "ph-viewing-1600.webp",
+  "ph-viewing-800.avif",
+  "ph-viewing-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "bwt",
+  "cover-800.webp": "hv2",
+  "cover.avif": "vxb",
+  "cover.jpg": "2v1b",
+  "og.jpg": "1ser",
+  "ph-viewing-1600.avif": "tu0",
+  "ph-viewing-1600.webp": "y78",
+  "ph-viewing-800.avif": "ayy",
+  "ph-viewing-800.webp": "drg",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "دستی که با گوشی از یک اتاق اجاره‌ای روشن با تخت و کمد عکس می‌گیرد",
+   "ai": true
+  },
+  "inline": {
+   "viewing": {
+    "alt": "راهروی یک آپارتمان خالی هنگام بازدید، با کلید روی در ورودی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
