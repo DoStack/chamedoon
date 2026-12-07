@@ -1,0 +1,30 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "h3l",
+  "cover-800.webp": "s1g",
+  "cover.avif": "1ce0",
+  "cover.jpg": "40j6",
+  "og.jpg": "28je",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "لپ‌تاپ نیمه‌باز، دفترچه و دسته‌کلید روی میز کنار پنجره‌ای رو به خیابان برفی",
+   "ai": true
+  },
+  "inline": {}
+ }
+}
