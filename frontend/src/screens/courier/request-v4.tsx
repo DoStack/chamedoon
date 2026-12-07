@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Flag as FlagIcon, Lock, Package, Plane, UserRound } from 'lucide-react'
+import { Flag as FlagIcon, Package, Plane, UserRound } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { AppSheet } from '@/components/app-sheet'
 import { showToast } from '@/components/app-toast'
@@ -106,7 +106,7 @@ export function CarrySection({ item }: { item: Detail }) {
   )
 }
 
-// The other person, without a name until both accept.
+// The other side and their record. Their contact is the card under it (2026-12-03).
 export function WhoCard({ item }: { item: Detail }) {
   return (
     <Card className="!flex-row !items-center !gap-2.5 !rounded-2xl !p-3" data-testid="who">
@@ -115,9 +115,6 @@ export function WhoCard({ item }: { item: Detail }) {
       </span>
       <b className="text-sm">{isTrip(item) ? 'مسافر' : 'فرستنده'}</b>
       <TrustLine count={item.trust_count} />
-      <span className="ms-auto">
-        <Chip icon={Lock}>نام بعد از قبول</Chip>
-      </span>
     </Card>
   )
 }

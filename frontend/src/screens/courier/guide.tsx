@@ -14,7 +14,7 @@ import type { Guide } from './types'
 // Design v4: five steps, a title each, no sub lines.
 const TIPS: Array<[LucideIcon, string]> = [
   [Search, 'مسیرتان را پیدا کنید'],
-  [Handshake, 'درخواست معرفی بفرستید'],
+  [Handshake, '«پیام بده» را بزنید'],
   [Send, 'در تلگرام هماهنگ کنید'],
   [PackageOpen, 'مسافر بسته را باز می‌کند و می‌بیند'],
   [Star, 'بعد از تحویل امتیاز بدهید'],

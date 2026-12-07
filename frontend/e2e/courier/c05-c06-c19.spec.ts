@@ -22,7 +22,7 @@ for (const [size, viewport] of VIEWPORTS) {
       await expect(screen).toContainText('توافقی')
       await expect(screen).toContainText('می‌برد')
       await expect(screen.getByTestId('refused-chip')).toContainText('دارو')
-      await expect(screen.getByTestId('who')).toContainText('نام بعد از قبول')
+      await expect(screen.getByTestId('who')).not.toContainText('نام بعد از قبول')
       await expect(page.getByTestId('trust-badge')).toContainText('۲ ارسال موفق')
       await expect(page.getByTestId('contact-send').filter({ visible: true })).toContainText('پیام بده')
       expect(await noSidewaysScroll(page)).toBe(true)
