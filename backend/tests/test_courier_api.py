@@ -418,9 +418,9 @@ class PublishedContactTests(ApiCase):
         self.assertEqual(body, {"handle": "public_handle", "source_url": "https://t.me/src/1"})
         self.assertFalse(CourierIntro.objects.exists())
 
-    def test_someone_reachable_shows_nothing(self) -> None:
+    def test_someone_reachable_is_not_held_back(self) -> None:
         item = self.trip()
-        self.assert_error(self.get(f"/requests/{item.pk}/published/"), "contact_not_accepted", "/requests/{id}/published/")
+        self.assertEqual(self.get(f"/requests/{item.pk}/published/").status_code, 200)
 
     def test_nothing_published(self) -> None:
         none = make_user(telegram_user_id=SHADOW_ID + 1, first_name="X")
@@ -432,22 +432,26 @@ class PublishedContactTests(ApiCase):
         imported = create_item_request(shadow, trip_payload(), imported=True, source_url="tg://resolve?domain=x", sync_channel=False)
         self.assertIsNone(self.get(f"/requests/{imported.pk}/published/").json()["source_url"])
 
-    def test_switch_off(self) -> None:
+    def test_intro_switch_does_not_gate_it(self) -> None:
         shadow = make_user(telegram_user_id=SHADOW_ID + 3, first_name="Z", telegram_username="z_handle")
         imported = create_item_request(shadow, trip_payload(), imported=True, source_url="https://t.me/src/2", sync_channel=False)
         CourierSettings.objects.filter(pk=1).update(intros_enabled=False)
-        self.assert_error(self.get(f"/requests/{imported.pk}/published/"), "intros_off", "/requests/{id}/published/")
+        self.assertEqual(self.get(f"/requests/{imported.pk}/published/").json()["handle"], "z_handle")
 
 
 class RequestDetailTests(ApiCase):
-    def test_no_contact_or_name_on_any_public_shape(self) -> None:
-        item = self.trip(description="از تورنتو می‌روم @omar_secret یا t.me/omar_secret یا ۰۹۱۲۳۴۵۶۷۸۹")
-        for response in (self.get(f"/requests/{item.pk}/"), self.get("/requests/", origin="CA:toronto")):
-            self.assertEqual(response.status_code, 200)
-            raw = response.content.decode()
-            for word in ("omar_secret", "Omar", "7101", "source_url", "t.me", "912345"):
-                self.assertNotIn(word, raw)
-        self.assertIn("از تورنتو", self.get(f"/requests/{item.pk}/").json()["description"])
+    def test_list_has_no_contact_but_the_detail_shows_it_at_once(self) -> None:
+        item = self.trip(description="از تورنتو می‌روم @omar_other یا ۰۹۱۲۳۴۵۶۷۸۹")
+        listed = self.get("/requests/", origin="CA:toronto").content.decode()
+        for word in ("omar_secret", "omar_other", "7101", "source_url", "t.me"):
+            self.assertNotIn(word, listed)
+        body = self.get(f"/requests/{item.pk}/").json()
+        self.assertEqual(body["reach"], "direct")
+        self.assertEqual(body["contact"]["telegram_username"], "omar_secret")
+        self.assertEqual(body["contact"]["url"], "https://t.me/omar_secret")
+        self.assertIn("@omar_other", body["description"])
+        self.assertIsNone(body["intro_id"])
+        self.assertFalse(CourierIntro.objects.exists())
 
     def test_own_request(self) -> None:
         own = self.trip(user=self.sara)
@@ -470,18 +474,25 @@ class RequestDetailTests(ApiCase):
 
     def test_reach_says_what_the_button_does(self) -> None:
         item = self.trip()
-        self.assertEqual(self.get(f"/requests/{item.pk}/").json()["reach"], "intro")
+        self.assertEqual(self.get(f"/requests/{item.pk}/").json()["reach"], "direct")
         shadow = make_user(telegram_user_id=SHADOW_ID, first_name="Imported", telegram_username="public_handle")
         imported = create_item_request(shadow, trip_payload(), imported=True, source_url="https://t.me/src/1", sync_channel=False)
         body = self.get(f"/requests/{imported.pk}/").json()
-        self.assertEqual(body["reach"], "published")
-        self.assertNotIn("public_handle", json.dumps(body))
-        self.assertNotIn("t.me/src", json.dumps(body))
+        self.assertEqual(body["reach"], "direct")
+        self.assertEqual(body["contact"]["telegram_username"], "public_handle")
+        self.assertEqual(body["source_url"], "https://t.me/src/1")
+        source_only = create_item_request(make_user(telegram_user_id=SHADOW_ID + 2, first_name="S"), trip_payload(), imported=True, source_url="https://t.me/src/9", sync_channel=False)
+        body = self.get(f"/requests/{source_only.pk}/").json()
+        self.assertEqual((body["reach"], body["contact"], body["source_url"]), ("direct", None, "https://t.me/src/9"))
         none = make_user(telegram_user_id=SHADOW_ID + 1, first_name="X")
         silent = create_item_request(none, trip_payload(), imported=True, sync_channel=False)
-        self.assertEqual(self.get(f"/requests/{silent.pk}/").json()["reach"], "none")
+        body = self.get(f"/requests/{silent.pk}/").json()
+        self.assertEqual((body["reach"], body["contact"], body["source_url"]), ("none", None, None))
+        no_name = create_item_request(make_user(telegram_user_id=7303, first_name="Reza"), trip_payload(), sync_channel=False)
+        contact = self.get(f"/requests/{no_name.pk}/").json()["contact"]
+        self.assertEqual((contact["telegram_user_id"], contact["url"]), (7303, "tg://user?id=7303"))
         CourierSettings.objects.filter(pk=1).update(intros_enabled=False)
-        self.assertEqual(self.get(f"/requests/{item.pk}/").json()["reach"], "off")
+        self.assertEqual(self.get(f"/requests/{item.pk}/").json()["reach"], "direct")
 
     def test_my_request_on_the_route_fills_the_sheet(self) -> None:
         item = self.trip()
@@ -632,12 +643,12 @@ class IntroTests(ApiCase):
             CourierIntro.objects.create(requester=asker, target=self.omar, target_request=second)
         self.assert_error(self.post(f"/requests/{second.pk}/intro/"), "intro_cap_target", "/requests/{id}/intro/")
 
-    def test_bot_replies_are_unchanged_by_the_shared_outcomes(self) -> None:
+    def test_bot_tap_shows_the_contact_and_asks_nobody(self) -> None:
         from courier.intros import request_intro
 
         item = self.trip()
-        self.assertIn("فرستاده شد", request_intro(self.sara, item).text)
-        self.assertIn("قبلاً رفته", request_intro(self.sara, item).text)
+        self.assertIn("@omar_secret", request_intro(self.sara, item).text)
+        self.assertFalse(CourierIntro.objects.exists())
         self.assertIn("خودتونه", request_intro(self.omar, item).text)
 
 
@@ -806,48 +817,26 @@ class ContactReleaseTests(ApiCase):
         for word in ("omar_secret", "7101", "t.me"):
             self.assertNotIn(word, response.content.decode())
 
-    def test_match_with_no_acceptance_shows_nothing_with_every_switch_off(self) -> None:
-        self.assertFalse(CourierSettings.load().courier_intro_everywhere)
-        self.assertIsNone(CourierSettings.load().intro_everywhere_since)
+    def test_a_match_shows_contact_with_no_acceptance_and_any_switch(self) -> None:
+        """2026-12-03: contact is never held back behind an intro."""
         match = self.new_match()
-        body = self.assert_error(self.get(f"/me/matches/{match.pk}/"), "contact_not_accepted", "/me/matches/{id}/")
-        self.assertIsNone(body["intro_id"])
-        self.assert_no_contact_in(self.get(f"/me/matches/{match.pk}/"))
-        inbox = self.get("/me/matches/")
-        self.assertEqual(inbox.json()["matches"], [])
-        self.assert_no_contact_in(inbox)
-        self.assertEqual(self.get("/me/").json()["counts"]["open_matches"], 0)
-        self.assert_error(self.post(f"/me/matches/{match.pk}/complete/"), "match_not_open", "/me/matches/{id}/complete/")
-
-    def test_the_intro_switch_does_not_change_the_api(self) -> None:
-        match = self.new_match()
-        opened = CourierSettings.load().courier_api_opened_at
         for on in (False, True):
             CourierSettings.objects.filter(pk=1).update(courier_intro_everywhere=on, intro_everywhere_since=timezone.now() if on else None)
             with self.subTest(on=on):
-                Match.objects.filter(pk=match.pk).update(created_at=opened + timedelta(minutes=1))
-                self.assert_error(self.get(f"/me/matches/{match.pk}/"), "contact_not_accepted", "/me/matches/{id}/")
-                Match.objects.filter(pk=match.pk).update(created_at=opened - timedelta(minutes=1))
                 self.assertEqual(self.get(f"/me/matches/{match.pk}/").json()["contact"]["telegram_username"], "omar_secret")
+        self.assertEqual(len(self.get("/me/matches/").json()["matches"]), 1)
+        self.assertEqual(self.get("/me/").json()["counts"]["open_matches"], 1)
 
     def test_the_old_paths_keep_todays_contact_for_the_same_match(self) -> None:
         match = self.new_match()
         self.assertEqual(contact_for_match(match, self.sara)["telegram_username"], "omar_secret")
 
-    def test_api_never_stamped_releases_only_an_accepted_intro(self) -> None:
-        match = self.new_match()
-        CourierSettings.objects.filter(pk=1).update(courier_api_opened_at=None)
-        self.assert_error(self.get(f"/me/matches/{match.pk}/"), "contact_not_accepted", "/me/matches/{id}/")
-        CourierIntro.objects.create(requester=self.sara, target=self.omar, target_request=match.supply_request, status=IntroStatus.ACCEPTED)
-        self.assertEqual(self.get(f"/me/matches/{match.pk}/").json()["contact"]["telegram_username"], "omar_secret")
-
-    def test_pending_or_declined_intro_does_not_release_and_names_the_intro(self) -> None:
+    def test_pending_or_declined_intro_does_not_hide_contact(self) -> None:
         match = self.new_match()
         intro = CourierIntro.objects.create(requester=self.sara, target=self.omar, target_request=match.supply_request)
-        body = self.assert_error(self.get(f"/me/matches/{match.pk}/"), "contact_not_accepted", "/me/matches/{id}/")
-        self.assertEqual(body["intro_id"], intro.pk)
+        self.assertEqual(self.get(f"/me/matches/{match.pk}/").json()["contact"]["telegram_username"], "omar_secret")
         CourierIntro.objects.filter(pk=intro.pk).update(status=IntroStatus.DECLINED)
-        self.assert_error(self.get(f"/me/matches/{match.pk}/"), "contact_not_accepted", "/me/matches/{id}/")
+        self.assertEqual(self.get(f"/me/matches/{match.pk}/").json()["contact"]["telegram_username"], "omar_secret")
 
     def test_accepted_intro_releases_for_both_sides(self) -> None:
         match = self.new_match()
@@ -1013,7 +1002,6 @@ class ReadsDoNotWriteTests(ApiCase):
         intro = CourierIntro.objects.create(requester=self.sara, target=self.omar, target_request=trip)
         CourierIntro.objects.filter(pk=intro.pk).update(created_at=timezone.now() - timedelta(hours=conf.INTRO_EXPIRE_HOURS + 1))
         self.assertEqual(self.get(f"/me/intros/{intro.pk}/").json()["status"], "EXPIRED")
-        self.assertEqual(self.get(f"/requests/{trip.pk}/").json()["intro_status"], "EXPIRED")
         self.assertEqual(self.get("/me/matches/").json()["outgoing"], [])
         self.assertEqual([row["id"] for row in self.get("/me/matches/", state="archive").json()["closed"]], [intro.pk])
         self.assertEqual(self.get("/me/", auth=bearer_auth(self.omar)).json()["counts"]["pending_intros"], 0)
@@ -1342,11 +1330,12 @@ class DomainTests(ApiCase):
         self.assertEqual(search.public_text("پرواز از Toronto به Tehran"), "پرواز از Toronto به Tehran")
         self.assertEqual(search.public_text("عکس Instagram نیست"), "عکس Instagram نیست")
 
-    def test_a_request_free_text_never_shows_an_instagram_handle(self) -> None:
+    def test_a_request_free_text_keeps_the_contact_its_author_wrote(self) -> None:
         trip = self.trip(description="IG: roomsbyali")
         response = self.get(f"/requests/{trip.pk}/")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertNotIn("roomsbyali", response.content.decode())
+        self.assertIn("roomsbyali", response.content.decode())
+        self.assertNotIn("roomsbyali", self.get("/requests/", origin="CA:toronto").content.decode())
 
     def test_a_post_with_no_way_to_reach_is_not_listed(self) -> None:
         none = make_user(telegram_user_id=SHADOW_ID + 1, first_name="X")

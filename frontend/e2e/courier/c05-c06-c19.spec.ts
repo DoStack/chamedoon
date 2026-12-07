@@ -22,9 +22,9 @@ for (const [size, viewport] of VIEWPORTS) {
       await expect(screen).toContainText('توافقی')
       await expect(screen).toContainText('می‌برد')
       await expect(screen.getByTestId('refused-chip')).toContainText('دارو')
-      await expect(screen.getByTestId('who')).toContainText('نام بعد از قبول')
+      await expect(screen.getByTestId('who')).not.toContainText('نام بعد از قبول')
       await expect(page.getByTestId('trust-badge')).toContainText('۲ ارسال موفق')
-      await expect(page.getByTestId('intro-ask').filter({ visible: true })).toContainText('درخواست معرفی')
+      await expect(page.getByTestId('contact-send').filter({ visible: true })).toContainText('پیام بده')
       expect(await noSidewaysScroll(page)).toBe(true)
     })
 
@@ -51,20 +51,7 @@ for (const [size, viewport] of VIEWPORTS) {
       await expect(page.getByTestId('request')).toContainText('نامشخص')
       await expect(page.getByTestId('trust-badge')).toHaveCount(0)
       await expect(page.getByTestId('request')).not.toContainText('می‌برد')
-      await page.getByTestId('intro-ask').filter({ visible: true }).click()
-      await expect(page.getByTestId('ask-sheet')).toBeVisible()
-    })
-
-    test('C05.5 and C19.10 imported: the button says so before the tap, and nothing is sent', async ({ page }) => {
-      const calls = await mockCourier(page, { [R]: detail({ reach: 'published', trust_count: 0 }) })
-      await page.goto(COURIER('request/101'))
-      await expect(page.locator('body')).not.toContainText('sara_travel')
-      await page.getByTestId('published-open').filter({ visible: true }).click()
-      await expect(page.getByTestId('imported-note')).toContainText('این آگهی از کانال‌های عمومی آمده')
-      await expect(page.getByTestId('published-contact')).toContainText('@sara_travel')
-      await page.getByTestId('source-open').filter({ visible: true }).click()
-      expect(await page.evaluate(() => (window as unknown as { Telegram: { WebApp: { __opened: string[] } } }).Telegram.WebApp.__opened)).toContain(fx('published').source_url)
-      expect(calls.some((call) => call.path.endsWith('/intro/'))).toBe(false)
+      await expect(page.getByTestId('contact-send').filter({ visible: true })).toBeVisible()
     })
 
     test('C05.6 closed: same route and alert, with the route from the server', async ({ page }) => {
@@ -141,33 +128,6 @@ for (const [size, viewport] of VIEWPORTS) {
   test.describe(`C19 on ${size}`, () => {
     test.use({ viewport })
 
-    const ask = async (page: Page) => {
-      await page.goto(COURIER('request/101'))
-      await page.getByTestId('intro-ask').filter({ visible: true }).click()
-      return page.getByTestId('ask-sheet')
-    }
-
-    test('C19.1, C19.16, C19.2 ask with an own request, sending, then waiting', async ({ page }) => {
-      let body: object = detail({ my_request: fx('packageCard') }).body
-      let release: () => void = () => {}
-      const held = new Promise<void>((resolve) => (release = resolve))
-      await mockCourier(page, { [R]: () => ({ status: 200, body }) })
-      await page.route('**/api/v1/courier/requests/101/intro/', async (route) => {
-        await held
-        body = { ...body, intro_id: 7, intro_status: 'PENDING' }
-        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...fx('introTarget'), role: 'requester', requester_first_name: null, requester_trust_count: null }) })
-      })
-      const sheet = await ask(page)
-      await expect(sheet).toContainText('بسته‌ی شما')
-      await expect(sheet).toContainText('آیدی‌ها فقط اگر قبول کنند رد و بدل می‌شود.')
-      await sheet.getByTestId('ask-send').click()
-      await expect(sheet.getByTestId('ask-send')).toBeDisabled()
-      await expect(sheet.getByTestId('ask-send')).toContainText('در حال فرستادن')
-      release()
-      await expect(page.getByTestId('toast')).toContainText('درخواست معرفی فرستاده شد')
-      await expect(page.getByTestId('intro-waiting').filter({ visible: true })).toBeDisabled()
-    })
-
     test('C19.3 the target sees first name and their request, no id', async ({ page }) => {
       await mockCourier(page)
       await page.goto(COURIER('me/intros/7'))
@@ -188,51 +148,6 @@ for (const [size, viewport] of VIEWPORTS) {
       expect(calls.find((call) => call.path.endsWith('respond/'))?.body).toEqual({ accept: true })
     })
 
-    test('C19.5 declined, the requester sees no reason and no id', async ({ page }) => {
-      await mockCourier(page, { [R]: detail({ intro_id: 7, intro_status: 'DECLINED' }) })
-      await page.goto(COURIER('request/101'))
-      await expect(page.getByTestId('intro-declined')).toContainText('معرفی این بار انجام نشد')
-      await expect(page.getByTestId('same-route')).toBeVisible()
-      await expect(page.getByTestId('other-alert')).toBeVisible()
-    })
-
-    test('C19.6 unanswered at 72 h', async ({ page }) => {
-      await mockCourier(page, { [R]: detail({ intro_id: 7, intro_status: 'EXPIRED' }) })
-      await page.goto(COURIER('request/101'))
-      await expect(page.getByTestId('intro-unanswered')).toContainText('این درخواست معرفی منقضی شد')
-    })
-
-    test('C19.7 own cap', async ({ page }) => {
-      await mockCourier(page, { 'POST requests/101/intro/': coded(429, 'intro_cap_self') })
-      const sheet = await ask(page)
-      await sheet.getByTestId('ask-send').click()
-      await expect(page.getByTestId('cap-self')).toContainText('امروز ۵ درخواست معرفی فرستادید')
-      await expect(page.getByTestId('intro-ask').filter({ visible: true })).toBeDisabled()
-    })
-
-    test('C19.8 target cap', async ({ page }) => {
-      await mockCourier(page, { 'POST requests/101/intro/': coded(429, 'intro_cap_target') })
-      const sheet = await ask(page)
-      await sheet.getByTestId('ask-send').click()
-      await expect(page.getByTestId('cap-target')).toContainText('درخواست‌های زیادی برای ایشان رفته است')
-    })
-
-    test('C19.9 switch off: no contact path, alert instead', async ({ page }) => {
-      await mockCourier(page, { [R]: detail({ reach: 'off' }) })
-      await page.goto(COURIER('request/101'))
-      await expect(page.getByTestId('intros-off')).toContainText('معرفی دوطرفه موقتاً خاموش است.')
-      await expect(page.getByTestId('intro-ask')).toHaveCount(0)
-      await expect(page.getByTestId('request-alert').filter({ visible: true })).toBeVisible()
-    })
-
-    test('C19.11 no own request: send anyway or post first', async ({ page }) => {
-      await mockCourier(page)
-      const sheet = await ask(page)
-      await expect(sheet).not.toContainText('بسته‌ی شما')
-      await sheet.getByTestId('ask-post-first').click()
-      await page.waitForURL(/\/post\/package\?from=CA%3Atoronto&to=IR%3Atehran/)
-    })
-
     test('C19.12 target with no package on the asker side', async ({ page }) => {
       await mockCourier(page, { 'GET me/intros/7/': intro({ requester_request: null, requester_trust_count: 0 }) })
       await page.goto(COURIER('me/intros/7'))
@@ -246,62 +161,6 @@ for (const [size, viewport] of VIEWPORTS) {
       await page.getByTestId('intro-decline').click()
       await expect(page.getByTestId('toast')).toContainText('ثبت شد. آیدی شما به ایشان داده نمی‌شود.')
       await expect(page.getByTestId('intro-i-declined')).toContainText('رد شد')
-    })
-
-    test('C19.14 the bot cannot reach the target', async ({ page }) => {
-      await mockCourier(page, { 'POST requests/101/intro/': coded(409, 'intro_undelivered') })
-      const sheet = await ask(page)
-      await sheet.getByTestId('ask-send').click()
-      await expect(page.getByTestId('intro-undelivered')).toContainText('پیام به ایشان نرسید')
-      await expect(page.getByTestId('same-route')).toBeVisible()
-    })
-
-    test('C19.15 imported with no public contact', async ({ page }) => {
-      await mockCourier(page, { [R]: detail({ reach: 'none', trust_count: 0 }) })
-      await page.goto(COURIER('request/101'))
-      await expect(page.getByTestId('imported-none')).toContainText('راه تماس عمومی هم ندارد')
-      await expect(page.getByTestId('request-alert').filter({ visible: true })).toBeVisible()
-    })
-
-    test('C19.15 from a stale tap: published turns out to have nothing', async ({ page }) => {
-      await mockCourier(page, { [R]: detail({ reach: 'published', trust_count: 0 }), 'requests/101/published/': coded(409, 'intro_no_public_contact') })
-      await page.goto(COURIER('request/101'))
-      await page.getByTestId('published-open').filter({ visible: true }).click()
-      await expect(page.getByTestId('imported-none')).toBeVisible()
-    })
-
-    test('C19.17 send fails, retry is the same button', async ({ page }) => {
-      let fail = true
-      await mockCourier(page, { 'POST requests/101/intro/': () => (fail ? coded(500, 'server_error') : { status: 201, body: { ...fx('introTarget'), role: 'requester' } }) })
-      const sheet = await ask(page)
-      await sheet.getByTestId('ask-send').click()
-      await expect(sheet.getByTestId('ask-failed')).toContainText('درخواست فرستاده نشد.')
-      await expect(sheet.getByTestId('ask-send')).toContainText('تلاش مجدد')
-      fail = false
-      await sheet.getByTestId('ask-send').click()
-      await expect(page.getByTestId('toast')).toContainText('درخواست معرفی فرستاده شد')
-    })
-
-    test('C18.8 connection lost on send, and the intro had landed: waiting, one intro', async ({ page }) => {
-      let landed = false
-      const calls = await mockCourier(page, {
-        'POST requests/101/intro/': () => {
-          landed = true
-          return 'abort'
-        },
-        [R]: () => detail(landed ? { intro_id: 7, intro_status: 'PENDING' } : {}),
-      })
-      const sheet = await ask(page)
-      await sheet.getByTestId('ask-send').click()
-      await expect(page.getByTestId('intro-waiting').filter({ visible: true })).toBeVisible()
-      expect(calls.filter((call) => call.path.endsWith('/intro/')).length).toBe(1)
-    })
-
-    test('C18.8 connection lost on send, and it did not land: retry in the sheet', async ({ page }) => {
-      await mockCourier(page, { 'POST requests/101/intro/': 'abort' })
-      const sheet = await ask(page)
-      await sheet.getByTestId('ask-send').click()
-      await expect(page.getByTestId('ask-failed')).toBeVisible()
     })
 
     test('C19.18 late answer', async ({ page }) => {
@@ -330,12 +189,56 @@ for (const [size, viewport] of VIEWPORTS) {
       await page.waitForURL(/\/request\/101/)
     })
 
-    test('no name, username or id anywhere before acceptance', async ({ page }) => {
-      await mockCourier(page)
+  })
+
+  test.describe(`Direct contact on ${size}`, () => {
+    test.use({ viewport })
+
+    const opened = (page: Page) => page.evaluate(() => (window as unknown as { Telegram: { WebApp: { __opened: string[] } } }).Telegram.WebApp.__opened)
+
+    test('contact with a username: card, and the main button opens the chat', async ({ page }) => {
+      const calls = await mockCourier(page)
       await page.goto(COURIER('request/101'))
-      await expect(page.getByTestId('request')).toBeVisible()
-      const text = await page.locator('body').innerText()
-      for (const word of ['@', 'علی', 'ali_tehran', 'sara_travel']) expect(text).not.toContain(word)
+      const card = page.getByTestId('direct-contact')
+      await expect(card).toContainText('سارا')
+      await expect(card.getByTestId('contact-username')).toContainText('@sara_travel')
+      await expect(card.getByTestId('source-open')).toHaveCount(0)
+      await page.getByTestId('contact-send').filter({ visible: true }).click()
+      expect(await opened(page)).toContain(fx('requestDetail').contact.url)
+      expect(calls.some((call) => call.path.endsWith('/intro/'))).toBe(false)
+    })
+
+    test('contact with only an id, and the source post inside the card', async ({ page }) => {
+      const contact = { ...fx('requestDetail').contact, telegram_username: null, telegram_user_id: 123456789, url: 'tg://user?id=123456789', no_username: true }
+      const source = 'https://t.me/some_channel/55'
+      await mockCourier(page, { [R]: detail({ contact, source_url: source }) })
+      await page.goto(COURIER('request/101'))
+      const card = page.getByTestId('direct-contact')
+      await expect(card.getByTestId('contact-id')).toContainText('123456789')
+      await expect(card.getByTestId('contact-username')).toHaveCount(0)
+      await card.getByTestId('source-open').click()
+      expect(await opened(page)).toContain(source)
+    })
+
+    test('imported with no contact: the main button opens the source post', async ({ page }) => {
+      const source = 'https://t.me/some_channel/55'
+      await mockCourier(page, { [R]: detail({ contact: null, source_url: source, reach: 'none', trust_count: 0 }) })
+      await page.goto(COURIER('request/101'))
+      await expect(page.getByTestId('imported-note')).toBeVisible()
+      await expect(page.getByTestId('direct-contact')).toHaveCount(0)
+      await expect(page.getByTestId('contact-send')).toHaveCount(0)
+      await page.getByTestId('source-open').filter({ visible: true }).click()
+      expect(await opened(page)).toContain(source)
+    })
+
+    test('no contact and no source: alert instead', async ({ page }) => {
+      await mockCourier(page, { [R]: { status: 200, body: fx('requestDetailPackage') } })
+      await page.goto(COURIER('request/101'))
+      await expect(page.getByTestId('no-contact')).toContainText('راه تماسی از ایشان نداریم.')
+      await expect(page.getByTestId('contact-send')).toHaveCount(0)
+      await expect(page.getByTestId('source-open')).toHaveCount(0)
+      await page.getByTestId('request-alert').filter({ visible: true }).click()
+      await expect(page.getByTestId('alert-sheet')).toBeVisible()
     })
   })
 
@@ -402,13 +305,6 @@ for (const [size, viewport] of VIEWPORTS) {
       await page.goto(COURIER('me/matches/9', '&tgversion=6.0'))
       await page.getByTestId('contact-send').click()
       await expect(page.getByTestId('toast')).toContainText('تلگرام باز نشد. نام کاربری کپی شد.')
-    })
-
-    test('C06.7 already connected: the request page goes to the contact', async ({ page }) => {
-      await mockCourier(page, { [R]: detail({ intro_id: 7, intro_status: 'ACCEPTED' }), 'GET me/intros/7/': { status: 200, body: fx('introAccepted') } })
-      await page.goto(COURIER('request/101'))
-      await page.getByTestId('intro-connected').filter({ visible: true }).click()
-      await expect(page.getByTestId('intro-accepted').getByTestId('contact-username')).toBeVisible()
     })
 
     test('C06 a direct URL before acceptance shows no contact and continues the intro', async ({ page }) => {

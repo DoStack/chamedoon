@@ -157,7 +157,7 @@ for (const [size, viewport] of VIEWPORTS) {
       await expect(page.getByTestId('own-side')).toContainText('تورنتو ← تهران')
       await expect(page.getByTestId('mine-suggestions').getByTestId('request-card')).toHaveCount(2)
       await expect(page.getByTestId('mine-edit')).toBeVisible()
-      await expect(page.getByTestId('intro-ask')).toHaveCount(0)
+      await expect(page.getByTestId('direct-contact')).toHaveCount(0)
     })
 
     test('C12.5 no match yet: alert', async ({ page }) => {

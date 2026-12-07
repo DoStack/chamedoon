@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from courier import alerts as alert_domain
-from courier import conf, email_notices, intros, search, texts
+from courier import conf, intros, search, texts
 from courier.models import CourierIntro, CourierRouteAlert, CourierUserPrefs, IntroStatus
 from item_requests.models import Category, City, ItemRequest, RequestStatus, RequestType
 from item_requests.services import request_is_due
@@ -101,23 +101,31 @@ def date_passed(item: ItemRequest) -> bool:
 
 
 def request_detail(item: ItemRequest, viewer, names: Names) -> dict:
+    """2026-12-03: the other side's contact shows at once; no intro, no accept step."""
     trust = search.completed_counts({item.user_id})
-    intro = CourierIntro.objects.filter(requester=viewer, target_request=item).first()
     mine = intros.own_request_for(viewer, item)
-    if not conf.intros_enabled():
-        reach = "off"
-    elif intros.reachable_chat(item.user) is not None or email_notices.email_target(item.user):
-        reach = "intro"
-    else:
-        reach = "published" if search.has_way_to_reach(item) else "none"
-    known = (item.user.telegram_username or "",)
+    found = intros.direct_contact(item)
+    shown = (
+        {
+            "first_name": found["first_name"],
+            "telegram_username": found["telegram_username"],
+            "telegram_user_id": found["telegram_user_id"],
+            "url": found["telegram_url"],
+            "draft": "",
+            "no_username": not found["telegram_username"],
+        }
+        if found["telegram_url"]
+        else None
+    )
     return {
         **card(item, names, trust),
-        "description": search.public_text(item.description, known),
-        "excluded_other_text": search.public_text(item.excluded_other_text, known),
-        "reach": reach,
-        "intro_id": intro.pk if intro else None,
-        "intro_status": intros.live_intro_status(intro) if intro else None,
+        "description": search.shown_text(item.description),
+        "excluded_other_text": search.shown_text(item.excluded_other_text),
+        "reach": "direct" if shown or found["source_url"] else "none",
+        "contact": shown,
+        "source_url": found["source_url"],
+        "intro_id": None,
+        "intro_status": None,
         "my_request": card(mine, names, search.completed_counts({mine.user_id})) if mine else None,
     }
 
@@ -330,10 +338,21 @@ class RequestListSerializer(serializers.Serializer):
     next_offset = serializers.IntegerField(allow_null=True)
 
 
+class ContactSerializer(serializers.Serializer):
+    first_name = serializers.CharField(allow_blank=True)
+    telegram_username = serializers.CharField(allow_null=True)
+    telegram_user_id = serializers.IntegerField(allow_null=True)
+    url = serializers.CharField(allow_blank=True)
+    draft = serializers.CharField(allow_blank=True)
+    no_username = serializers.BooleanField()
+
+
 class RequestDetailSerializer(RequestCardSerializer):
     description = serializers.CharField(allow_blank=True)
     excluded_other_text = serializers.CharField(allow_blank=True)
-    reach = serializers.ChoiceField(choices=["intro", "published", "none", "off"])
+    reach = serializers.ChoiceField(choices=["direct", "intro", "published", "none", "off"])
+    contact = ContactSerializer(allow_null=True)
+    source_url = serializers.CharField(allow_null=True)
     intro_id = serializers.IntegerField(allow_null=True)
     intro_status = serializers.ChoiceField(choices=IntroStatus.choices, allow_null=True)
     my_request = RequestCardSerializer(allow_null=True)
@@ -384,15 +403,6 @@ class FacetsSerializer(serializers.Serializer):
     months = FacetMonthSerializer(many=True)
     sizes = FacetSizeSerializer(many=True)
     categories = FacetCategorySerializer(many=True)
-
-
-class ContactSerializer(serializers.Serializer):
-    first_name = serializers.CharField(allow_blank=True)
-    telegram_username = serializers.CharField(allow_null=True)
-    telegram_user_id = serializers.IntegerField(allow_null=True)
-    url = serializers.CharField(allow_blank=True)
-    draft = serializers.CharField(allow_blank=True)
-    no_username = serializers.BooleanField()
 
 
 class IntroSerializer(serializers.Serializer):

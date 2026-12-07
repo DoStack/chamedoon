@@ -161,7 +161,7 @@ export const ANON_ME = { id: 0, first_name: '', counts: null, prefs: { side: 'DE
 
 type Card = Record<string, unknown>
 const publicCard = (card: Card): Card => ({ trust_count: 0, refused: [], ...card })
-const publicDetail = (card: Card): Card => ({ ...publicCard(card), description: '', excluded_other_text: '', reach: 'intro', intro_id: null, intro_status: null, my_request: null })
+const publicDetail = (card: Card): Card => ({ ...publicCard(card), description: '', excluded_other_text: '', reach: 'direct', contact: null, source_url: null, intro_id: null, intro_status: null, my_request: null })
 
 // The public answers carry fewer fields than the signed-in ones; the screens get the same shape with empty extras.
 function publicShape(path: string, data: unknown): unknown {

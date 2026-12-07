@@ -473,19 +473,13 @@ class PublishedContactView(MeBase):
         "own_request",
         "request_inactive",
         "request_date_passed",
-        "contact_not_accepted",
         "intro_no_public_contact",
-        "intros_off",
         responses={200: s.PublishedContactSerializer},
         operation_id="request_published_contact",
-        description="Only for an imported post whose author never joined: the handle and the source post the author made public. Anyone reachable through an intro is `contact_not_accepted`. Sends nothing.",
+        description="Kept for old clients: the handle and the source post. The request detail now carries `contact` and `source_url` itself. Sends nothing.",
     )
     def get(self, request, pk: int):
         item = _open_request(pk, request.user)
-        if not conf.intros_enabled():
-            raise ApiError("intros_off")
-        if intros.reachable_chat(item.user) is not None:
-            raise ApiError("contact_not_accepted", intro_id=None)
         if not search.has_way_to_reach(item):
             raise ApiError("intro_no_public_contact")
         return out(s.PublishedContactSerializer, s.published_contact(item))

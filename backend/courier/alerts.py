@@ -173,8 +173,13 @@ def alert_message(alert: CourierRouteAlert, item: ItemRequest) -> tuple[str, lis
         "",
         *search.card_lines(item),
     ]
+    from courier.intros import contact_line
+
+    reach = contact_line(item)
+    if reach:
+        lines.append(reach)
     keyboard = [
-        [{"text": "💬 معرفی", "callback_data": f"cr:i:{item.pk}"}],
+        [{"text": "💬 راه تماس", "callback_data": f"cr:i:{item.pk}"}],
         [{"text": "🔕 خاموش کردن این گوش به زنگ", "callback_data": f"cr:al:p:{alert.pk}"}],
     ]
     return "\n".join(lines), keyboard
