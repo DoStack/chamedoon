@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import base64
 import logging
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,10 +21,10 @@ from tests.test_outreach_agent import SECRET, AgentTestCase
 WORKER = Path(__file__).resolve().parents[2] / "outreach_worker" / "worker.py"
 
 
-def worker_functions(**names):
+def worker_functions(*extra, **names):
     """`is_outreach_chat` and `scan_dialogs` from the worker source, run against the given fakes (no Telethon here)."""
     tree = ast.parse(WORKER.read_text(encoding="utf-8"))
-    wanted = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in {"is_outreach_chat", "scan_dialogs"}]
+    wanted = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in {"is_outreach_chat", "scan_dialogs", *extra}]
     module = ast.Module(body=wanted, type_ignores=[])
     space = {"TelegramClient": object, "DIALOG_SCAN_LIMIT": 60, "logger": logging.getLogger("worker-test"), **names}
     exec(compile(module, str(WORKER), "exec"), space)  # noqa: S102 - our own source, for the test only
@@ -99,3 +100,25 @@ class Audit20261201StrangerScanTests(AgentTestCase):
         self.assertIn(555, got["recipient_ids"])
         self.assertIn("late_poster", got["recipient_usernames"])
         self.assertIn("telegram_user_ids", got)
+
+    def test_a_refused_photo_does_not_stop_the_catch_up(self) -> None:
+        """monis, 2026-12-05 to 12-08: the backend answered `no_listing` for one photo and the account never started."""
+
+        class Refused(Exception):
+            pass
+
+        def inbound_photo(turn_id, data):
+            raise Refused('{"ok":false,"error":"no_listing"}')
+
+        async def call(func, *args, **kwargs):
+            return func(*args, **kwargs)
+
+        async def download_media(message, kind):
+            return b"jpg"
+
+        api = SimpleNamespace(inbound=lambda **kwargs: {"want_photo": True, "turn_id": 9}, inbound_photo=inbound_photo, OutreachApiError=Refused)
+        space = worker_functions("record_incoming", api_client=api, call=call, media_kind=lambda message: "photo", base64=base64, MAX_PHOTO_BYTES=100)
+        message = SimpleNamespace(photo=SimpleNamespace(sizes=[1]), video=None, file=None, id=1, raw_text="", date=None)
+        with self.assertLogs("worker-test", level="WARNING"):
+            answer = asyncio.run(space["record_incoming"](SimpleNamespace(download_media=download_media), "monis", 11, "", message))
+        self.assertEqual(answer["turn_id"], 9)
