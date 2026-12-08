@@ -260,7 +260,12 @@ async def record_incoming(client: TelegramClient, name: str, telegram_user_id: i
     if has_photo and (answer or {}).get("want_photo") and (getattr(message.photo, "sizes", None) or message.file):
         data = await client.download_media(message, bytes)
         if data and len(data) <= MAX_PHOTO_BYTES:
-            await call(api_client.inbound_photo, answer["turn_id"], base64.b64encode(data).decode("ascii"))
+            try:
+                await call(api_client.inbound_photo, answer["turn_id"], base64.b64encode(data).decode("ascii"))
+            except api_client.OutreachApiError as exc:
+                # The message is already stored. A refused photo ("no_listing" is a 400) must not stop the catch-up: it
+                # kept monis in a retry loop from 2026-12-05 to 12-08, never reaching its send and reply loop.
+                logger.warning("%s: photo of turn %s was not taken: %s", name, answer["turn_id"], exc)
     return answer or {}
 
 
