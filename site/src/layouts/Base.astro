@@ -163,6 +163,10 @@ const nav = [
       </div>
     </footer>
     <script>
+      import { tagSiteLinks } from '../scripts/sitelinks';
+      tagSiteLinks();
+    </script>
+    <script>
       import { initChrome } from '../scripts/chrome';
       // Wait for idle time so start-up never competes with the first render.
       if ('requestIdleCallback' in window) (window as any).requestIdleCallback(() => initChrome(), { timeout: 1500 });

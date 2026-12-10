@@ -63,7 +63,14 @@ def hogql(query: str, ttl: int = TTL) -> list[list] | None:
 
 
 # Events a person makes on purpose. Job events and passive ones (vitals, lifecycle) are left out.
-ACTIVE_EVENTS = ("app_opened", "bot_message", "bot_command", "bot_button", "bot_chat", "feed_view", "listing_open", "contact_revealed", "deeplink_open")
+HOUSING_ACTIVE = ("app_opened", "bot_message", "bot_command", "bot_button", "bot_chat", "feed_view", "listing_open", "contact_revealed", "deeplink_open")
+# Courier (باربری) Mini App and bot: opening a request, a route search, posting, the contact, matches (2026-12-10).
+COURIER_ACTIVE = (
+    "courier_boot", "courier_deeplink", "courier_request_open", "courier_route_list_view", "courier_post_start", "courier_post_submit",
+    "courier_post_submitted", "courier_contact_shown", "courier_contact_copy", "courier_contact_telegram_tap", "courier_contact_revealed",
+    "courier_mine_view", "courier_inbox_view", "courier_match_open", "courier_match_rating_sent", "courier_alert_create",
+)
+ACTIVE_EVENTS = HOUSING_ACTIVE + COURIER_ACTIVE
 NOISE_EVENTS = ("$web_vitals", "$autocapture", "header_collapse", "visibility_changed", "$pageleave", "$set", "tg_lifecycle", "api_request", "review_cycle", "ingest_cycle", "publish_cycle")
 
 
@@ -80,9 +87,11 @@ def _when(span) -> str:
 
 
 def team_filter(team_ids: list[int]) -> str:
+    # Shadow users (telegram id >= 9e12, 13 digits) never reach PostHog as people, but if one does it never counts.
+    shadow = " and not (startsWith(distinct_id, 'tg_9') and length(distinct_id) >= 16)"
     if not team_ids:
-        return ""
-    return " and distinct_id not in " + _in([f"tg_{t}" for t in team_ids])
+        return shadow
+    return shadow + " and distinct_id not in " + _in([f"tg_{t}" for t in team_ids])
 
 
 def active_per_day(days, team_ids: list[int]) -> dict[str, int] | None:

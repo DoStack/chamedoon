@@ -170,7 +170,7 @@ BOTS: dict[str, Bot] = {
         handle="@chamedoon_courier_bot",
         path="/api/telegram/webhook/",
         # api/telegram_webhook.py reads messages (/start, the route flow) and button taps; nothing else.
-        allowed_updates=("message", "callback_query"),
+        allowed_updates=("message", "callback_query", "my_chat_member"),
         token_name="TELEGRAM_BOT_TOKEN",
         secret_name="TELEGRAM_WEBHOOK_SECRET",
         token=_courier_token,
@@ -185,7 +185,7 @@ BOTS: dict[str, Bot] = {
         handle="@chamedoon_home_bot",
         path="/api/home/bot/webhook/",
         # chat_member: joins through an admin's own channel invite link (adminyar attribution).
-        allowed_updates=("message", "callback_query", "chat_member", "inline_query", "chosen_inline_result"),
+        allowed_updates=("message", "callback_query", "chat_member", "my_chat_member", "inline_query", "chosen_inline_result"),
         token_name="HOME_BOT_TOKEN",
         secret_name="HOME_WEBHOOK_SECRET",
         token=_housing_token,

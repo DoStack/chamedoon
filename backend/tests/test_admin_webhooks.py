@@ -214,7 +214,7 @@ class SetWebhookTests(WebhookCase):
         payload = self.courier.calls[0][1]
         self.assertEqual(payload["url"], COURIER_HOOK)
         self.assertEqual(payload["secret_token"], SENTINEL)
-        self.assertEqual(payload["allowed_updates"], ["message", "callback_query"])
+        self.assertEqual(payload["allowed_updates"], ["message", "callback_query", "my_chat_member"])
         self.assertIs(payload["drop_pending_updates"], False)
         self.assertEqual(self.courier.calls[1][1], {"commands": COURIER_COMMANDS})
         html = response.content.decode()
@@ -234,7 +234,7 @@ class SetWebhookTests(WebhookCase):
         payload = self.housing.calls[0][1]
         self.assertEqual(payload["url"], HOUSING_HOOK)
         self.assertEqual(payload["secret_token"], SENTINEL)
-        self.assertEqual(payload["allowed_updates"], ["message", "callback_query", "chat_member", "inline_query", "chosen_inline_result"])
+        self.assertEqual(payload["allowed_updates"], ["message", "callback_query", "chat_member", "my_chat_member", "inline_query", "chosen_inline_result"])
         self.assertIs(payload["drop_pending_updates"], False)
         self.assertEqual(self.housing.calls[1][1], {"commands": HOUSING_COMMANDS})
         self.assertNotIn("setWebhook", self.courier.methods)

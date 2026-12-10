@@ -45,6 +45,13 @@ def home_bot_webhook(request: HttpRequest) -> JsonResponse:
     if not isinstance(update, dict):
         return JsonResponse({"ok": True, "skipped": "bad json"})
     capture_update(update, HOUSING)
+    if "my_chat_member" in update:
+        # Blocked / restarted the bot: reachability for Pulse (users.BotMembership). No reply.
+        from users.membership import record_update
+        from users.models import BotKind
+
+        record_update(update, BotKind.HOUSING)
+        return JsonResponse({"ok": True})
     from home.botchat import handle_update
 
     try:

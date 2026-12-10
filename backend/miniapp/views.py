@@ -476,6 +476,11 @@ def login_view(request: HttpRequest) -> HttpResponse:
                 raise TelegramAuthError("init_data is required", status_code=400)
             if is_blocked(identity):
                 raise TelegramAuthError("User is deactivated", status_code=403)
+            if init_data and not signed_by_home_bot(init_data):
+                from courier.entry import record_open
+
+                # The courier template pages' sign-in (Pulse courier opens); before the upsert, for first_open.
+                record_open(identity.telegram_user_id, init_data, start_param=startapp or None, surface="legacy")
             user = upsert_telegram_user(identity)
             login_miniapp_user(request, user)
             consume_startapp(request, startapp)
