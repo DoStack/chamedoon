@@ -2,7 +2,7 @@
 
 ## What it is
 Multi-page analytics for the admins: Overview, Acquisition (per channel), Users and one page per user, Flows,
-Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
+Engagement, Bot audience, Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
 tooltip and most numbers open the rows behind them. Footers name the table or event behind each number.
 
 ## Where it runs
@@ -41,6 +41,20 @@ git archive --format=tar.gz -o pulse-src.tar.gz HEAD
 # copy to the VM as /tmp/pulse-src.tar.gz, then as root:
 bash /opt/chamedoon-pulse/app/deploy/pulse/deploy.sh   # first time: extract the tarball and run deploy/pulse/deploy.sh from it
 ```
+
+## Engagement and Bot audience (Pulse v2, 2026-12-10)
+- **Engagement** `/admin/pulse/engagement/`: DAU / WAU / MAU for all, housing and courier (PostHog `properties.side`, which
+  the bots and the Mini App set on every event), stickiness DAU/MAU, a 30-day trend per side, sessions from posthog-js
+  `$session_id` (per day, median length, events per session), weekly retention cohorts (week of the first active event,
+  weeks 0..6), and click-through: feed → listing → contact tap → contact got (PostHog people), alert sent → app open within
+  24 h (`home_homealertsent` → `home_homeentry`), channel post views → app opens from a `ch*` link.
+- **Bot audience** `/admin/pulse/audience/`: per bot, people who started it, opened its Mini App (`home_homeentry` or
+  `courier_courierentry`), bot-only, app-only, and whether we can message them: blocked = `users_botmembership` says
+  so (`my_chat_member` updates since 2026-12-10, plus a backfill from blocked housing alerts); reachable = membership is
+  `member` or, for housing, the last alert went out; unknown = the rest. Source split = first `/start` per person. Lists of
+  bot-only people and lapsed people (an app open before, nothing in 14 days), each row opens the user page.
+- Everywhere: team (`is_team`, PULSE_TEAM_USERNAMES) and shadow users (`telegram_user_id >= 9e12`) are left out
+  (`pulse.people.team_sql`, `posthog.team_filter`).
 
 ## Attribution rule (Acquisition, Users)
 First match wins: outreach (`member_at` set) → PostHog first touch (post link, landing, direct, with city) → bot only

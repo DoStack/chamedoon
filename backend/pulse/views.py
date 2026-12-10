@@ -16,7 +16,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from pulse import people, posthog, telegram
-from pulse.db import one, rows, value
+from pulse.db import SYNTHETIC_TG, one, rows, value
 
 TZ = ZoneInfo("America/Toronto")
 RANGES = {"1": 1, "7": 7, "30": 30, "90": 90, "all": 3650}
@@ -956,4 +956,173 @@ def promo(request):
         sel_admin=admin_id, sel_city=channel_id, post_channel=post_channel,
         post_channel_name=next((p.channel_name(c) for c in chans if c.pk == post_channel), ""),
         fake_members=p.FAKE_SPONSOR_MEMBERS, last_forward=p.last_forward_at(),
+    )
+
+
+# ---------------------------------------------------------------- engagement and bot audience (Pulse v2, 2026-12-10)
+
+SIDE_LABELS = (("all", "All"), ("housing", "Housing"), ("courier", "Courier"))
+
+
+def _stick(a: dict | None) -> str:
+    return _pct(a["d1"], a["d30"]) if a else "—"
+
+
+def _ctr(steps: list[int] | None, i: int) -> dict:
+    """Step i → i+1 of a people funnel: {"a", "b", "pct"}."""
+    if not steps:
+        return {"a": None, "b": None, "pct": "—"}
+    return {"a": steps[i], "b": steps[i + 1], "pct": _pct(steps[i + 1], steps[i])}
+
+
+def _alert_ctr(w: Window) -> dict:
+    """People sent a housing alert in the window who opened the Mini App within 24 h after one."""
+    sql, params = _team_sql("u")
+    r = one(
+        "select count(distinct s.telegram_user_id) a, count(distinct s.telegram_user_id) filter (where exists ("
+        "select 1 from home_homeentry e where e.telegram_user_id = s.telegram_user_id and e.created_at >= s.sent_at and e.created_at < s.sent_at + interval '1 day')) b "
+        "from home_homealertsent s left join users_user u on u.telegram_user_id = s.telegram_user_id "
+        f"where s.status = 'sent' and s.sent_at >= %s and s.sent_at < %s and s.telegram_user_id < %s {sql}",
+        [*w.sql_bounds(), SYNTHETIC_TG, *params],
+    )
+    return {"a": r["a"], "b": r["b"], "pct": _pct(r["b"], r["a"])}
+
+
+def _channel_ctr(w: Window) -> dict:
+    """Channel post views in the window (last snapshot of each post) against Mini App opens from a channel link (`ch*`)."""
+    views = value(
+        "select coalesce(sum(v), 0) from (select distinct on (channel_id, message_id) views v from adminyar_postviewsnapshot "
+        "where at >= %s and at < %s order by channel_id, message_id, at desc) x",
+        w.sql_bounds(),
+    ) or 0
+    sql, params = _team_sql("u")
+    opens = value(
+        "select count(*) from home_homeentry e left join users_user u on u.telegram_user_id = e.telegram_user_id "
+        f"where e.source like 'ch%%' and e.created_at >= %s and e.created_at < %s and coalesce(e.telegram_user_id, 0) < %s {sql}",
+        [*w.sql_bounds(), SYNTHETIC_TG, *params],
+    ) or 0
+    return {"a": views, "b": opens, "pct": _pct(opens, views)}
+
+
+@staff_only
+def engagement(request):
+    w = Window(request, default="30")
+    team = people.team_ids()
+    active = posthog.active_by_side(team)
+    d30 = w.day_list(30)
+    trend = posthog.active_per_day_by_side((_day_start(d30[0]), w.end), team)
+    sess = posthog.sessions(w.span, team)
+    cohorts = posthog.retention(team)
+    browse = posthog.funnel(["feed_view", "listing_open", "contact_tap", "contact_revealed"], w.span, team)
+    ctrs = [
+        ("Feed → listing", _ctr(browse, 0), "posthog feed_view → listing_open · people"),
+        ("Listing → contact tap", _ctr(browse, 1), "posthog listing_open → contact_tap · people"),
+        ("Tap → contact got", _ctr(browse, 2), "posthog contact_tap → contact_revealed · people"),
+        ("Alert sent → app open", _alert_ctr(w), "home_homealertsent sent → home_homeentry within 24 h · people"),
+        ("Channel post → app open", _channel_ctr(w), "adminyar_postviewsnapshot views → home_homeentry source ch* · opens"),
+    ]
+    sides = [{"key": k, "label": label, "a": (active or {}).get(k), "stick": _stick((active or {}).get(k))} for k, label in SIDE_LABELS]
+    ds = w.day_list(14)
+    charts = {
+        "trend": {
+            "type": "line", "x": d30, "missing": trend is None,
+            "series": [{"name": label, "data": [(trend or {}).get(d, {}).get(k) if trend else None for d in d30]} for k, label in SIDE_LABELS],
+        },
+        "sessions": {
+            "type": "bars", "x": ds, "missing": sess is None,
+            "series": [{"name": "Sessions", "data": [(sess or {}).get("per_day", {}).get(d, 0) for d in ds]}],
+        },
+    }
+    return _render(
+        request, "engagement.html", "engagement", "Engagement", charts,
+        sides=sides, active=active, sess=sess, cohorts=cohorts, weeks=range(7), ctrs=ctrs,
+    )
+
+
+BOTS = (("housing", "Housing bot", "home_homeentry"), ("courier", "Courier bot", "courier_courierentry"))
+LAPSED_DAYS = 14
+
+
+def _bot_audience(bot: str, entry_table: str) -> dict:
+    """Started / opened app / bot-only / app-only / reachable / blocked / unknown for one bot. Team and shadow users left out."""
+    sql, params = _team_sql("u")
+    send_ok = (
+        "exists (select 1 from home_homealertsent s where s.telegram_user_id = b.tg and s.status = 'sent' "
+        "and s.sent_at = (select max(sent_at) from home_homealertsent s2 where s2.telegram_user_id = b.tg))"
+        if bot == "housing" else "false"
+    )
+    r = one(
+        "with b as (select distinct bs.telegram_user_id tg from users_botstart bs join users_user u on u.id = bs.user_id "
+        f"where bs.bot = %s and bs.telegram_user_id < %s {sql}), "
+        f"e as (select distinct x.telegram_user_id tg from {entry_table} x left join users_user u on u.telegram_user_id = x.telegram_user_id "
+        f"where x.telegram_user_id is not null and x.telegram_user_id < %s {sql}), "
+        "m as (select telegram_user_id tg, status from users_botmembership where bot = %s) "
+        "select (select count(*) from b) started, (select count(*) from b where tg in (select tg from e)) opened, "
+        "(select count(*) from b where tg not in (select tg from e)) bot_only, (select count(*) from e where tg not in (select tg from b)) app_only, "
+        "(select count(*) from b left join m on m.tg = b.tg where m.status = 'blocked') blocked, "
+        f"(select count(*) from b left join m on m.tg = b.tg where coalesce(m.status, '') <> 'blocked' and (m.status = 'member' or {send_ok})) reachable",
+        [bot, SYNTHETIC_TG, *params, SYNTHETIC_TG, *params, bot],
+    )
+    r["unknown"] = r["started"] - r["blocked"] - r["reachable"]
+    r["sources"] = rows(
+        "select coalesce(nullif(first.source, ''), 'unknown') source, count(*) n from (select distinct on (bs.telegram_user_id) bs.source "
+        f"from users_botstart bs join users_user u on u.id = bs.user_id where bs.bot = %s and bs.telegram_user_id < %s {sql} "
+        "order by bs.telegram_user_id, bs.started_at) first group by 1 order by n desc",
+        [bot, SYNTHETIC_TG, *params],
+    )
+    return r
+
+
+def _audience_list(kind: str, limit: int = 100) -> list[dict]:
+    """Bot-only people (started a bot, never opened its Mini App) or lapsed people (active before, nothing in LAPSED_DAYS)."""
+    sql, params = _team_sql("u")
+    if kind == "bot_only":
+        found = rows(
+            "select u.id, bs.telegram_user_id tg, bs.bot, max(bs.started_at) last_at, (array_agg(bs.source order by bs.started_at))[1] source "
+            "from users_botstart bs join users_user u on u.id = bs.user_id "
+            f"where bs.telegram_user_id < %s {sql} and not exists (select 1 from home_homeentry e where e.telegram_user_id = bs.telegram_user_id) "
+            "and not exists (select 1 from courier_courierentry c where c.telegram_user_id = bs.telegram_user_id) "
+            "group by u.id, bs.telegram_user_id, bs.bot order by last_at desc limit %s",
+            [SYNTHETIC_TG, *params, limit],
+        )
+    else:
+        found = rows(
+            "select u.id, x.tg, x.bot, x.last_at, x.source from (select telegram_user_id tg, 'housing' bot, max(created_at) last_at, "
+            "(array_agg(source order by created_at))[1] source from home_homeentry where telegram_user_id is not null group by 1 "
+            "union all select telegram_user_id, 'courier', max(created_at), (array_agg(source order by created_at))[1] from courier_courierentry "
+            "where telegram_user_id is not null group by 1) x join users_user u on u.telegram_user_id = x.tg "
+            f"where x.tg < %s {sql} and x.last_at < now() - make_interval(days => %s) "
+            "and not exists (select 1 from home_homeentry e where e.telegram_user_id = x.tg and e.created_at >= now() - make_interval(days => %s)) "
+            "and not exists (select 1 from courier_courierentry c where c.telegram_user_id = x.tg and c.created_at >= now() - make_interval(days => %s)) "
+            "order by x.last_at desc limit %s",
+            [SYNTHETIC_TG, *params, LAPSED_DAYS, LAPSED_DAYS, LAPSED_DAYS, limit],
+        )
+    by_tg = {u["tg"]: u for u in people.users()}
+    out = []
+    for r in found:
+        u = by_tg.get(r["tg"], {})
+        out.append({**r, "name": u.get("name") or f"#{r['id']}", "username": u.get("username"), "link": u.get("link"), "status": None})
+    status = {(m["telegram_user_id"], m["bot"]): m["status"] for m in rows(
+        "select telegram_user_id, bot, status from users_botmembership where telegram_user_id = any(%s)", [[r["tg"] for r in out]],
+    )} if out else {}
+    for r in out:
+        r["status"] = status.get((r["tg"], r["bot"]))
+    return out
+
+
+@staff_only
+def audience(request):
+    bots = []
+    charts = {}
+    for key, label, table in BOTS:
+        a = _bot_audience(key, table)
+        bots.append({"key": key, "label": label, **a})
+        charts[f"reach_{key}"] = {
+            "type": "donut",
+            "data": [{"name": "Reachable", "value": a["reachable"]}, {"name": "Blocked", "value": a["blocked"]}, {"name": "Unknown", "value": a["unknown"]}],
+        }
+        charts[f"src_{key}"] = {"type": "hbars", "y": [s["source"] for s in a["sources"][:15]], "series": [{"name": "People", "data": [s["n"] for s in a["sources"][:15]]}], "mono": True}
+    return _render(
+        request, "audience.html", "audience", "Bot audience", charts,
+        bots=bots, bot_only=_audience_list("bot_only"), lapsed=_audience_list("lapsed"), lapsed_days=LAPSED_DAYS,
     )

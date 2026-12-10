@@ -19,6 +19,8 @@
     <a href="/admin/pulse/acquisition/" class="{% if page == 'acquisition' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Acquisition</a>
     <a href="/admin/pulse/users/" class="{% if page == 'users' or page == 'user' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/></svg>Users</a>
     <a href="/admin/pulse/flows/" class="{% if page == 'flows' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 5h18l-6 7v6l-6 3v-9z"/></svg>Flows</a>
+    <a href="/admin/pulse/engagement/" class="{% if page == 'engagement' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8M15 8h5v5"/></svg>Engagement</a>
+    <a href="/admin/pulse/audience/" class="{% if page == 'audience' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4zM8 9h8M8 12h5"/></svg>Bot audience</a>
     <a href="/admin/pulse/outreach/" class="{% if page == 'outreach' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Outreach{% if waiting_badge %}<span class="cnt">{{ waiting_badge }}</span>{% endif %}</a>
     <a href="/admin/pulse/promo/" class="{% if page == 'promo' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg>Promo &amp; admins</a>
     <span class="grp">Supply</span>

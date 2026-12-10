@@ -1,0 +1,27 @@
+{% extends "pulse/base.html" %}{% load humanize %}
+{% block content %}
+<div class="kpis">
+  {% for s in sides %}<a class="kpi" href="{{ ph }}insights/new" target="_blank" rel="noopener"><span class="l">{{ s.label }} · DAU / WAU / MAU</span><span class="v">{% if s.a %}{{ s.a.d1 }} / {{ s.a.d7 }} / {{ s.a.d30 }}{% else %}—{% endif %}</span><span class="s">{% if s.a %}stickiness DAU/MAU {{ s.stick }}{% else %}PostHog did not answer{% endif %}</span></a>{% endfor %}
+  <div class="kpi"><span class="l">Sessions, {{ w.label }}</span><span class="v">{% if sess %}{{ sess.count|intcomma }}{% else %}—{% endif %}</span><span class="s">{% if sess %}median {{ sess.median_secs }} s · {{ sess.avg_events }} events avg ({{ sess.median_events }} median){% else %}PostHog did not answer{% endif %}</span></div>
+</div>
+<div class="grid">
+  <div class="card c8"><header><h2>Active people per day, by side</h2><span class="sp"></span><span class="pill n">30 days · team left out</span></header>
+    <div class="body"><div class="ch" id="ch-trend"></div></div>
+    <footer><span class="src">posthog · distinct person_id · active events · properties.side</span></footer></div>
+  <div class="card c4"><header><h2>Sessions per day</h2><span class="sp"></span><span class="muted">14 days</span></header>
+    <div class="body"><div class="ch" id="ch-sessions"></div></div>
+    <footer><span class="src">posthog $session_id · first event's day</span></footer></div>
+  <div class="card c7"><header><h2>Weekly retention</h2><span class="sp"></span><span class="muted">cohort = week of first active event · weeks start Sunday</span></header>
+    <div class="body">{% if cohorts is None %}<div class="empty">PostHog did not answer.</div>{% else %}
+    <div class="tw"><table><thead><tr><th>Cohort</th><th class="r">People</th>{% for i in weeks %}<th class="r">W{{ i }}</th>{% endfor %}</tr></thead><tbody>
+    {% for c in cohorts %}<tr><td>{{ c.week }}</td><td class="r">{{ c.size }}</td>{% for cell in c.cells %}<td class="r"{% if cell.1 is not None %} style="background:color-mix(in srgb, var(--s1) {{ cell.1 }}%, transparent)" title="{{ cell.0 }} people"{% endif %}>{% if cell.1 is not None %}{{ cell.1 }}%{% else %}<span class="muted">·</span>{% endif %}</td>{% endfor %}</tr>
+    {% empty %}<tr><td colspan="9" class="empty">No cohorts yet.</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}</div>
+    <footer><span class="src">posthog · active events · last 7 cohorts</span></footer></div>
+  <div class="card c5"><header><h2>Click-through</h2><span class="sp"></span><span class="muted">{{ w.label }}</span></header>
+    <div class="body"><div class="tw"><table><thead><tr><th>Step</th><th class="r">From</th><th class="r">To</th><th class="r">Rate</th></tr></thead><tbody>
+    {% for label, c, src in ctrs %}<tr title="{{ src }}"><td>{{ label }}</td><td class="r">{{ c.a|default_if_none:"—"|intcomma }}</td><td class="r">{{ c.b|default_if_none:"—"|intcomma }}</td><td class="r"><b>{{ c.pct }}</b></td></tr>{% endfor %}
+    </tbody></table></div></div>
+    <footer><span class="src">hover a row for its source · team left out</span><a class="btn" href="/admin/pulse/flows/">Flows</a></footer></div>
+</div>
+{% endblock %}
