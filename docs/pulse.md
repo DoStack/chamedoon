@@ -2,7 +2,7 @@
 
 ## What it is
 Multi-page analytics for the admins: Overview, Acquisition (per channel), Users and one page per user, Flows,
-Engagement, Bot audience, Courier, Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
+Engagement, Bot audience, Courier, Website, Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
 tooltip and most numbers open the rows behind them. Footers name the table or event behind each number.
 
 ## Where it runs
@@ -66,6 +66,22 @@ bash /opt/chamedoon-pulse/app/deploy/pulse/deploy.sh   # first time: extract the
 - **Courier people:** anyone with a courier bot start, a courier app open or a real request, newest activity first, with their real request count, contacts got and courier bot status. Each row opens the user page.
 
 Team and shadow users are left out everywhere except imported requests, which belong to the import account by design.
+
+## Website (Pulse v2, 2026-12-10)
+
+`/admin/pulse/web/`. Public site traffic from PostHog (events with `site = 'public'`, sent by
+`site/src/components/Analytics.astro`): visitors (one anonymous id per browser tab), pageviews per day, top pages,
+`cta_click` by target and label, `outbound_telegram` by handle and `start=`. Conversions come from the DB: people whose
+bot start (`users_botstart.source`) or app open (`home_homeentry` / `courier_courierentry`) carried `site` or
+`site-<page>`, team and shadow users left out. "Never reached" is 100% minus conversions over visitors; the site id is
+anonymous, so it is a ratio, not a per-person match.
+
+## User page (Pulse v2)
+
+The user page timeline joins both sides: PostHog events (tagged with `side`), bot starts with their source, blocks and
+unblocks (`users_botmembership`), housing and courier app opens, housing alerts sent or blocked, courier requests (real
+and imported), courier contacts and intros. The header shows each bot's status (member, blocked, or only started) and
+the sides the person used; the Sessions count is the distinct PostHog `$session_id` values in the last 300 events.
 
 ## Attribution rule (Acquisition, Users)
 First match wins: outreach (`member_at` set) → PostHog first touch (post link, landing, direct, with city) → bot only

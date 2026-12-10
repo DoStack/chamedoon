@@ -168,13 +168,16 @@ def first_touch() -> dict[str, dict] | None:
 
 def person_events(telegram_id: int, limit: int = 300) -> list[dict] | None:
     res = hogql(
-        f"select toString(timestamp), event, properties.source, properties.kind, `$session_id`, properties.city from events where distinct_id = 'tg_{int(telegram_id)}' "
+        f"select toString(timestamp), event, properties.source, properties.kind, `$session_id`, properties.city, properties.side from events where distinct_id = 'tg_{int(telegram_id)}' "
         f"and event not in {_in(NOISE_EVENTS)} order by timestamp desc limit {int(limit)}",
         ttl=60,
     )
     if res is None:
         return None
-    return [{"at": r[0], "event": r[1], "source": r[2] or "", "kind": r[3] or "", "session": r[4] or "", "city": r[5] or ""} for r in res]
+    return [
+        {"at": r[0], "event": r[1], "source": r[2] or "", "kind": r[3] or "", "session": r[4] or "", "city": r[5] or "", "side": (r[6] if len(r) > 6 else "") or ""}
+        for r in res
+    ]
 
 
 def last_job_runs() -> dict[str, str] | None:
@@ -261,3 +264,41 @@ def event_counts(events: list[str], days, team_ids: list[int]) -> dict[str, int]
     """{event: count()} over the window (events, not people)."""
     res = hogql(f"select event, count() from events where {_when(days)} and event in {_in(events)}{team_filter(team_ids)} group by event")
     return None if res is None else {r[0]: r[1] for r in res}
+
+
+# ---------------------------------------------------------------- Pulse v2 website (2026-12-10)
+# The public site sends anonymous events (site/src/components/Analytics.astro): one random id per browser tab, `site = 'public'`.
+SITE = "properties.site = 'public'"
+
+
+def site_stats(span) -> dict | None:
+    """Website numbers over the window: totals, per day, top pages, CTA clicks and outbound Telegram clicks. None when PostHog is down."""
+    totals = hogql(
+        "select uniqIf(distinct_id, event = '$pageview'), countIf(event = '$pageview'), countIf(event = 'cta_click'), "
+        "countIf(event = 'outbound_telegram'), uniqIf(distinct_id, event = 'outbound_telegram') "
+        f"from events where {_when(span)} and {SITE}"
+    )
+    if not totals:
+        return None
+    per_day = hogql(
+        f"select toString(toDate(timestamp)) d, uniq(distinct_id), count() from events where {_when(span)} and {SITE} and event = '$pageview' group by d order by d"
+    )
+    pages = hogql(
+        f"select properties.$pathname p, count() n, uniq(distinct_id) from events where {_when(span)} and {SITE} and event = '$pageview' group by p order by n desc limit 20"
+    )
+    ctas = hogql(
+        f"select properties.target t, properties.label l, count() n, uniq(distinct_id) from events where {_when(span)} and {SITE} and event = 'cta_click' "
+        "group by t, l order by n desc limit 20"
+    )
+    outbound = hogql(
+        f"select properties.handle h, properties.start s, count() n, uniq(distinct_id) from events where {_when(span)} and {SITE} and event = 'outbound_telegram' "
+        "group by h, s order by n desc limit 20"
+    )
+    t = totals[0]
+    return {
+        "visitors": t[0], "pageviews": t[1], "cta": t[2], "outbound": t[3], "outbound_people": t[4],
+        "per_day": {r[0]: {"visitors": r[1], "pageviews": r[2]} for r in per_day or []},
+        "pages": [{"path": r[0] or "/", "views": r[1], "visitors": r[2]} for r in pages or []],
+        "ctas": [{"target": r[0] or "", "label": r[1] or "", "clicks": r[2], "people": r[3]} for r in ctas or []],
+        "outbound_rows": [{"handle": r[0] or "", "start": r[1] or "", "clicks": r[2], "people": r[3]} for r in outbound or []],
+    }

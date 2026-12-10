@@ -1,0 +1,40 @@
+{% extends "pulse/base.html" %}{% load humanize %}
+{% block content %}
+{% if site is None %}<div class="card"><div class="body"><p class="muted">PostHog did not answer: website numbers are missing. Conversions below come from the DB.</p></div></div>{% endif %}
+<div class="kpis">
+  <div class="kpi"><span class="l">Visitors · {{ w.label }}</span><span class="v">{% if site %}{{ site.visitors|intcomma }}{% else %}—{% endif %}</span><span class="s">{% if site %}{{ site.pageviews|intcomma }} pageviews{% endif %} · one id per browser tab</span></div>
+  <div class="kpi"><span class="l">CTA clicks</span><span class="v">{% if site %}{{ site.cta|intcomma }}{% else %}—{% endif %}</span><span class="s">buttons and app links</span></div>
+  <div class="kpi"><span class="l">Telegram clicks</span><span class="v">{% if site %}{{ site.outbound|intcomma }}{% else %}—{% endif %}</span><span class="s">{% if site %}{{ site.outbound_people|intcomma }} visitors{% endif %} · links to t.me</span></div>
+  <div class="kpi"><span class="l">Came to bot or app</span><span class="v">{{ conv.people|intcomma }}</span><span class="s">{% if reached is not None %}{{ reached }}% of visitors · {{ never }}% never reached bot or app{% else %}people with a site payload{% endif %}</span></div>
+</div>
+<div class="grid">
+  <div class="card c6"><header><h2>Visitors per day</h2><span class="sp"></span><span class="muted">14 days at least</span></header>
+    <div class="body"><div class="ch" id="ch-daily"></div></div>
+    <footer><span class="src">posthog $pageview · site = public</span></footer></div>
+  <div class="card c6"><header><h2>Top pages</h2><span class="sp"></span><span class="muted">{{ w.label }}</span></header>
+    <div class="body"><div class="ch" id="ch-pages"></div></div>
+    <footer><span class="src">posthog $pageview $pathname</span></footer></div>
+</div>
+<div class="grid">
+  <div class="card c6"><header><h2>CTA clicks</h2></header>
+    <div class="body"><div class="tw"><table><thead><tr><th>Target</th><th>Label</th><th class="r">Clicks</th><th class="r">Visitors</th></tr></thead><tbody>
+    {% for c in site.ctas %}<tr><td style="font-family:var(--mono)">{{ c.target|default:"—" }}</td><td>{{ c.label|default:"—" }}</td><td class="r">{{ c.clicks|intcomma }}</td><td class="r">{{ c.people|intcomma }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">No clicks.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+    <footer><span class="src">posthog cta_click</span></footer></div>
+  <div class="card c6"><header><h2>Telegram clicks</h2></header>
+    <div class="body"><div class="tw"><table><thead><tr><th>Handle</th><th>start=</th><th class="r">Clicks</th><th class="r">Visitors</th></tr></thead><tbody>
+    {% for o in site.outbound_rows %}<tr><td style="font-family:var(--mono)">{{ o.handle|default:"—" }}</td><td style="font-family:var(--mono)">{{ o.start|default:"—" }}</td><td class="r">{{ o.clicks|intcomma }}</td><td class="r">{{ o.people|intcomma }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">No clicks.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+    <footer><span class="src">posthog outbound_telegram</span></footer></div>
+</div>
+<div class="grid">
+  <div class="card"><header><h2>Conversions from the site</h2><span class="sp"></span><span class="muted">people whose bot start or app open carried <span style="font-family:var(--mono)">site</span> or <span style="font-family:var(--mono)">site-&lt;page&gt;</span></span></header>
+    <div class="body"><div class="tw"><table><thead><tr><th>Source</th><th>Where</th><th class="r">People</th></tr></thead><tbody>
+    {% for r in conv.rows %}<tr><td style="font-family:var(--mono)">{{ r.source }}</td><td>{{ r.via }}</td><td class="r">{{ r.people|intcomma }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="empty">Nobody yet.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+    <footer><span class="src">users_botstart.source · home_homeentry.source · courier_courierentry.source · team and shadow users left out · the site id is per tab and anonymous, so "never reached" is visitors minus these people, not a per-person match</span></footer></div>
+</div>
+{% endblock %}

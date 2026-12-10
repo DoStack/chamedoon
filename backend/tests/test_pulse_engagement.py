@@ -190,3 +190,97 @@ class CourierPageTests(TestCase):
         self.assertIn("IR:tehran", body)  # top routes chart data
         self.assertIn("/admin/pulse/users/%d/" % self.sara.id, body)
         self.assertNotIn("Teammate", body)
+
+
+class WebPageTests(TestCase):
+    """`/admin/pulse/web/`: site traffic from PostHog, conversions from `site*` payloads in the DB (2026-12-10)."""
+
+    def setUp(self):
+        cache.clear()
+        self.sara = make_user(telegram_user_id=401, first_name="Sara")
+        omar = make_user(telegram_user_id=402, first_name="Omar")
+        team = make_user(telegram_user_id=403, first_name="Teammate", is_team=True)
+        _start(self.sara, BotKind.HOUSING, "site-home")
+        _entry(HomeEntry, 401, "site-home")  # same person twice: counted once
+        _entry(CourierEntry, 402, "site")
+        _start(team, BotKind.COURIER, "site")
+        _entry(HomeEntry, 402, "board")  # not from the site
+
+    def test_conversions_count_each_person_once_without_the_team(self):
+        conv = views._site_conversions(views.Window(staff_get("/admin/pulse/web/")))
+        self.assertEqual(conv["people"], 2)
+        by = {(r["source"], r["via"]): r["people"] for r in conv["rows"]}
+        self.assertEqual(by, {("site-home", "bot housing"): 1, ("site-home", "housing app"): 1, ("site", "courier app"): 1})
+
+    def test_site_stats_maps_columns(self):
+        answers = [
+            [[20, 55, 6, 4, 3]],
+            [["2026-12-10", 20, 55]],
+            [["/", 30, 15], [None, 2, 1]],
+            [["app", "Open app", 6, 5]],
+            [["ChamedoonBot", "site_home", 4, 3]],
+        ]
+        with mock.patch.object(posthog, "hogql", side_effect=answers) as q:
+            out = posthog.site_stats(7)
+        self.assertEqual((out["visitors"], out["pageviews"], out["cta"], out["outbound"], out["outbound_people"]), (20, 55, 6, 4, 3))
+        self.assertEqual(out["pages"][1]["path"], "/")
+        self.assertEqual(out["outbound_rows"][0]["start"], "site_home")
+        self.assertTrue(all("properties.site = 'public'" in c[0][0] for c in q.call_args_list))
+
+    @override_settings(**PAGE)
+    def test_page_renders_and_reports_never_reached(self):
+        site = {"visitors": 10, "pageviews": 30, "cta": 3, "outbound": 2, "outbound_people": 2, "per_day": {}, "pages": [{"path": "/fa/", "views": 9, "visitors": 5}], "ctas": [], "outbound_rows": []}
+        with mock.patch.object(posthog, "site_stats", return_value=site), override_settings(TEMPLATES=_templates()):
+            body = views.web(staff_get("/admin/pulse/web/")).content.decode()
+        self.assertIn("20% of visitors", body)
+        self.assertIn("80% never reached", body)
+        self.assertIn("site-home", body)
+
+    @override_settings(**PAGE)
+    def test_page_renders_with_posthog_down(self):
+        with mock.patch.object(posthog, "hogql", return_value=None), override_settings(TEMPLATES=_templates()):
+            response = views.web(staff_get("/admin/pulse/web/"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("PostHog did not answer", response.content.decode())
+
+
+class UserPageV2Tests(TestCase):
+    """The user page shows both sides: bot starts and blocks, app opens, courier requests and contacts, bot status (2026-12-10)."""
+
+    def setUp(self):
+        cache.clear()
+        from courier.models import CourierContactReveal
+        from tests.test_courier_country_channels import make_request
+
+        self.sara = make_user(telegram_user_id=501, first_name="Sara")
+        omar = make_user(telegram_user_id=502, first_name="Omar")
+        _start(self.sara, BotKind.COURIER, "site-courier")
+        _entry(HomeEntry, 501, "board")
+        _entry(CourierEntry, 501, "site-courier")
+        make_request(self.sara)
+        trip = make_request(omar)
+        CourierContactReveal.objects.create(user=self.sara, request=trip, day=timezone.localdate())
+        BotMembership.objects.create(telegram_user_id=501, bot=BotKind.HOUSING, status="blocked")
+
+    def test_rows_cover_both_sides(self):
+        out = views._user_v2_rows(self.sara.id, 501)
+        whats = " | ".join(r["what"] for r in out)
+        for text in ("Started the courier bot", "Blocked the housing bot", "Opened the housing app", "Opened the courier app", "Posted a package", "Got a courier contact"):
+            self.assertIn(text, whats)
+        self.assertEqual({r["side"] for r in out}, {"housing", "courier"})
+
+    @override_settings(**PAGE)
+    def test_page_shows_bot_status_and_sessions(self):
+        events = [
+            {"at": "2026-12-10 10:00:00", "event": "courier_app_open", "source": "", "kind": "", "session": "s1", "city": "", "side": "courier"},
+            {"at": "2026-12-10 09:00:00", "event": "home_open", "source": "", "kind": "", "session": "s2", "city": "", "side": "housing"},
+            {"at": "2026-12-10 08:00:00", "event": "home_view", "source": "", "kind": "", "session": "s1", "city": "", "side": "housing"},
+        ]
+        with mock.patch.object(posthog, "person_events", return_value=events), override_settings(TEMPLATES=_templates()):
+            response = views.user_detail(staff_get(f"/admin/pulse/users/{self.sara.id}/"), self.sara.id)
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("<span>Sessions</span><b>2</b>", body)
+        self.assertIn("Housing bot: blocked", body)
+        self.assertIn("Courier bot: started", body)
+        self.assertIn("Got a courier contact", body)

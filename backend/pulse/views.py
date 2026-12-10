@@ -411,11 +411,18 @@ def user_detail(request, user_id: int):
     events = posthog.person_events(user["tg"])
     timeline = []
     for e in events or []:
-        timeline.append({"at": _dt(e["at"]), "what": e["event"], "note": " · ".join(x for x in (e["source"], e["kind"], e["city"]) if x), "session": e["session"], "db": False})
+        timeline.append({"at": _dt(e["at"]), "what": e["event"], "note": " · ".join(x for x in (e["source"], e["kind"], e["city"]) if x), "session": e["session"], "side": e.get("side", ""), "db": False})
     for r in reveals:
-        timeline.append({"at": r["created_at"], "what": f"Contact revealed · listing {r['lid']} · {r['city']}", "note": "home_contactreveal", "post": r["post_id"], "db": True})
+        timeline.append({"at": r["created_at"], "what": f"Contact revealed · listing {r['lid']} · {r['city']}", "note": "home_contactreveal", "post": r["post_id"], "side": "housing", "db": True})
     for a in alerts:
-        timeline.append({"at": a["created_at"], "what": f"Alert saved · {a['city'] or a['country']}", "note": "home_homealert", "db": True})
+        timeline.append({"at": a["created_at"], "what": f"Alert saved · {a['city'] or a['country']}", "note": "home_homealert", "side": "housing", "db": True})
+    timeline += _user_v2_rows(user_id, user["tg"])
+    bots = {r["bot"]: r for r in rows("select bot, status, changed_at, via from users_botmembership where telegram_user_id=%s", [user["tg"]])}
+    started = {r["bot"] for r in rows("select distinct bot from users_botstart where user_id=%s", [user_id])}
+    bot_status = [
+        {"label": label, "status": bots.get(key, {}).get("status", ""), "at": bots.get(key, {}).get("changed_at"), "started": key in started}
+        for key, label, _t in BOTS
+    ]
     for m in messages:
         if m["sent_at"]:
             timeline.append({"at": m["sent_at"], "what": f"Outreach {m['kind']} from {people.account_label(m['account'] or '')}", "note": "outreach_outreachmessage", "db": True})
@@ -425,13 +432,45 @@ def user_detail(request, user_id: int):
     timeline.sort(key=lambda t: t["at"], reverse=True)
     for t in timeline:
         t["local"] = _local(t["at"])
-    sessions = sorted({t["session"] for t in timeline if t.get("session")})
+    sessions = []  # newest first, each once
+    for t in timeline:
+        if t.get("session") and t["session"] not in sessions:
+            sessions.append(t["session"])
+    sides = {t.get("side") for t in timeline} & {"housing", "courier"}
     return _render(
         request, "user.html", "user", f"User #{user_id}", None,
         u=user, reveals=reveals, alerts=alerts, saved=saved, messages=messages, conv=conv, timeline=timeline[:200],
         ph_missing=events is None, person_url=posthog.person_url(user["tg"]), sessions=[(s, posthog.replay_url(s)) for s in sessions][:10],
-        account_label=people.account_label,
+        session_count=len(sessions), bot_status=bot_status, sides=sorted(sides), account_label=people.account_label,
     )
+
+
+def _user_v2_rows(user_id: int, tg: int) -> list[dict]:
+    """Pulse v2 DB rows of one person across both sides: bot starts and blocks, app opens, housing alerts, courier requests, contacts and intros."""
+    out = []
+    for r in rows("select bot, source, started_at from users_botstart where user_id=%s order by started_at desc limit 50", [user_id]):
+        out.append({"at": r["started_at"], "what": f"Started the {r['bot']} bot", "note": f"users_botstart · source {r['source'] or 'unknown'}", "side": r["bot"], "db": True})
+    for r in rows("select bot, status, changed_at, via from users_botmembership where telegram_user_id=%s", [tg]):
+        verb = "Blocked" if r["status"] == "blocked" else "Unblocked"
+        out.append({"at": r["changed_at"], "what": f"{verb} the {r['bot']} bot", "note": f"users_botmembership · {r['via']}", "side": r["bot"], "db": True})
+    for r in rows("select source, first_open, created_at from home_homeentry where telegram_user_id=%s order by created_at desc limit 100", [tg]):
+        out.append({"at": r["created_at"], "what": "Opened the housing app" + (" (first time)" if r["first_open"] else ""), "note": f"home_homeentry · {r['source']}", "side": "housing", "db": True})
+    for r in rows("select source, surface, first_open, created_at from courier_courierentry where telegram_user_id=%s order by created_at desc limit 100", [tg]):
+        out.append({"at": r["created_at"], "what": "Opened the courier app" + (" (first time)" if r["first_open"] else ""), "note": f"courier_courierentry · {r['source']} · {r['surface']}", "side": "courier", "db": True})
+    for r in rows("select status, sent_at, listing_id from home_homealertsent where telegram_user_id=%s order by sent_at desc limit 50", [tg]):
+        out.append({"at": r["sent_at"], "what": f"Housing alert {r['status']} · listing {r['listing_id']}", "note": "home_homealertsent", "side": "housing", "db": True})
+    for r in rows(
+        "select id, type, imported, origin_country, origin_city, destination_country, destination_city, created_at from item_requests_itemrequest where user_id=%s order by created_at desc limit 50",
+        [user_id],
+    ):
+        kind = "package" if r["type"] == "DEMAND" else "trip"
+        route = f"{r['origin_country']}:{r['origin_city']} → {r['destination_country']}:{r['destination_city']}"
+        out.append({"at": r["created_at"], "what": f"Posted a {kind}{' (imported)' if r['imported'] else ''} · {route}", "note": f"item_requests_itemrequest #{r['id']}", "side": "courier", "db": True})
+    for r in rows("select request_id, via, created_at from courier_couriercontactreveal where user_id=%s order by created_at desc limit 50", [user_id]):
+        out.append({"at": r["created_at"], "what": f"Got a courier contact · request {r['request_id']}", "note": f"courier_couriercontactreveal · {r['via']}", "side": "courier", "db": True})
+    for r in rows("select target_request_id, status, created_at from courier_courierintro where requester_id=%s order by created_at desc limit 50", [user_id]):
+        out.append({"at": r["created_at"], "what": f"Asked for a courier intro · request {r['target_request_id']} · {r['status']}", "note": "courier_courierintro", "side": "courier", "db": True})
+    return out
 
 
 # ---------------------------------------------------------------- flows
@@ -1228,4 +1267,55 @@ def courier(request):
     return _render(
         request, "courier.html", "courier", "Courier", charts,
         active=active, opens=opens, reqs=reqs, alerts=alerts, ph_alerts=ph_alerts, users=_courier_users(),
+    )
+
+
+# ---------------------------------------------------------------- website (Pulse v2, 2026-12-10)
+
+
+def _site_conversions(w: Window) -> dict:
+    """People whose bot start or app open in the window carried a website payload (`site` / `site-<page>`), and the page they came from."""
+    sql, params = _team_sql("u")
+    b = w.sql_bounds()
+    found = rows(
+        "with s as ("
+        "select bs.telegram_user_id tg, bs.source, 'bot ' || bs.bot via from users_botstart bs where bs.started_at >= %s and bs.started_at < %s and bs.source like 'site%%' "
+        "union all select e.telegram_user_id, e.source, 'housing app' from home_homeentry e where e.created_at >= %s and e.created_at < %s and e.source like 'site%%' "
+        "union all select e.telegram_user_id, e.source, 'courier app' from courier_courierentry e where e.created_at >= %s and e.created_at < %s and e.source like 'site%%') "
+        "select s.source, s.via, count(distinct s.tg) people from s left join users_user u on u.telegram_user_id = s.tg "
+        f"where s.tg is not null and s.tg < %s {sql} group by s.source, s.via order by people desc",
+        [*b, *b, *b, SYNTHETIC_TG, *params],
+    )
+    total = value(
+        "with s as (select telegram_user_id tg from users_botstart where started_at >= %s and started_at < %s and source like 'site%%' "
+        "union select telegram_user_id from home_homeentry where created_at >= %s and created_at < %s and source like 'site%%' "
+        "union select telegram_user_id from courier_courierentry where created_at >= %s and created_at < %s and source like 'site%%') "
+        f"select count(distinct s.tg) from s left join users_user u on u.telegram_user_id = s.tg where s.tg is not null and s.tg < %s {sql}",
+        [*b, *b, *b, SYNTHETIC_TG, *params],
+    )
+    return {"people": total or 0, "rows": found}
+
+
+@staff_only
+def web(request):
+    w = Window(request)
+    site = posthog.site_stats(w.span)
+    conv = _site_conversions(w)
+    d = w.day_list(14)
+    per_day = (site or {}).get("per_day", {})
+    visitors = (site or {}).get("visitors") or 0
+    reached = min(100, round(conv["people"] * 100 / visitors)) if visitors else None
+    charts = {
+        "daily": {
+            "type": "bars", "x": d, "missing": site is None,
+            "series": [{"name": "Visitors", "data": [per_day.get(x, {}).get("visitors", 0) for x in d]}, {"name": "Pageviews", "data": [per_day.get(x, {}).get("pageviews", 0) for x in d]}],
+        },
+        "pages": {
+            "type": "hbars", "y": [p["path"] for p in (site or {}).get("pages", [])[:12]], "mono": True, "missing": site is None,
+            "series": [{"name": "Pageviews", "data": [p["views"] for p in (site or {}).get("pages", [])[:12]]}],
+        },
+    }
+    return _render(
+        request, "web.html", "web", "Website", charts,
+        site=site, conv=conv, reached=reached, never=(None if reached is None else 100 - reached),
     )
