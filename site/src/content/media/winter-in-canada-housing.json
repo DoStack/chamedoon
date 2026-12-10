@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-thermo-1600.avif",
+  "ph-thermo-1600.webp",
+  "ph-thermo-800.avif",
+  "ph-thermo-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "kv6",
+  "cover-800.webp": "z0c",
+  "cover.avif": "1uvw",
+  "cover.jpg": "4z7n",
+  "og.jpg": "2jc4",
+  "ph-thermo-1600.avif": "xqn",
+  "ph-thermo-1600.webp": "18mq",
+  "ph-thermo-800.avif": "ch5",
+  "ph-thermo-800.webp": "i36",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "پنجره یخ‌زده با برف بیرون، شوفاژ زیر پنجره و فنجان چای روی لبه پنجره",
+   "ai": true
+  },
+  "inline": {
+   "thermo": {
+    "alt": "ترموستات دیواری در اتاق نشیمن گرم با پس‌زمینه برفی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
