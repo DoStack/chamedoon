@@ -40,6 +40,7 @@ from home.models import (
     HomeAlert,
     HomeAlertSent,
     HomeChannel,
+    HomeChatState,
     HomeListing,
     HomeUserPrefs,
     ListingKind,
@@ -110,6 +111,11 @@ DAILY_HOUR = 9
 COUNTRY_TZ = {"CA": "America/Toronto", "DE": "Europe/Berlin"}
 CITY_TZ = {"vancouver": "America/Vancouver", "calgary": "America/Edmonton"}
 PAUSE_DAYS = 7
+# Telegram has no chat with a person who never started the housing bot (alerts copied from a Mini App
+# "wanted" post). After such an answer the bot tries them again only when they open the bot, or once a day
+# (requestWriteAccess in the Mini App opens the chat without a bot message).
+UNREACHABLE_RETRY = timedelta(days=1)
+_UNREACHABLE_TEXT = ("chat not found", "can't initiate conversation", "user not found")
 FEEDBACK_REASONS = {"p": ("price", "💶 قیمت"), "a": ("area", "📍 محله"), "t": ("type", "🏷 نوع"), "o": ("stale", "🕰 کهنه بود")}
 
 
@@ -826,6 +832,35 @@ def _to_inbox(batch: list[tuple[HomeAlert, HomeListing]]) -> None:
         write(alert.user_id, NotificationKind.ALERT_MATCH, alert=alert, title=summary(alert), match_count=counts[pk])
 
 
+def is_unreachable(exc: bot.BotError) -> bool:
+    """Telegram has no chat with this person: they never started the bot. Not a 403 block, not a bug."""
+    text = (exc.description or "").casefold()
+    return exc.code in {400, 403} and any(part in text for part in _UNREACHABLE_TEXT)
+
+
+def is_transient(exc: bot.BotError) -> bool:
+    """Network trouble or a Telegram 5xx: nothing is recorded, so the next run tries the same listing again."""
+    return exc.code == 0 or exc.code >= 500
+
+
+def unreachable_users(user_ids, now: datetime) -> set[int]:
+    """People whose last send found no chat, less than UNREACHABLE_RETRY ago, and who have not opened the bot since."""
+    last_row: dict[int, tuple[str, datetime]] = {}
+    for user_id, status, sent_at in (
+        HomeAlertSent.objects.filter(telegram_user_id__in=user_ids).order_by("telegram_user_id", "-sent_at", "-id").values_list("telegram_user_id", "status", "sent_at")
+    ):
+        last_row.setdefault(user_id, (status, sent_at))
+    waiting = {
+        user_id: sent_at
+        for user_id, (status, sent_at) in last_row.items()
+        if status == AlertSendStatus.UNREACHABLE and now - sent_at < UNREACHABLE_RETRY
+    }
+    if not waiting:
+        return set()
+    opened = dict(HomeChatState.objects.filter(telegram_user_id__in=waiting).values_list("telegram_user_id", "updated_at"))
+    return {user_id for user_id, sent_at in waiting.items() if not (opened.get(user_id) and opened[user_id] > sent_at)}
+
+
 def candidates():
     since = timezone.now() - timedelta(days=WINDOW_DAYS)
     return shown_offers().filter(created_at__gte=since, last_seen__gte=since).order_by("created_at", "id")
@@ -853,6 +888,9 @@ def notify_pending(*, limit: int | None = None, stop_at: float | None = None) ->
         "sent": 0,
         "summaries": 0,
         "blocked": 0,
+        "unreachable": 0,
+        "unreachable_waiting": 0,
+        "transient": 0,
         "failed": 0,
         "over_daily_cap": 0,
         "quiet": 0,
@@ -891,6 +929,7 @@ def notify_pending(*, limit: int | None = None, stop_at: float | None = None) ->
     )
     muted = {user_id for user_id, prefs in prefs_of.items() if not (prefs.notify_enabled and prefs.notify_alerts)}
     quiet = {alert.pk: is_quiet(alert, now, prefs_of.get(alert.telegram_user_id)) for alert in alerts}
+    no_chat = unreachable_users({alert.telegram_user_id for alert in alerts}, now)
     pending: dict[int, list[tuple[HomeAlert, HomeListing]]] = {}
     picked: set[tuple[int, int]] = set()
     for listing in listings:
@@ -911,6 +950,10 @@ def notify_pending(*, limit: int | None = None, stop_at: float | None = None) ->
             if quiet[alert.pk]:
                 out["quiet"] += 1
                 capture_once_a_day("alert_quiet", user_id, properties={"alert_id": alert.pk}, bot=HOUSING)
+                continue
+            if user_id in no_chat:
+                # Left unrecorded: once they open the bot (or a day later) this listing still goes out.
+                out["unreachable_waiting"] += 1
                 continue
             picked.add(key)
             pending.setdefault(user_id, []).append((alert, listing))
@@ -935,18 +978,32 @@ def notify_pending(*, limit: int | None = None, stop_at: float | None = None) ->
                 if exc.retry_after:
                     out["retry_after"] = exc.retry_after
                     return out
-                blocked = exc.code == 403
+                if is_transient(exc):
+                    # Telegram did not answer: record nothing, so the next run sends these listings.
+                    out["transient"] += 1
+                    logger.warning("Home alert to %s not sent, will retry: %s", user_id, exc.description)
+                    return out
+                unreachable = is_unreachable(exc)
+                blocked = exc.code == 403 and not unreachable
                 if blocked:
                     HomeAlert.objects.filter(telegram_user_id=user_id).update(active=False)
-                status = AlertSendStatus.BLOCKED if blocked else AlertSendStatus.FAILED
+                if unreachable:
+                    status, counter_key = AlertSendStatus.UNREACHABLE, "unreachable"
+                elif blocked:
+                    status, counter_key = AlertSendStatus.BLOCKED, "blocked"
+                else:
+                    status, counter_key = AlertSendStatus.FAILED, "failed"
+                reason = f"{exc.code}: {exc.description}"[:200]
                 for failed_alert, failed_listing in batch:
                     HomeAlertSent.objects.create(
-                        telegram_user_id=user_id, listing=failed_listing, alert=failed_alert, status=status, error=exc.description[:200]
+                        telegram_user_id=user_id, listing=failed_listing, alert=failed_alert, status=status, error=reason
                     )
-                out["blocked" if blocked else "failed"] += 1
-                logger.info("Home alert to %s failed: %s", user_id, exc.description)
+                out[counter_key] += 1
+                logger.info("Home alert to %s %s: %s", user_id, status, reason)
                 if blocked:
                     capture("alert_blocked", telegram_id=user_id, properties={"alert_id": alert.pk}, **HOUSING)
+                if blocked or unreachable:
+                    # One answer is enough for this person in this run.
                     break
                 continue
             for sent_alert, sent_listing in batch:

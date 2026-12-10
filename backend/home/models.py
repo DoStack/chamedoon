@@ -693,6 +693,9 @@ class HomeAlert(models.Model):
 class AlertSendStatus(models.TextChoices):
     SENT = "sent", "Sent"
     BLOCKED = "blocked", "User blocked the bot"
+    # Telegram has no chat with them: they never started the housing bot ("chat not found",
+    # "bot can't initiate conversation"). Their alerts stay on; the next try waits (see alerts.UNREACHABLE_RETRY).
+    UNREACHABLE = "unreach", "Not reachable (never started the bot)"
     FAILED = "failed", "Failed"
 
 

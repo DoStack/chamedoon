@@ -486,6 +486,75 @@ class NotifierTests(TestCase):
         self.fake.fail = {}
         self.assertEqual(notify_pending()["sent"], 1)
 
+    def test_a_user_who_never_started_the_bot_is_unreachable_not_failed(self) -> None:
+        # Prod 2026-12-10: 186 of 189 "failed" rows were "chat not found" for people whose alert was copied
+        # from a Mini App wanted post and who never opened the housing bot; every new listing added another row.
+        self.fake.fail = {("sendMessage", USER_ID): bot.BotError("Bad Request: chat not found", code=400)}
+        alert = alert_for()
+        other = alert_for(user_id=OTHER_ID)
+        ca_listing(1)
+        ca_listing(2)
+        result = notify_pending()
+        self.assertEqual((result["unreachable"], result["failed"], result["blocked"], result["sent"]), (1, 0, 0, 2))
+        # One try for this person in a run; the row says why.
+        self.assertEqual(len([p for p in self.fake.sent() if p["chat_id"] == USER_ID]), 1)
+        row = HomeAlertSent.objects.get(telegram_user_id=USER_ID)
+        self.assertEqual(row.status, AlertSendStatus.UNREACHABLE)
+        self.assertEqual(row.error, "400: Bad Request: chat not found")
+        # Their alert stays on: they may still open the bot.
+        alert.refresh_from_db()
+        self.assertTrue(alert.active)
+        other.refresh_from_db()
+        self.assertTrue(other.active)
+
+        # Next runs within a day: no call, no row, the listing waits.
+        ca_listing(3)
+        before = len(self.fake.sent())
+        result = notify_pending()
+        self.assertEqual(result["unreachable"], 0)
+        self.assertEqual(result["unreachable_waiting"], 2)
+        self.assertEqual([p["chat_id"] for p in self.fake.sent()[before:]], [OTHER_ID])
+        self.assertEqual(HomeAlertSent.objects.filter(telegram_user_id=USER_ID).count(), 1)
+
+        # They open the bot: the waiting listings go out at once.
+        self.fake.fail = {}
+        HomeChatState.objects.create(telegram_user_id=USER_ID)
+        self.assertEqual(notify_pending()["sent"], 2)
+        self.assertEqual(HomeAlertSent.objects.filter(telegram_user_id=USER_ID, status=AlertSendStatus.SENT).count(), 2)
+
+    def test_an_unreachable_user_is_tried_again_after_a_day(self) -> None:
+        self.fake.fail = {("sendMessage", USER_ID): bot.BotError("Forbidden: bot can't initiate conversation with a user", code=403)}
+        alert = alert_for()
+        ca_listing(1)
+        result = notify_pending()
+        self.assertEqual((result["unreachable"], result["blocked"]), (1, 0))
+        alert.refresh_from_db()
+        self.assertTrue(alert.active)
+        ca_listing(2)
+        self.assertEqual(notify_pending()["unreachable_waiting"], 1)
+        HomeAlertSent.objects.update(sent_at=timezone.now() - timedelta(days=1, minutes=1))
+        self.fake.fail = {}
+        self.assertEqual(notify_pending()["sent"], 1)
+
+    def test_network_trouble_records_nothing_and_retries(self) -> None:
+        self.fake.fail = {"sendMessage": bot.BotError("Telegram unreachable: <urlopen error [Errno 104] Connection reset by peer>")}
+        alert_for()
+        ca_listing(1)
+        result = notify_pending()
+        self.assertEqual((result["transient"], result["failed"]), (1, 0))
+        self.assertEqual(HomeAlertSent.objects.count(), 0)
+        self.fake.fail = {}
+        self.assertEqual(notify_pending()["sent"], 1)
+
+    def test_other_errors_are_failed_with_their_reason(self) -> None:
+        self.fake.fail = {"sendMessage": bot.BotError("Bad Request: can't parse entities", code=400)}
+        alert_for()
+        ca_listing(1)
+        self.assertEqual(notify_pending()["failed"], 1)
+        row = HomeAlertSent.objects.get()
+        self.assertEqual(row.status, AlertSendStatus.FAILED)
+        self.assertEqual(row.error, "400: Bad Request: can't parse entities")
+
     def test_seen_and_stop_buttons(self) -> None:
         alert = alert_for()
         listing = ca_listing(1)
