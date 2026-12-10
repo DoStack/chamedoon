@@ -241,6 +241,9 @@ class ExchangeView(V1View):
         if is_blocked(identity):
             _auth_failed("user_blocked")
             raise ApiError("user_blocked")
+        from courier.entry import record_open
+
+        record_open(identity.telegram_user_id, init_data)  # before the upsert, so first_open means a new person
         user = upsert_telegram_user(identity)
         capture_user("miniapp_auth", user, source="api", side="courier", properties={"result": "success", "code": "", "new_user": is_new_user(user)})
         return out(
@@ -464,7 +467,13 @@ class RequestDetailView(MeBase):
         description="One open request. No name, username or source link. `reach` says what the main button does before the tap. Handles and links typed into free text are masked.",
     )
     def get(self, request, pk: int):
-        return out(s.RequestDetailSerializer, s.request_detail(_open_request(pk, request.user), request.user, s.Names()))
+        item = _open_request(pk, request.user)
+        body = s.request_detail(item, request.user, s.Names())
+        if body.get("contact") or body.get("source_url"):
+            from courier.entry import record_reveal
+
+            record_reveal(request.user, item, "app")  # the contact shows at once (2026-12-03): opening is the reveal
+        return out(s.RequestDetailSerializer, body)
 
 
 class PublishedContactView(MeBase):

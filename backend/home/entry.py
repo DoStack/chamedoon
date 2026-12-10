@@ -9,6 +9,7 @@
     o               an outreach DM (bot `o<token>` or `o_<token>`, Mini App `src-o-<token>`): the token never leaves this module
     ib              a button of an outreach «glass button» card (`ib<token>`, `src-ib-<token>`, home.inline_buttons)
     share           a listing a user shared from the Mini App (`src-share`)
+    site site-<page>   the website: bot `site` / `site_<page>`, Mini App and city links `..._src-site[-<page>]`
     alert           the «گوش به زنگ» link of a channel post (`alert_home_<cc>_<city>`)
     bot             a button the bot itself sent (home_alerts, home_q<id> without src, ...)
     board courier   courier channel boards / courier links
@@ -83,6 +84,9 @@ def source_of(value: str | None, src: str = "") -> tuple[str, str]:
         return (_tag(src) if src else "nosrc"), city
     if lower == "site":
         return "site", ""
+    if lower.startswith("site_"):
+        # The website's bare bot links: `site_<page>` (site/src/scripts/sitelinks.ts), counted per page.
+        return _tag(f"site-{lower[5:].replace('_', '-')}"), ""
     if lower.startswith("board_"):
         return "board", ""
     if _COURIER.match(lower):

@@ -255,3 +255,45 @@ class CourierDigestPost(models.Model):
 
     def __str__(self) -> str:
         return f"{self.scope} {self.day} {self.status}"
+
+
+class CourierEntry(models.Model):
+    """One courier Mini App open (courier.entry.record_open): its signed start param and where the link came from.
+
+    Like home.HomeEntry: a retry of the same open within 30 minutes is not a second row. Since 2026-12-10.
+    """
+
+    telegram_user_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    start_param = models.CharField(max_length=64, blank=True)
+    source = models.CharField(max_length=32, db_index=True, help_text="home.entry.source_of: board, courier, site-<page>, direct...")
+    bot = models.CharField(max_length=8, blank=True, default="courier", help_text="The bot that signed the launch: courier or housing.")
+    surface = models.CharField(max_length=8, blank=True, default="app", help_text="app (the React Mini App) or legacy (the template pages).")
+    first_open = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["telegram_user_id", "created_at"], name="courier_entry_user_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.start_param} {self.telegram_user_id}"
+
+
+class CourierContactReveal(models.Model):
+    """One person got the contact of one courier request on one day. Unique, so a retry never counts twice.
+
+    via: app (the Mini App request page shows it at once), direct (the bot sent it after «💬»), intro (an accepted intro).
+    """
+
+    user = models.ForeignKey("users.User", on_delete=models.CASCADE, related_name="courier_reveals")
+    request = models.ForeignKey("item_requests.ItemRequest", on_delete=models.CASCADE, related_name="courier_reveals")
+    via = models.CharField(max_length=8, default="app")
+    day = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "request", "day"], name="courier_reveal_user_request_day")]
+        indexes = [models.Index(fields=["user", "day"], name="courier_reveal_user_day")]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} got {self.request_id} on {self.day} ({self.via})"

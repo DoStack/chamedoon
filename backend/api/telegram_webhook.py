@@ -20,7 +20,8 @@ from matching.acceptance import (
 from matching.models import Match
 from notifications.telegram import answer_callback_query, edit_telegram_message
 from telemetry.events import COURIER, capture_update
-from users.models import User
+from users.membership import record_update as record_membership
+from users.models import BotKind, User
 from users.services import record_bot_start
 from users.telegram import TelegramIdentity
 
@@ -123,7 +124,14 @@ def _record_bot_start(data: dict) -> None:
     identity = _identity_from_telegram(message.get("from") or {})
     if identity is None:
         return
-    record_bot_start(identity, payload=payload)
+    from home.entry import source_of
+
+    try:
+        source = source_of(payload)[0]
+    except Exception:  # noqa: BLE001 - a source is a nice-to-have, the start row is not
+        logger.exception("courier start source not read")
+        source = ""
+    record_bot_start(identity, payload=payload, bot=BotKind.COURIER, source=source)
 
 
 def _courier_chat(payload: dict, *, callback: bool) -> None:
@@ -149,6 +157,10 @@ def telegram_webhook(request: Request) -> Response:
         return Response({"ok": False}, status=status.HTTP_403_FORBIDDEN)
     payload = request.data if isinstance(request.data, dict) else {}
     capture_update(payload, COURIER)
+    if "my_chat_member" in payload:
+        # Blocked / restarted the bot: reachability for Pulse (users.BotMembership). No reply.
+        record_membership(payload, BotKind.COURIER)
+        return Response({"ok": True})
     callback = payload.get("callback_query")
     if not callback:
         _record_bot_start(payload)

@@ -258,6 +258,9 @@ def request_intro(requester, target_request: ItemRequest) -> Reply:
     reply = direct_reply(target_request)
     if reply.code == "direct":
         capture_user("courier_contact_revealed", requester, source="bot_courier", side="courier", properties={"request_id": target_request.pk, "via": "direct"})
+        from courier.entry import record_reveal
+
+        record_reveal(requester, target_request, "direct")
     return reply
 
 
@@ -462,6 +465,11 @@ def respond(intro_id: int, user, *, accept: bool) -> Reply:
     if accept:
         for person in (intro.target, intro.requester):
             capture_user("courier_contact_revealed", person, source="server", side="courier", properties={"intro_id": intro.pk, "request_id": intro.target_request_id, "via": "intro_accepted"})
+        from courier.entry import record_reveal
+
+        record_reveal(intro.requester, intro.target_request, "intro")
+        if intro.requester_request is not None:
+            record_reveal(intro.target, intro.requester_request, "intro")
     if accept and everywhere:
         _connect_after_accept(intro)
     requester_chat = reachable_chat(intro.requester)

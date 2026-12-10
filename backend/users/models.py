@@ -75,3 +75,30 @@ class BotStart(models.Model):
 
     def __str__(self) -> str:
         return f"/start {self.bot} {self.telegram_user_id} @ {self.started_at}"
+
+
+class MembershipStatus(models.TextChoices):
+    MEMBER = "member", "Can be messaged"
+    BLOCKED = "blocked", "Blocked the bot"
+
+
+class BotMembership(models.Model):
+    """Whether one person can still be messaged by one of our bots: the last `my_chat_member` update in their private chat.
+
+    `blocked` rows were also backfilled from housing alert sends Telegram refused with 403 (via=backfill). No row means
+    unknown: Telegram only tells us when the status changes.
+    """
+
+    telegram_user_id = models.BigIntegerField(db_index=True)
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="bot_memberships")
+    bot = models.CharField(max_length=8, choices=BotKind.choices, db_index=True)
+    status = models.CharField(max_length=8, choices=MembershipStatus.choices, db_index=True)
+    changed_at = models.DateTimeField(default=timezone.now, db_index=True)
+    via = models.CharField(max_length=8, default="update", help_text="update (Telegram my_chat_member) or backfill.")
+
+    class Meta:
+        ordering = ["-changed_at"]
+        constraints = [models.UniqueConstraint(fields=["telegram_user_id", "bot"], name="bot_membership_once")]
+
+    def __str__(self) -> str:
+        return f"{self.bot} {self.telegram_user_id} {self.status}"

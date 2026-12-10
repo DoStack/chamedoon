@@ -31,6 +31,23 @@ def team_usernames() -> set[str]:
     return {u.strip().lstrip("@").lower() for u in raw.split(",") if u.strip()}
 
 
+def team_sql(alias: str = "u") -> tuple[str, list]:
+    """The one team filter of every SQL view: drops the team (PULSE_TEAM_USERNAMES or `users.is_team`) and shadow users.
+
+    `alias` is the users_user alias of the query. Returns (" and ..." fragment, its params).
+    """
+    return (
+        f"and not coalesce({alias}.is_team, false) and lower(coalesce({alias}.telegram_username,'')) <> all(%s) "
+        f"and coalesce({alias}.telegram_user_id, 0) < %s",
+        [sorted(team_usernames()), SYNTHETIC_TG],
+    )
+
+
+def is_excluded(user: dict) -> bool:
+    """Same rule as team_sql for a row already read: team by name or flag, or a shadow user."""
+    return bool(user.get("is_team")) or (user.get("username") or "").lower() in team_usernames() or int(user.get("tg") or 0) >= SYNTHETIC_TG
+
+
 def _source(user: dict, touch: dict | None) -> tuple[str, str, str]:
     if user["out_account"] and user["out_member"]:
         return "Outreach", account_label(user["out_account"]), user["out_city"] or user["picked"] or ""
@@ -55,7 +72,7 @@ def users() -> list[dict]:
         return found
     base = rows(
         """
-        select u.id, u.telegram_user_id tg, coalesce(u.telegram_username,'') username, u.first_name, coalesce(u.last_name,'') last_name,
+        select u.id, u.telegram_user_id tg, u.is_team, coalesce(u.telegram_username,'') username, u.first_name, coalesce(u.last_name,'') last_name,
           u.created_at, u.updated_at last_seen,
           coalesce(c.city,'') picked,
           coalesce((select max(hc.city) from home_channelmembership m join home_homechannel hc on hc.id=m.channel_id
@@ -80,7 +97,7 @@ def users() -> list[dict]:
     touches = posthog.first_touch() or {}
     team = team_usernames()
     for user in base:
-        user["team"] = user["username"].lower() in team
+        user["team"] = user["username"].lower() in team or bool(user["is_team"])
         if user["team"]:
             user["source"], user["detail"], user["city"] = "Team", "", user["picked"]
         else:

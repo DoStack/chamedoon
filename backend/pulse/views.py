@@ -209,9 +209,8 @@ def _waiting_count() -> int:
     )
 
 
-def _team_sql() -> tuple[str, list]:
-    names = sorted(people.team_usernames())
-    return ("and lower(coalesce(u.telegram_username,'')) <> all(%s)", [names])
+def _team_sql(alias: str = "u") -> tuple[str, list]:
+    return people.team_sql(alias)
 
 
 # ---------------------------------------------------------------- overview

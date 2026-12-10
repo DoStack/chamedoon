@@ -971,6 +971,9 @@ class ReadsDoNotWriteTests(ApiCase):
                     response = self.client.get(BASE + path, **self.auth)
                 self.assertEqual(response.status_code, 200, response.content)
                 writes = [q["sql"] for q in queries if q["sql"].lstrip().split()[0].upper() in {"INSERT", "UPDATE", "DELETE"}]
+                # The one exception: opening someone's request with a contact logs a reveal for Pulse (courier.entry.record_reveal),
+                # at most one row per person, request and day, so a retry or prefetch changes nothing.
+                writes = [sql for sql in writes if not sql.lstrip().startswith('INSERT INTO "courier_couriercontactreveal"')]
                 self.assertEqual(writes, [])
                 self.assertEqual(scheduled, [])
         mine.refresh_from_db()
