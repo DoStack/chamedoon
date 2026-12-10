@@ -1,0 +1,35 @@
+{% extends "pulse/base.html" %}{% load humanize %}
+{% block content %}
+<div class="kpis">
+  <div class="kpi"><span class="l">Courier · DAU / WAU / MAU</span><span class="v">{% if active %}{{ active.d1|intcomma }} / {{ active.d7|intcomma }} / {{ active.d30|intcomma }}{% else %}—{% endif %}</span><span class="s">PostHog, side = courier</span></div>
+  <div class="kpi"><span class="l">App opens · 1 / 7 / 30 days</span><span class="v">{{ opens.d1|intcomma }} / {{ opens.d7|intcomma }} / {{ opens.d30|intcomma }}</span><span class="s">people, courier_courierentry</span></div>
+  <div class="kpi"><span class="l">Requests · {{ w.label }}</span><span class="v">{{ reqs.real_n|intcomma }}</span><span class="s">real ({{ reqs.real_demand|intcomma }} packages · {{ reqs.real_supply|intcomma }} trips) · {{ reqs.imported_n|intcomma }} imported</span></div>
+  <div class="kpi"><span class="l">Route alerts · {{ w.label }}</span><span class="v">{{ alerts.sent|intcomma }}</span><span class="s">sent · {{ alerts.active_alerts|intcomma }} active alerts · {{ alerts.blocked_owners|intcomma }} owners blocked the bot{% if ph_alerts %} · PostHog {{ ph_alerts.courier_alert_sent|default:0|intcomma }} sent / {{ ph_alerts.courier_alert_blocked|default:0|intcomma }} blocked{% endif %}</span></div>
+</div>
+<div class="grid">
+  <div class="card c6"><header><h2>Courier funnel</h2><span class="sp"></span><span class="muted">people per step · {{ w.label }}</span></header>
+    <div class="body"><div class="ch" id="ch-funnel"></div></div>
+    <footer><span class="src">users_botstart · courier_courierentry · item_requests_itemrequest (real) · matching_match · courier_couriercontactreveal · courier_courierintro · matching_matchrating</span></footer></div>
+  <div class="card c6"><header><h2>Requests per day</h2><span class="sp"></span><span class="muted">real vs imported</span></header>
+    <div class="body"><div class="ch" id="ch-requests"></div></div>
+    <footer><span class="src">item_requests_itemrequest.imported</span></footer></div>
+</div>
+<div class="grid">
+  <div class="card"><header><h2>Top routes</h2><span class="sp"></span><span class="muted">{{ w.label }}</span></header>
+    <div class="body"><div class="ch" id="ch-routes"></div></div>
+    <footer><span class="src">item_requests_itemrequest origin → destination</span></footer></div>
+</div>
+<div class="grid">
+  <div class="card"><header><h2>Courier people</h2><span class="sp"></span><span class="muted">latest 200 by last activity</span></header>
+    <div class="body"><div class="tw"><table><thead><tr><th>User</th><th>Telegram</th><th class="r">Requests</th><th class="r">Contacts got</th><th>Bot</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>
+{% for u in users %}<tr class="click" onclick="if(!event.target.closest('a'))location.href='/admin/pulse/users/{{ u.id }}/'">
+  <td><a class="rowlink" href="/admin/pulse/users/{{ u.id }}/"><b>#{{ u.id }}</b> {{ u.name|default:"—" }}</a></td>
+  <td>{% if u.username %}<a class="tg" href="https://t.me/{{ u.username }}" target="_blank" rel="noopener">@{{ u.username }}</a>{% else %}<span class="muted">id {{ u.tg }}</span>{% endif %}</td>
+  <td class="r">{{ u.requests }}</td><td class="r">{{ u.reveals }}</td>
+  <td>{% if u.status == "blocked" %}<span class="pill bad">blocked</span>{% elif u.status == "member" %}<span class="pill ok">member</span>{% else %}<span class="muted">unknown</span>{% endif %}</td>
+  <td class="muted">{{ u.first_at|date:"M j" }}</td><td class="muted">{{ u.last_at|date:"M j H:i" }}</td>
+</tr>{% empty %}<tr><td colspan="7" class="empty">Nobody.</td></tr>{% endfor %}
+</tbody></table></div></div>
+    <footer><span class="src">bot start, app open or a real request · team and shadow users left out</span></footer></div>
+</div>
+{% endblock %}
