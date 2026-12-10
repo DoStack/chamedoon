@@ -7,7 +7,7 @@
   <div><h3>{{ u.name|default:"(no name)" }} · {% if u.username %}<a class="tg" href="{{ u.link }}" target="_blank" rel="noopener">@{{ u.username }}</a>{% else %}<a class="tg" href="{{ u.link }}">id {{ u.tg }}</a>{% endif %}</h3>
     <span class="muted">Joined {{ u.created_at|date:"M j, H:i" }} · {{ u.city|default:"no city" }} · source: {{ u.source }}{% if u.detail %} · {{ u.detail }}{% endif %}</span></div>
   <span style="flex:1"></span>
-  <div class="chips">{% if u.ver_channel %}<span class="pill ok"><span class="d"></span>in channel{% if u.ver_group %} + group{% endif %}</span>{% endif %}{% if conv %}<span class="pill n">chat: {{ conv.state }}</span>{% endif %}</div>
+  <div class="chips">{% for b in bot_status %}{% if b.status == "blocked" %}<span class="pill bad" title="since {{ b.at|date:'M j' }}">{{ b.label }}: blocked</span>{% elif b.status == "member" %}<span class="pill ok">{{ b.label }}: member</span>{% elif b.started %}<span class="pill n">{{ b.label }}: started</span>{% endif %}{% endfor %}{% for s in sides %}<span class="pill n">{{ s }}</span>{% endfor %}{% if u.ver_channel %}<span class="pill ok"><span class="d"></span>in channel{% if u.ver_group %} + group{% endif %}</span>{% endif %}{% if conv %}<span class="pill n">chat: {{ conv.state }}</span>{% endif %}</div>
   <a class="btn" href="{{ u.link }}" target="_blank" rel="noopener">Open in Telegram ↗</a>
   <a class="btn ph" href="{{ person_url }}" target="_blank" rel="noopener">Person in PostHog ↗</a>
   <a class="btn" href="/admin/users/user/{{ u.id }}/change/">Admin row</a>
@@ -15,13 +15,13 @@
 <div class="grid">
   <div class="card c4"><header><h2>Summary</h2></header><div class="body"><div class="kvs">
     <div><span>Reveals</span><b>{{ u.reveals }}</b></div><div><span>Alerts</span><b>{{ u.alerts }}</b></div><div><span>Saved</span><b>{{ u.saved }}</b></div>
-    <div><span>Outreach msgs</span><b>{{ messages|length }}</b></div><div><span>Chat turns</span><b>{{ conv.turns|default:0 }}</b></div><div><span>Sessions</span><b>{{ sessions|length }}</b></div></div>
+    <div><span>Outreach msgs</span><b>{{ messages|length }}</b></div><div><span>Chat turns</span><b>{{ conv.turns|default:0 }}</b></div><div><span>Sessions</span><b>{{ session_count }}</b></div></div>
     {% if sessions %}<div style="display:flex;flex-direction:column;gap:6px;margin-top:14px">{% for sid, url in sessions %}<a class="btn ph" href="{{ url }}" target="_blank" rel="noopener">Replay {{ sid|slice:":8" }}… ↗</a>{% endfor %}</div>{% endif %}
     </div>
-    <footer><span class="src">users_user · home_* · outreach_* · posthog $session_id</span>{% if conv %}<a class="btn" href="/admin/outreach/outreachconversation/{{ conv.id }}/change/">Transcript</a>{% endif %}</footer></div>
+    <footer><span class="src">users_user · home_* · courier_* · outreach_* · posthog $session_id (last 300 events)</span>{% if conv %}<a class="btn" href="/admin/outreach/outreachconversation/{{ conv.id }}/change/">Transcript</a>{% endif %}</footer></div>
   <div class="card c8"><header><h2>Timeline</h2><span class="sp"></span><span class="pill ok">DB</span><span class="pill" style="background:var(--blue-soft);color:var(--blue)">PostHog</span></header>
     <div class="body">{% if ph_missing %}<p class="muted">PostHog did not answer; DB rows only.</p>{% endif %}<ul class="tl">
-    {% for t in timeline %}<li class="{% if t.db %}db{% endif %}{% if 'failed' in t.what or 'blocked' in t.what %} bad{% endif %}"><span class="t">{{ t.local }}</span><span class="dot"></span><span class="e"><b>{{ t.what }}</b><small>{{ t.note }}</small></span>
+    {% for t in timeline %}<li class="{% if t.db %}db{% endif %}{% if 'failed' in t.what or 'blocked' in t.what %} bad{% endif %}"><span class="t">{{ t.local }}</span><span class="dot"></span><span class="e"><b>{{ t.what }}</b><small>{% if t.side %}{{ t.side }} · {% endif %}{{ t.note }}</small></span>
       {% if t.post %}<a class="btn" href="/admin/pulse/posts/{{ t.post }}/">Post</a>{% elif t.session %}<a class="btn ph" href="https://us.posthog.com/project/709366/replay/{{ t.session }}" target="_blank" rel="noopener">Replay ↗</a>{% endif %}</li>
     {% empty %}<li><span class="muted">Nothing recorded.</span></li>{% endfor %}</ul></div>
     <footer><span class="src">posthog distinct_id tg_{{ u.tg }} ∪ DB rows of this user · newest first · 200 max</span></footer></div>
