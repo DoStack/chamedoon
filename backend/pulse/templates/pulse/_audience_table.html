@@ -1,0 +1,9 @@
+<div class="tw"><table><thead><tr><th>User</th><th>Telegram</th><th>Bot</th><th>Source</th><th>Status</th><th>{{ when }}</th></tr></thead><tbody>
+{% for u in people %}<tr class="click" onclick="if(!event.target.closest('a'))location.href='/admin/pulse/users/{{ u.id }}/'">
+  <td><a class="rowlink" href="/admin/pulse/users/{{ u.id }}/"><b>#{{ u.id }}</b> {{ u.name }}</a></td>
+  <td>{% if u.username %}<a class="tg" href="{{ u.link }}" target="_blank" rel="noopener">@{{ u.username }}</a>{% else %}<span class="muted">id {{ u.tg }}</span>{% endif %}</td>
+  <td>{{ u.bot }}</td><td>{{ u.source|default:"—" }}</td>
+  <td>{% if u.status == "blocked" %}<span class="pill bad">blocked</span>{% elif u.status == "member" %}<span class="pill ok">member</span>{% else %}<span class="muted">unknown</span>{% endif %}</td>
+  <td class="muted">{{ u.last_at|date:"M j H:i" }}</td>
+</tr>{% empty %}<tr><td colspan="6" class="empty">Nobody.</td></tr>{% endfor %}
+</tbody></table></div>

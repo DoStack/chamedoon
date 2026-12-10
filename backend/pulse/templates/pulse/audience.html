@@ -1,0 +1,27 @@
+{% extends "pulse/base.html" %}{% load humanize %}
+{% block content %}
+{% for b in bots %}
+<div class="kpis">
+  <div class="kpi"><span class="l">{{ b.label }} · started</span><span class="v">{{ b.started|intcomma }}</span><span class="s">all time · team left out</span></div>
+  <div class="kpi"><span class="l">Opened the app</span><span class="v">{{ b.opened|intcomma }}</span><span class="s">{{ b.app_only|intcomma }} app-only (no /start)</span></div>
+  <div class="kpi"><span class="l">Bot-only</span><span class="v">{{ b.bot_only|intcomma }}</span><span class="s">started, never opened the app</span></div>
+  <div class="kpi"><span class="l">Reachable</span><span class="v">{{ b.reachable|intcomma }}</span><span class="s">{{ b.blocked|intcomma }} blocked · {{ b.unknown|intcomma }} unknown</span></div>
+</div>
+<div class="grid">
+  <div class="card c5"><header><h2>{{ b.label }}: can we message them?</h2></header>
+    <div class="body"><div class="ch sm" id="ch-reach_{{ b.key }}"></div></div>
+    <footer><span class="src">users_botmembership{% if b.key == "housing" %} · last home_homealertsent{% endif %}</span></footer></div>
+  <div class="card c7"><header><h2>{{ b.label }}: where starts came from</h2><span class="sp"></span><span class="muted">first /start per person</span></header>
+    <div class="body"><div class="ch sm" id="ch-src_{{ b.key }}"></div></div>
+    <footer><span class="src">users_botstart.source</span></footer></div>
+</div>
+{% endfor %}
+<div class="grid">
+  <div class="card c6"><header><h2>Bot-only people</h2><span class="sp"></span><span class="muted">latest 100</span></header>
+    <div class="body">{% include "pulse/_audience_table.html" with people=bot_only when="Last start" %}</div>
+    <footer><span class="src">users_botstart without home_homeentry or courier_courierentry</span></footer></div>
+  <div class="card c6"><header><h2>Lapsed people</h2><span class="sp"></span><span class="muted">opened the app before, nothing in {{ lapsed_days }} days</span></header>
+    <div class="body">{% include "pulse/_audience_table.html" with people=lapsed when="Last open" %}</div>
+    <footer><span class="src">home_homeentry · courier_courierentry</span></footer></div>
+</div>
+{% endblock %}

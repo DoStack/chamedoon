@@ -180,3 +180,78 @@ def person_events(telegram_id: int, limit: int = 300) -> list[dict] | None:
 def last_job_runs() -> dict[str, str] | None:
     res = hogql("select event, toString(max(timestamp)) from events where event in ('review_cycle','ingest_cycle','publish_cycle') and timestamp > now() - interval 3 day group by event")
     return None if res is None else {r[0]: r[1] for r in res}
+
+
+# ---------------------------------------------------------------- Pulse v2 engagement (2026-12-10)
+# Every Mini App and bot event carries `side` (housing or courier): the bot webhooks set it, the app registers it.
+SIDES = ("housing", "courier")
+
+
+def active_by_side(team_ids: list[int]) -> dict | None:
+    """Active people in the last 1 / 7 / 30 days, for all and per side: {"all": {"d1", "d7", "d30"}, "housing": ..., "courier": ...}."""
+    cols = []
+    for side in ("", *SIDES):
+        cond = f" and properties.side = '{side}'" if side else ""
+        cols += [f"uniqIf(person_id, timestamp > now() - interval {n} day{cond})" for n in (1, 7, 30)]
+    res = hogql(f"select {', '.join(cols)} from events where timestamp > now() - interval 30 day and event in {_in(ACTIVE_EVENTS)}{team_filter(team_ids)}")
+    if not res:
+        return None
+    row = res[0]
+    return {name: {"d1": row[i * 3], "d7": row[i * 3 + 1], "d30": row[i * 3 + 2]} for i, name in enumerate(("all", *SIDES))}
+
+
+def active_per_day_by_side(days, team_ids: list[int]) -> dict[str, dict[str, int]] | None:
+    """{day: {"all", "housing", "courier"}} distinct active people per Toronto day."""
+    res = hogql(
+        f"select toString(toDate(timestamp)) d, uniq(person_id), uniqIf(person_id, properties.side = 'housing'), uniqIf(person_id, properties.side = 'courier') "
+        f"from events where {_when(days)} and event in {_in(ACTIVE_EVENTS)}{team_filter(team_ids)} group by d order by d"
+    )
+    return None if res is None else {r[0]: {"all": r[1], "housing": r[2], "courier": r[3]} for r in res}
+
+
+def _sessions_sql(days, team_ids: list[int]) -> str:
+    return (
+        "select `$session_id` sid, toString(toDate(min(timestamp))) d, dateDiff('second', min(timestamp), max(timestamp)) secs, count() n "
+        f"from events where {_when(days)} and `$session_id` is not null and `$session_id` != '' and event not in {_in(NOISE_EVENTS)}"
+        f"{team_filter(team_ids)} group by sid"
+    )
+
+
+def sessions(days, team_ids: list[int]) -> dict | None:
+    """Mini App sessions from posthog-js `$session_id`: per day count, and the window's median length and events per session."""
+    per_day = hogql(f"select d, count() from ({_sessions_sql(days, team_ids)}) group by d order by d")
+    total = hogql(f"select count(), quantile(0.5)(secs), avg(n), quantile(0.5)(n) from ({_sessions_sql(days, team_ids)})")
+    if per_day is None or not total:
+        return None
+    count, median_secs, avg_events, median_events = total[0]
+    return {
+        "per_day": {r[0]: r[1] for r in per_day},
+        "count": count or 0,
+        "median_secs": round(median_secs or 0),
+        "avg_events": round(avg_events or 0, 1),
+        "median_events": round(median_events or 0),
+    }
+
+
+def retention(team_ids: list[int], weeks: int = 7) -> list[dict] | None:
+    """Weekly cohorts by the week of a person's first active event: people, then the share active in week 0..weeks-1.
+
+    Weeks start on Sunday (ClickHouse toStartOfWeek default). Returns the last `weeks` cohorts, oldest first.
+    """
+    active = f"event in {_in(ACTIVE_EVENTS)}{team_filter(team_ids)}"
+    res = hogql(
+        "select toString(c.cohort), intDiv(dateDiff('day', c.cohort, a.wk), 7) n, count(distinct a.pid) from "
+        f"(select person_id pid, toStartOfWeek(min(timestamp)) cohort from events where {active} group by pid) c "
+        f"join (select distinct person_id pid, toStartOfWeek(timestamp) wk from events where timestamp > now() - interval {int(weeks) * 7 + 7} day and {active}) a "
+        f"on a.pid = c.pid where c.cohort >= toStartOfWeek(now() - interval {(int(weeks) - 1) * 7} day) group by c.cohort, n order by c.cohort, n"
+    )
+    if res is None:
+        return None
+    cohorts: dict[str, dict[int, int]] = {}
+    for week, n, people in res:
+        cohorts.setdefault(week[:10], {})[int(n)] = people
+    out = []
+    for week in sorted(cohorts):
+        size = cohorts[week].get(0, 0)
+        out.append({"week": week, "size": size, "cells": [(cohorts[week].get(i), round(cohorts[week][i] * 100 / size) if size and i in cohorts[week] else None) for i in range(weeks)]})
+    return out
