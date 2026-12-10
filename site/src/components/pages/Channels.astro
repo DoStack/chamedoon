@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Icon from '../Icon.astro';
-import { SURFACES, CITIES, tme, abs, type Lang, type Surface } from '../../lib/site';
+import Photo from '../Photo.astro';
+import { SURFACES, CITIES, tme, type Lang, type Surface } from '../../lib/site';
 import { webPage } from '../../lib/seo';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -11,39 +11,265 @@ const title = fa ? 'کانال‌ها، گروه‌ها و ربات‌های ت�
 const description = fa
   ? 'فهرست کامل کانال‌های خانهٔ چمدون برای تورنتو، مونترال، ونکوور، برلین، هامبورگ و کلن، کانال‌های باربری کانادا و آلمان، و ربات‌های چمدونِ خانه و باربری.'
   : 'All Chamedoon Telegram channels and bots: housing channels for six cities in Canada and Germany, courier channels, and the Home and Courier bots.';
-const kindLabel = (k: Surface['kind']) => (fa ? { channel: 'کانال', group: 'گروه', bot: 'ربات' }[k] : { channel: 'Channel', group: 'Group', bot: 'Bot' }[k]);
-const groups = [
-  { id: 'khane-ca', h: fa ? 'چمدونِ خانه · کانادا' : 'Chamedoon Home · Canada', items: SURFACES.filter((s) => s.product === 'khane' && (s.scope === 'CA' || CITIES.some((c) => c.slug === s.scope && c.country === 'CA'))) },
-  { id: 'khane-de', h: fa ? 'چمدونِ خانه · آلمان' : 'Chamedoon Home · Germany', items: SURFACES.filter((s) => s.product === 'khane' && (s.scope === 'DE' || CITIES.some((c) => c.slug === s.scope && c.country === 'DE'))) },
-  { id: 'khane-bot', h: fa ? 'ربات چمدونِ خانه' : 'Chamedoon Home bot', items: SURFACES.filter((s) => s.product === 'khane' && s.scope === 'all') },
-  { id: 'barbari', h: fa ? 'چمدونِ باربری' : 'Chamedoon Courier', items: SURFACES.filter((s) => s.product === 'barbari') },
-];
 const crumbs = [{ name: fa ? 'چمدون' : 'Chamedoon', path: `/${lang}/` }, { name: fa ? 'کانال‌ها' : 'Channels', path }];
 const itemList = { '@type': 'ItemList', name: title, itemListElement: SURFACES.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: tme(s.username), name: fa ? s.fa : s.en })) };
+
+// Logos: real Telegram avatars, 192px webp under /media/site/channels/.
+const logo = (u: string) => `/media/site/channels/${u}.webp`;
+const find = (pred: (s: Surface) => boolean) => SURFACES.find(pred)!;
+const L = fa
+  ? { ca: 'کانادا', de: 'آلمان', bots: 'ربات‌ها', courier: 'باربری', channel: 'کانال', group: 'گروه', join: 'عضویت', joinCh: 'عضویت در کانال', joinGr: 'ورود به گروه', open: 'باز کردن ربات', countryKind: 'کانال کشوری', mainKind: 'کانال اصلی', botKind: 'ربات و مینی‌اپ', h1: 'چمدون در تلگرام', hCa: 'چمدونِ خانه · کانادا', hDe: 'چمدونِ خانه · آلمان', hBots: 'ربات‌ها و مینی‌اپ', hCo: 'چمدونِ باربری', tabs: 'بخش‌های صفحه' }
+  : { ca: 'Canada', de: 'Germany', bots: 'Bots', courier: 'Courier', channel: 'Channel', group: 'Group', join: 'Join', joinCh: 'Join channel', joinGr: 'Join group', open: 'Open bot', countryKind: 'Country channel', mainKind: 'Main channel', botKind: 'Bot and Mini App', h1: 'Chamedoon on Telegram', hCa: 'Chamedoon Home · Canada', hDe: 'Chamedoon Home · Germany', hBots: 'Bots and Mini Apps', hCo: 'Chamedoon Courier', tabs: 'Page sections' };
+
+const countryFeat = (c: 'CA' | 'DE') => {
+  const s = find((x) => x.product === 'khane' && x.scope === c);
+  return { u: s.username, n: fa ? (c === 'CA' ? 'چمدون - خانه | همه کانادا' : 'چمدون - خانه | همه آلمان') : s.en, k: L.countryKind };
+};
+const cityCards = (c: 'CA' | 'DE') =>
+  CITIES.filter((x) => x.country === c).map((city) => {
+    const ch = find((s) => s.product === 'khane' && s.kind === 'channel' && s.scope === city.slug);
+    const gr = SURFACES.find((s) => s.product === 'khane' && s.kind === 'group' && s.scope === city.slug);
+    const name = fa ? city.fa : city.en;
+    return {
+      slug: city.slug, name, ch: ch.username, chName: fa ? `کانال ${name}` : `${name} channel`,
+      gr: gr?.username, grName: gr ? (fa ? `گروه گفت‌وگوی ${name}` : `${name} discussion group`) : '',
+    };
+  });
+const homeBot = find((s) => s.product === 'khane' && s.kind === 'bot');
+const courierBot = find((s) => s.product === 'barbari' && s.kind === 'bot');
+const bots = [
+  { c: 'h', u: homeBot.username, n: fa ? 'چمدونِ خانه' : 'Chamedoon Home', d: fa ? 'پیدا کردن خانه و ثبت آگهی' : 'Find a home and post a listing' },
+  { c: 'c', u: courierBot.username, n: fa ? 'چمدونِ باربری' : 'Chamedoon Courier', d: fa ? 'فرستادن و بردن بار' : 'Send and carry parcels' },
+];
+const courierMain = find((s) => s.product === 'barbari' && s.kind === 'channel' && s.scope === 'all');
+const courierCountry = SURFACES.filter((s) => s.product === 'barbari' && s.kind === 'channel' && s.scope !== 'all').map((s) => ({ u: s.username, n: fa ? s.fa : s.en }));
+const cloud = ['Chamedoon_CA', 'chamedoon_toronto_khane', 'chamedoon_montreal_khane', 'chamedoon_vancouver_khane', homeBot.username, 'chamedoon_khane_montreal_chat', courierMain.username, 'Chamedoon_Germany', 'chamedoon_berlin_khane', 'chamedoon_hamburg_khane', 'chamedoon_koln_khane', courierBot.username, 'chamedoon_courier_ca', 'chamedoon_courier_de', 'Chamedoon_CA'];
+const chips = [
+  { href: '#khane-ca', img: 'Chamedoon_CA', t: L.ca },
+  { href: '#khane-de', img: 'Chamedoon_Germany', t: L.de },
+  { href: '#bots', img: homeBot.username, t: L.bots },
+  { href: '#barbari', img: courierMain.username, t: L.courier },
+];
+const tg = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.6 18.8 19c-.2 1-.9 1.3-1.8.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.3-.1-.5-.6-.2L6.7 12.9 2 11.4c-1-.3-1-1 .2-1.5L20.6 2.9c.9-.3 1.6.2 1.3 1.7z"/></svg>';
+const sections = [
+  { id: 'khane-ca', c: 'CA' as const, h: L.hCa },
+  { id: 'khane-de', c: 'DE' as const, h: L.hDe },
+];
 ---
 <Base lang={lang} title={title} description={description} path={path} alternates={{ fa: '/fa/channels/', en: '/en/channels/' }} crumbs={crumbs} jsonld={[webPage(path, title, description, lang), itemList]}>
-  <section class="page-hero">
-    <div class="wrap">
-      <h1>{fa ? 'چمدون در تلگرام' : 'Chamedoon on Telegram'}</h1>
-      {groups.map((g) => (
-        <section class="grp" aria-labelledby={g.id}>
-          <h2 id={g.id}>{g.h}</h2>
-          <ul class="grid-3" style="list-style:none;padding:0;margin:0">
-            {g.items.map((s) => (
-              <li>
-                <a class:list={['tel-link', { navy: s.product === 'barbari' }]} href={tme(s.username)} rel="noopener">
-                  <span class="ico"><Icon name={s.kind === 'bot' ? 'bot' : s.kind === 'group' ? 'users' : 'telegram'} /></span>
-                  <span><strong>{fa ? s.fa : s.en}</strong><br /><span class="small muted">{kindLabel(s.kind)}</span> · <span class="handle">@{s.username}</span></span>
-                </a>
-              </li>
-            ))}
-          </ul>
+  <div class="chn">
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <h1>{L.h1}</h1>
+          <div class="chips">
+            {chips.map((c) => <a class="chip" href={c.href}><img src={logo(c.img)} alt="" width="28" height="28" />{c.t}</a>)}
+          </div>
+        </div>
+        <div class="cloud" aria-hidden="true">
+          {cloud.map((u) => <img src={logo(u)} alt="" width="96" height="96" />)}
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label={L.tabs}>
+      <div class="wrap" data-tabs>
+        <a href="#khane-ca" class="on">{L.ca}</a><a href="#khane-de">{L.de}</a><a href="#bots">{L.bots}</a><a href="#barbari">{L.courier}</a>
+      </div>
+    </nav>
+
+    {sections.map((s, i) => {
+      const f = countryFeat(s.c);
+      return (
+        <section class:list={['band', { tight: i > 0 }]} id={s.id} data-spy>
+          <div class="wrap">
+            <div class="sec-h">
+              {s.c === 'CA' ? (
+                <svg class="flag" viewBox="0 0 40 28" aria-hidden="true"><rect width="40" height="28" fill="#fff" /><rect width="10" height="28" fill="#d52b1e" /><rect x="30" width="10" height="28" fill="#d52b1e" /><path d="M20 6l1.6 3.4 2.4-1-1 5 3-2.2.6 1.6 2.6-.4-1 2.8 1.2.8-5 3.6.4 1.6-4.4-.6V24h-.8v-3.4l-4.4.6.4-1.6-5-3.6 1.2-.8-1-2.8 2.6.4.6-1.6 3 2.2-1-5 2.4 1z" fill="#d52b1e" /></svg>
+              ) : (
+                <svg class="flag" viewBox="0 0 40 28" aria-hidden="true"><rect width="40" height="9.4" fill="#000" /><rect y="9.3" width="40" height="9.4" fill="#dd0000" /><rect y="18.6" width="40" height="9.4" fill="#ffce00" /></svg>
+              )}
+              <h2>{s.h}</h2>
+            </div>
+            <div class="feat">
+              <img src={logo(f.u)} alt="" width="72" height="72" loading="lazy" />
+              <div class="meta"><span class="kind">{f.k}</span><b>{f.n}</b><span class="handle">@{f.u}</span></div>
+              <a class="join" href={tme(f.u)} rel="noopener"><Fragment set:html={tg} />{L.join}</a>
+            </div>
+            <div class="grid">
+              {cityCards(s.c).map((c) => (
+                <article class="city">
+                  <div class="ph">
+                    <Photo k={`city-${c.slug}-skyline`} ratio="16 / 8" sizes="(max-width: 560px) 100vw, (max-width: 900px) 50vw, 380px" alt="" />
+                    <span>{c.name}</span>
+                  </div>
+                  <div class="body">
+                    <div class="row">
+                      <img src={logo(c.ch)} alt="" width="52" height="52" loading="lazy" />
+                      <div class="meta"><b>{c.chName}</b><span class="handle">@{c.ch}</span></div>
+                    </div>
+                    <a class="join wide" href={tme(c.ch)} rel="noopener"><Fragment set:html={tg} />{L.joinCh}</a>
+                    {c.gr && (
+                      <>
+                        <div class="row sub">
+                          <img src={logo(c.gr)} alt="" width="42" height="42" loading="lazy" />
+                          <div class="meta"><b>{c.grName}</b><span class="handle">@{c.gr}</span></div>
+                        </div>
+                        <a class="join ghost wide" href={tme(c.gr)} rel="noopener"><Fragment set:html={tg} />{L.joinGr}</a>
+                      </>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
         </section>
-      ))}
-    </div>
-  </section>
+      );
+    })}
+
+    <section class="band tight" id="bots" data-spy>
+      <div class="wrap">
+        <div class="sec-h"><h2>{L.hBots}</h2></div>
+        <div class="bots">
+          {bots.map((b) => (
+            <a class:list={['bot', b.c]} href={tme(b.u)} rel="noopener">
+              <img src={logo(b.u)} alt="" width="96" height="96" loading="lazy" />
+              <div class="meta">
+                <span class="kind">{L.botKind}</span><b>{b.n}</b><span>{b.d}</span><span class="handle">@{b.u}</span>
+                <span class="join"><Fragment set:html={tg} />{L.open}</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="band courier" id="barbari" data-spy>
+      <div class="wrap">
+        <div class="sec-h"><h2>{L.hCo}</h2></div>
+        <div class="feat">
+          <img src={logo(courierMain.username)} alt="" width="72" height="72" loading="lazy" />
+          <div class="meta"><span class="kind">{L.mainKind}</span><b>{fa ? courierMain.fa : courierMain.en}</b><span class="handle">@{courierMain.username}</span></div>
+          <a class="join" href={tme(courierMain.username)} rel="noopener"><Fragment set:html={tg} />{L.join}</a>
+        </div>
+        <div class="grid co">
+          {courierCountry.map((c) => (
+            <article class="city ccard">
+              <img src={logo(c.u)} alt="" width="64" height="64" loading="lazy" />
+              <div class="meta"><span class="kind">{L.channel}</span><b>{c.n}</b><span class="handle">@{c.u}</span></div>
+              <a class="join" href={tme(c.u)} rel="noopener"><Fragment set:html={tg} />{L.join}</a>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
 </Base>
+<script>
+  // Scroll spy for the sticky section tabs.
+  const secs = [...document.querySelectorAll<HTMLElement>('.chn [data-spy]')];
+  const tabs = [...document.querySelectorAll<HTMLAnchorElement>('.chn [data-tabs] a')];
+  if (secs.length && tabs.length) {
+    const spy = () => {
+      let cur = secs[0];
+      for (const s of secs) if (s.getBoundingClientRect().top < innerHeight * 0.4) cur = s;
+      tabs.forEach((t) => t.classList.toggle('on', t.hash === '#' + cur.id));
+    };
+    addEventListener('scroll', spy, { passive: true });
+    spy();
+  }
+</script>
 <style>
-  .grp { margin-block-start: 36px; }
-  .grp h2 { font-size: var(--step-2); }
+  .chn { --or: var(--orange, #b8410c); --or2: #e8611a; --ors: var(--accent); --nv: var(--navy); --sh: 0 1px 2px rgb(24 33 43 / 6%), 0 8px 30px rgb(24 33 43 / 7%); --shl: 0 2px 4px rgb(24 33 43 / 8%), 0 18px 40px rgb(184 65 12 / 16%); overflow-x: clip; }
+  .chn * { min-inline-size: 0; }
+  .chn a { color: inherit; text-decoration: none; }
+  .chn img { display: block; max-inline-size: 100%; }
+  /* hero */
+  .hero { background: radial-gradient(120% 140% at 100% 0, #ff8a3d 0, #e8611a 38%, #b8410c 100%); color: #fff; position: relative; overflow: hidden; }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px; align-items: center; padding-block: 56px 64px; }
+  .hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; margin: 0 0 22px; font-weight: 800; text-wrap: balance; color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { display: flex; align-items: center; gap: 8px; background: rgb(255 255 255 / 16%); border: 1px solid rgb(255 255 255 / 30%); padding-block: 8px; padding-inline: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; transition: background 0.2s; }
+  .chip:hover { background: rgb(255 255 255 / 28%); }
+  .chip img { inline-size: 28px; block-size: 28px; border-radius: 50%; }
+  .cloud { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; transform: rotate(-4deg); }
+  .cloud img { inline-size: 100%; block-size: auto; aspect-ratio: 1; border-radius: 24%; box-shadow: 0 10px 30px rgb(80 20 0 / 35%); border: 3px solid rgb(255 255 255 / 55%); }
+  .cloud img:nth-child(odd) { transform: translateY(14px); }
+  @media (prefers-reduced-motion: no-preference) {
+    .cloud img { animation: bob 6s ease-in-out infinite; }
+    .cloud img:nth-child(3n) { animation-delay: -2s; }
+    .cloud img:nth-child(3n + 1) { animation-delay: -4s; }
+  }
+  @keyframes bob { 50% { translate: 0 -8px; } }
+  @media (max-width: 820px) {
+    .hero .wrap { grid-template-columns: 1fr; padding-block: 36px 44px; }
+    .cloud { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; order: -1; }
+    .cloud img { border-width: 2px; border-radius: 30%; }
+    .cloud img:nth-child(odd) { transform: translateY(8px); }
+    .cloud img:nth-child(15) { display: none; }
+  }
+  /* sticky tabs, below the 68px site header */
+  .tabs { position: sticky; inset-block-start: 68px; z-index: 40; background: var(--bg); border-block-end: 1px solid var(--line); }
+  .tabs .wrap { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
+  .tabs a { flex: none; padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--muted-fg); border: 1px solid var(--line); background: var(--surface); }
+  .tabs a.on { background: var(--fg); color: #fff; border-color: var(--fg); }
+  /* sections */
+  .band { padding-block: 48px; scroll-margin-block-start: 130px; }
+  .band.tight { padding-block-start: 8px; }
+  .sec-h { display: flex; align-items: center; gap: 14px; margin-block-end: 22px; }
+  .sec-h h2 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.1; font-weight: 800; }
+  .flag { inline-size: 40px; block-size: 28px; border-radius: 6px; box-shadow: 0 0 0 1px rgb(0 0 0 / 8%); flex: none; }
+  .feat { display: flex; align-items: center; gap: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--sh); margin-block-end: 18px; }
+  .feat > img { inline-size: 72px; block-size: 72px; border-radius: 20px; flex: none; }
+  .meta { flex: 1; display: grid; gap: 2px; }
+  .meta b { font-size: 19px; line-height: 1.3; }
+  .handle { direction: ltr; text-align: end; font-size: 13px; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(html[dir='ltr']) .handle { text-align: start; }
+  .kind { display: inline-block; font-size: 12px; font-weight: 700; color: var(--or); background: var(--ors); border-radius: 6px; padding: 1px 8px; inline-size: max-content; }
+  .join { flex: none; display: inline-flex; align-items: center; gap: 6px; background: var(--or); color: #fff !important; font-weight: 700; font-size: 15px; padding: 10px 18px; border-radius: 999px; min-block-size: 44px; }
+  .join :global(svg) { inline-size: 18px; block-size: 18px; }
+  .join.ghost { background: var(--ors); color: var(--or) !important; }
+  /* city cards */
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .grid.co { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } .feat { flex-wrap: wrap; } .feat .join { inline-size: 100%; justify-content: center; } }
+  .city { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--sh); display: flex; flex-direction: column; transition: transform 0.25s, box-shadow 0.25s; }
+  .city:hover { transform: translateY(-4px); box-shadow: var(--shl); }
+  .ph { position: relative; }
+  .ph :global(.photo) { border-radius: 0; }
+  .ph :global(.photo figcaption) { inset-inline-start: auto; inset-inline-end: 8px; z-index: 2; }
+  .ph::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / 45%), transparent 60%); pointer-events: none; }
+  .ph > span { position: absolute; inset-inline-start: 16px; inset-block-end: 10px; z-index: 1; color: #fff; font-weight: 800; font-size: 24px; text-shadow: 0 2px 8px rgb(0 0 0 / 40%); }
+  .body { padding: 14px 16px 16px; display: grid; gap: 12px; flex: 1; align-content: start; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row > img { inline-size: 52px; block-size: 52px; border-radius: 15px; flex: none; box-shadow: 0 4px 14px rgb(0 0 0 / 12%); }
+  .row .meta b { font-size: 16px; }
+  .join.wide { inline-size: 100%; justify-content: center; min-block-size: 42px; padding: 8px 14px; font-size: 14px; }
+  .sub { border-block-start: 1px dashed var(--line); padding-block-start: 12px; }
+  .sub > img { inline-size: 42px; block-size: 42px; border-radius: 12px; box-shadow: none; }
+  .sub .meta b { font-size: 15px; }
+  /* bots */
+  .bots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 760px) { .bots { grid-template-columns: 1fr; } }
+  .bot { border-radius: var(--radius); padding: 24px; color: #fff !important; display: flex; align-items: center; gap: 18px; position: relative; overflow: hidden; min-block-size: 150px; }
+  .bot.h { background: linear-gradient(135deg, #e8611a, #b8410c); }
+  .bot.c { background: linear-gradient(135deg, #1d3a5c, #0b1f33); }
+  .bot > img { inline-size: 96px; block-size: 96px; border-radius: 28px; flex: none; box-shadow: 0 10px 24px rgb(0 0 0 / 25%); }
+  .bot .meta b { font-size: 22px; }
+  .bot .handle { color: rgb(255 255 255 / 80%); }
+  .bot .kind { background: rgb(255 255 255 / 20%); color: #fff; }
+  .bot .join { background: #fff; color: var(--or) !important; margin-block-start: 10px; inline-size: max-content; }
+  .bot.c .join { color: var(--nv) !important; }
+  /* courier band */
+  .courier { background: var(--nv); color: #fff; padding-block-end: 56px; }
+  .courier h2 { color: #fff; }
+  .courier .feat, .courier .city { background: #132d48; border-color: #24466b; box-shadow: none; }
+  .courier .handle { color: #a9bdd3; }
+  .courier .kind { background: rgb(232 97 26 / 18%); color: #ffb48a; }
+  .courier .ccard { padding: 18px; display: flex; align-items: center; gap: 14px; flex-direction: row; }
+  .courier .ccard > img { inline-size: 64px; block-size: 64px; border-radius: 18px; flex: none; }
+  .courier .ccard .meta b { font-size: 17px; }
+  .courier .join { background: var(--or2); }
+  @media (max-width: 420px) { .courier .ccard { flex-wrap: wrap; } .courier .ccard .join { inline-size: 100%; justify-content: center; } }
 </style>
