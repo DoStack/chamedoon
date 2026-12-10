@@ -264,6 +264,36 @@
   "ai": true
  },
  {
+  "page": "blog/baggage-allowance-iran-routes",
+  "key": "baggage-allowance-iran-routes/cabin",
+  "alt": "چمدان دستی چرخ‌دار و کوله‌پشتی در سالن فرودگاه",
+  "ai": true
+ },
+ {
+  "page": "blog/baggage-allowance-iran-routes",
+  "key": "baggage-allowance-iran-routes/hero",
+  "alt": "دو چمدان و یک ساک کنار ترازوی وزن کردن بار در خانه",
+  "ai": true
+ },
+ {
+  "page": "blog/baggage-allowance-iran-routes",
+  "key": "baggage-allowance-iran-routes/scale",
+  "alt": "وزن کردن چمدان با ترازوی دستی پیش از سفر",
+  "ai": true
+ },
+ {
+  "page": "blog/banned-items-luggage",
+  "key": "banned-items-luggage/hero",
+  "alt": "چمدان باز روی تخت و کنار آن پاوربانک، شارژر، لپ‌تاپ، ظرف‌های کوچک مایع و یک اسپری",
+  "ai": true
+ },
+ {
+  "page": "blog/banned-items-luggage",
+  "key": "banned-items-luggage/liquids",
+  "alt": "کیسه شفاف یک‌لیتری با ظرف‌های کوچک مایع کنار لپ‌تاپ و پاوربانک در سینی بازرسی فرودگاه",
+  "ai": true
+ },
+ {
   "page": "blog/berlin-rent-for-iranians",
   "key": "berlin-rent-for-iranians/deposit",
   "alt": "دسته‌ای اسکناس ۵۰ یورویی روی میز چوبی",
@@ -287,6 +317,60 @@
   "page": "blog/berlin-rent-for-iranians",
   "key": "berlin-rent-for-iranians/room",
   "alt": "اتاقی روشن با تخت، میز تحریر و پنجره‌های بلند در یک آپارتمان قدیمی",
+  "ai": true
+ },
+ {
+  "page": "blog/berlin-student-rent",
+  "key": "berlin-student-rent/hero",
+  "alt": "ساختمان یک خوابگاه دانشجویی در برلین با فضای سبز و جای دوچرخه",
+  "author": "Bildarbeiter",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Berlin-Steglitz-Zehlendorf-Heimat-24a%2Bb.jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/berlin-student-rent",
+  "key": "berlin-student-rent/room",
+  "alt": "اتاق یک‌نفره ساده خوابگاه با تخت، میز تحریر، کمد و پنجره بزرگ",
+  "ai": true
+ },
+ {
+  "page": "blog/berlin-student-rent",
+  "key": "berlin-student-rent/street",
+  "alt": "خیابان مسکونی در برلین با ساختمان‌های چندطبقه و درخت",
+  "author": "Lukas Beck",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Berlin_Stadthausstra%C3%9Fe_lub_2024-07-30_img01.jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/berlin-vs-hamburg-rent",
+  "key": "berlin-vs-hamburg-rent/hero",
+  "alt": "لپ‌تاپ با نقشه اروپا، فنجان چای و کلید آپارتمان روی میز چوبی کنار پنجره",
+  "ai": true
+ },
+ {
+  "page": "blog/berlin-vs-hamburg-rent",
+  "key": "berlin-vs-hamburg-rent/room",
+  "alt": "اتاق کوچک و روشن در خانه اشتراکی با تخت، میز تحریر و پنجره بزرگ",
+  "ai": true
+ },
+ {
+  "page": "blog/berlin-wg-room",
+  "key": "berlin-wg-room/hero",
+  "alt": "ساختمان قدیمی (Altbau) سفید و کرم با بالکن‌های گل‌دار در گوشه یک خیابان در برلین",
+  "author": "stuartriley",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Prenzlauer_Berg_-_panoramio_-_stuartriley_(11).jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/berlin-wg-room",
+  "key": "berlin-wg-room/kitchen",
+  "alt": "آشپزخانه مشترک یک آپارتمان قدیمی در برلین با میز چوبی بلند، صندلی‌های ناهمرنگ، قفسه شیشه‌ها و پنجره بلند",
   "ai": true
  },
  {
@@ -320,6 +404,44 @@
   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
   "source": "https://commons.wikimedia.org/wiki/File:Pistachio_Nuts_(53648400845).jpg",
   "byRequired": true
+ },
+ {
+  "page": "blog/burnaby-rent",
+  "key": "burnaby-rent/hero",
+  "alt": "برج‌های مسکونی محله برنت‌وود در برنابی با کوه‌های شمال ونکوور در پس‌زمینه",
+  "author": "Canmenwalker",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Brentwood_Town_Centre_Pano_2025_(cropped).jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/burnaby-rent",
+  "key": "burnaby-rent/station",
+  "alt": "ایستگاه اسکای‌ترین برنت‌وود در برنابی با قطاری که از روی پل عبور می‌کند",
+  "author": "DennisTT at English Wikipedia",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:BrentwoodSkytrainStation.jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/burnaby-rent",
+  "key": "burnaby-rent/suite",
+  "alt": "نشیمن و آشپزخانه کوچک یک سوئیت طبقه همکف با پنجره رو به حیاط",
+  "ai": true
+ },
+ {
+  "page": "blog/canada-customs-rules",
+  "key": "canada-customs-rules/declare",
+  "alt": "چمدان باز با بسته‌های پسته، برگه زردآلو، خرما، گردو، کشمش و زعفران کنار یک فرم خالی و خودکار",
+  "ai": true
+ },
+ {
+  "page": "blog/canada-customs-rules",
+  "key": "canada-customs-rules/hero",
+  "alt": "مسافری از پشت سر که با چمدان به سمت پیشخوان‌های بازرسی گمرک در سالن ورودی فرودگاه می‌رود",
+  "ai": true
  },
  {
   "page": "blog/canada-tenant-rights-basics",
@@ -366,6 +488,44 @@
   "byRequired": true
  },
  {
+  "page": "blog/cheap-room-toronto",
+  "key": "cheap-room-toronto/hero",
+  "alt": "خیابان مسکونی آرام با خانه‌های کوتاه و درخت در تورنتو",
+  "author": "GTD Aquitaine",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Dudley_Street_in_Henry_Farm_Toronto.jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/cheap-room-toronto",
+  "key": "cheap-room-toronto/room",
+  "alt": "اتاق کوچک اجاره‌ای در طبقه پایین خانه با تخت، میز تحریر و پنجره باریک",
+  "ai": true
+ },
+ {
+  "page": "blog/cheap-room-toronto",
+  "key": "cheap-room-toronto/transit",
+  "alt": "اتوبوس شهری تورنتو در خیابانی عریض در حاشیه شهر",
+  "author": "Michael Gil",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:TTC_1655_bus_4965792119.jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/christmas-travel-iran-2026",
+  "key": "christmas-travel-iran-2026/bag",
+  "alt": "وزن‌کردن چمدان با ترازوی دستی در راهرو خانه",
+  "ai": true
+ },
+ {
+  "page": "blog/christmas-travel-iran-2026",
+  "key": "christmas-travel-iran-2026/hero",
+  "alt": "چمدان باز با کاپشن زمستانی، جعبه خشکبار و کیسه‌های هدیه روی تخت",
+  "ai": true
+ },
+ {
   "page": "blog/cologne-rent-guide",
   "key": "cologne-rent-guide/furnished",
   "alt": "آپارتمان کوچک مبله با کاناپه، آشپزخانه دیواری و میز ناهارخوری کنار پنجره",
@@ -390,6 +550,28 @@
   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
   "source": "https://commons.wikimedia.org/wiki/File:K%C3%B6ln-Neustadt-Nord_Sudermanstra%C3%9Fe_12.jpg",
   "byRequired": true
+ },
+ {
+  "page": "blog/cologne-wg-room",
+  "key": "cologne-wg-room/hero",
+  "alt": "نمای خانه‌های قدیمی چندطبقه در یک خیابان مسکونی محله زولتس کلن",
+  "author": "HOWI -  Horsch, Willy",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:K%C3%B6ln-S%C3%BClz_%C3%84gidiusstra%C3%9Fe_5.JPG",
+  "byRequired": true
+ },
+ {
+  "page": "blog/cologne-wg-room",
+  "key": "cologne-wg-room/keys",
+  "alt": "تحویل دسته‌کلید آپارتمان در راه‌پله یک ساختمان قدیمی",
+  "ai": true
+ },
+ {
+  "page": "blog/cologne-wg-room",
+  "key": "cologne-wg-room/room",
+  "alt": "اتاق کوچک مبله در یک آپارتمان قدیمی با تخت، میز تحریر و پنجره بلند",
+  "ai": true
  },
  {
   "page": "blog/courier-routes-report-2026-11",
@@ -522,6 +704,36 @@
   "byRequired": true
  },
  {
+  "page": "blog/furnished-vs-unfurnished-rent",
+  "key": "furnished-vs-unfurnished-rent/bedroom",
+  "alt": "اتاق خواب مبله اجاره‌ای با تخت یک‌نفره، میز تحریر و کمد چوبی",
+  "ai": true
+ },
+ {
+  "page": "blog/furnished-vs-unfurnished-rent",
+  "key": "furnished-vs-unfurnished-rent/empty",
+  "alt": "اتاق خالی و بدون مبلمان با کف چوبی و چند کارتن اسباب‌کشی در گوشه",
+  "ai": true
+ },
+ {
+  "page": "blog/furnished-vs-unfurnished-rent",
+  "key": "furnished-vs-unfurnished-rent/hero",
+  "alt": "اتاق نشیمن یک آپارتمان اجاره‌ای مبله با مبل، میز ناهارخوری و اتاق خواب در پس‌زمینه",
+  "ai": true
+ },
+ {
+  "page": "blog/germany-customs-rules",
+  "key": "germany-customs-rules/food",
+  "alt": "چمدان باز با بسته‌های پسته، میوه خشک و زعفران کنار لباس‌های تاشده",
+  "ai": true
+ },
+ {
+  "page": "blog/germany-customs-rules",
+  "key": "germany-customs-rules/hero",
+  "alt": "مسافری از پشت سر که با چمدان از راهروی خروجی گمرک فرودگاه می‌گذرد",
+  "ai": true
+ },
+ {
   "page": "blog/hamburg-rent-guide",
   "key": "hamburg-rent-guide/deposit",
   "alt": "چند اسکناس ۱۰ یورویی که به شکل بادبزن کنار هم چیده شده‌اند",
@@ -556,6 +768,136 @@
   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
   "source": "https://commons.wikimedia.org/wiki/File:Bundsensweg,_Hamburg-Hamm.jpg",
   "byRequired": true
+ },
+ {
+  "page": "blog/hamburg-wg-room",
+  "key": "hamburg-wg-room/hero",
+  "alt": "ساختمان‌های آپارتمانی با بالکن در یک خیابان مسکونی هامبورگ",
+  "author": "Phi",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Homannstra%C3%9Fe.JPG",
+  "byRequired": false
+ },
+ {
+  "page": "blog/hamburg-wg-room",
+  "key": "hamburg-wg-room/kitchen",
+  "alt": "آشپزخانه مشترک یک آپارتمان قدیمی با میز چوبی، صندلی‌های ناهمسان و قوری چای",
+  "ai": true
+ },
+ {
+  "page": "blog/hamburg-wg-room",
+  "key": "hamburg-wg-room/street",
+  "alt": "خانه‌های آجری با سقف شیروانی در یک خیابان مسکونی هامبورگ",
+  "author": "Phi",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Hermesweg.JPG",
+  "byRequired": false
+ },
+ {
+  "page": "blog/iran-to-canada-parcel",
+  "key": "iran-to-canada-parcel/airport",
+  "alt": "نوار نقاله تحویل بار در فرودگاه با چند چمدان و یک کارتن چسب‌خورده",
+  "ai": true
+ },
+ {
+  "page": "blog/iran-to-canada-parcel",
+  "key": "iran-to-canada-parcel/hero",
+  "alt": "چمدان باز روی زمین خانه با لباس‌های تاشده، جعبه کادو، بسته پسته و قوطی فلزی و یک کارتن بسته‌بندی‌شده کنار آن",
+  "ai": true
+ },
+ {
+  "page": "blog/iran-to-canada-parcel",
+  "key": "iran-to-canada-parcel/pearson",
+  "alt": "نمای هوایی فرودگاه بین‌المللی پیرسون تورنتو با برج مراقبت و ترمینال یک در زمستان",
+  "author": "ImagePerson",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:CYYZ_Toronto_Pearson_International_0024.jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/lease-canada-ontario-standard",
+  "key": "lease-canada-ontario-standard/hero",
+  "alt": "برگه‌های قرارداد اجاره با خودکار و کلید آپارتمان روی میز چوبی",
+  "ai": true
+ },
+ {
+  "page": "blog/lease-canada-ontario-standard",
+  "key": "lease-canada-ontario-standard/inspect",
+  "alt": "مستأجری از پشت سر پنجره یک آپارتمان خالی را پیش از امضای قرارداد بررسی می‌کند",
+  "ai": true
+ },
+ {
+  "page": "blog/lease-canada-ontario-standard",
+  "key": "lease-canada-ontario-standard/street",
+  "alt": "خانه‌های ردیفی و برج‌های مسکونی در یک خیابان تورنتو",
+  "author": "Municipal Affairs and Housing",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Toronto_Residential_(Cole_Street)_Secteur_r%C3%A9sidentiel_de_Toronto_(rue_Cole)_(38769037521).jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/lease-germany-mietvertrag",
+  "key": "lease-germany-mietvertrag/hero",
+  "alt": "برگه‌های قرارداد اجاره با خودکار و دسته‌کلید روی میز چوبی کنار رادیاتور",
+  "ai": true
+ },
+ {
+  "page": "blog/lease-germany-mietvertrag",
+  "key": "lease-germany-mietvertrag/meter",
+  "alt": "کنتور تقسیم هزینه گرمایش و شیر ترموستات روی رادیاتور سفید در یک آپارتمان اجاره‌ای",
+  "ai": true
+ },
+ {
+  "page": "blog/lease-germany-mietvertrag",
+  "key": "lease-germany-mietvertrag/viewing",
+  "alt": "مستأجری از پشت سر در حال بازدید از یک آپارتمان خالی قدیمی با سقف بلند و کف پارکت",
+  "ai": true
+ },
+ {
+  "page": "blog/listings-with-photos-share",
+  "key": "listings-with-photos-share/hero",
+  "alt": "دستی که با گوشی از یک اتاق اجاره‌ای روشن با تخت و کمد عکس می‌گیرد",
+  "ai": true
+ },
+ {
+  "page": "blog/listings-with-photos-share",
+  "key": "listings-with-photos-share/viewing",
+  "alt": "راهروی یک آپارتمان خالی هنگام بازدید، با کلید روی در ورودی",
+  "ai": true
+ },
+ {
+  "page": "blog/montreal-lease-transfer",
+  "key": "montreal-lease-transfer/building",
+  "alt": "نمای یک ساختمان آپارتمانی آجری با پله‌های اضطراری فلزی در مونترال",
+  "author": "Annie Spratt anniespratt",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Montreal_apartments_(Unsplash).jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/montreal-lease-transfer",
+  "key": "montreal-lease-transfer/hero",
+  "alt": "خیابانی مسکونی در مونترال با پله‌های بیرونی ساختمان‌ها",
+  "author": "Municipal Affairs and Housing",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Montreal_Residential_(Rue_William_Tremblay)_R%C3%A9sidences,_Montr%C3%A9al_(rue_William_Tremblay)_(19892541993).jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/montreal-lease-transfer",
+  "key": "montreal-lease-transfer/plex",
+  "alt": "ساختمان‌های آجری چندواحدی با بالکن در یک خیابان مسکونی مونترال",
+  "author": "Héron du fleuve",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Montr%C3%A9al,_Maison_02.jpg",
+  "byRequired": false
  },
  {
   "page": "blog/montreal-rent-guide",
@@ -612,6 +954,44 @@
   "byRequired": false
  },
  {
+  "page": "blog/north-vancouver-rent",
+  "key": "north-vancouver-rent/hero",
+  "alt": "ساختمان‌های مسکونی روی شیب لانزدیل در نورث ونکوور، از آن سوی آب",
+  "author": "Robert Linsdell from St. Andrews, Canada",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:North_Vancouver,_British_Columbia_(470082)_(9444231138).jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/north-vancouver-rent",
+  "key": "north-vancouver-rent/quay",
+  "alt": "اسکله لانزدیل کی در نورث ونکوور با منظره مرکز شهر ونکوور در آن سوی آب",
+  "author": "GoToVan from Vancouver, Canada",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Lonsdale_Quay_Market_(25973515351).jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/north-vancouver-rent",
+  "key": "north-vancouver-rent/suite",
+  "alt": "یک سوئیت زیرزمینی کوچک با آشپزخانه و پنجره رو به حیاط",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-in-canada-before-arrival",
+  "key": "rent-in-canada-before-arrival/hero",
+  "alt": "لپ‌تاپ با تصویر یک آپارتمان خالی کنار چمدان نیمه‌بسته و فنجان چای روی میز، شب",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-in-canada-before-arrival",
+  "key": "rent-in-canada-before-arrival/studio",
+  "alt": "استودیوی مبله کوچک برای اقامت موقت با چمدانی کنار در و برف پشت پنجره",
+  "ai": true
+ },
+ {
   "page": "blog/rent-in-canada-without-credit-history",
   "key": "rent-in-canada-without-credit-history/application",
   "alt": "پر کردن فرم درخواست اجاره با خودکار روی میز کنار پنجره",
@@ -633,6 +1013,18 @@
   "page": "blog/rent-in-canada-without-credit-history",
   "key": "rent-in-canada-without-credit-history/temp-room",
   "alt": "چمدان کنار تخت یک‌نفره در یک اتاق مبله کوچک برای اقامت موقت",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-in-germany-from-iran",
+  "key": "rent-in-germany-from-iran/dorm",
+  "alt": "اتاق خالی یک خوابگاه دانشجویی با تخت، میز تحریر، کمد و پنجره رو به درخت",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-in-germany-from-iran",
+  "key": "rent-in-germany-from-iran/hero",
+  "alt": "چمدان باز روی تخت با لباس گرم، پوشه مدارک و لپ‌تاپ، آماده سفر",
   "ai": true
  },
  {
@@ -662,6 +1054,36 @@
   "byRequired": true
  },
  {
+  "page": "blog/rent-listing-weekdays",
+  "key": "rent-listing-weekdays/hero",
+  "alt": "لپ‌تاپ و لیوان چای روی میز آشپزخانه یک خانه اجاره‌ای در نور صبح",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-listing-weekdays",
+  "key": "rent-listing-weekdays/room",
+  "alt": "اتاق خواب خالی و آفتابی در یک خانه اجاره‌ای، آماده مستأجر تازه",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-listing-weekdays",
+  "key": "rent-listing-weekdays/viewing",
+  "alt": "کسی از پشت سر با تلفن در دست از پله‌های یک ساختمان مسکونی برای دیدن خانه بالا می‌رود",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-week-2026-w48",
+  "key": "rent-week-2026-w48/hero",
+  "alt": "کلید آپارتمان و تقویم هفتگی روی میز چوبی کنار یک فنجان چای",
+  "ai": true
+ },
+ {
+  "page": "blog/rent-week-2026-w49",
+  "key": "rent-week-2026-w49/hero",
+  "alt": "لپ‌تاپ نیمه‌باز، دفترچه و دسته‌کلید روی میز کنار پنجره‌ای رو به خیابان برفی",
+  "ai": true
+ },
+ {
   "page": "blog/rental-deposit-rules",
   "key": "rental-deposit-rules/hero",
   "alt": "تحویل کلید آپارتمان از دست صاحبخانه به دست مستأجر در راهرویی خالی",
@@ -678,6 +1100,36 @@
   "key": "rental-deposit-rules/room",
   "alt": "اتاق خالی آپارتمان با کف پارکت، پنجره‌ای پرنور و یک کارتن اسباب‌کشی در گوشه",
   "ai": true
+ },
+ {
+  "page": "blog/richmond-hill-rent",
+  "key": "richmond-hill-rent/hero",
+  "alt": "نمای هوایی خانه‌های تک‌خانواری و درختان در یک محله مسکونی ریچموند هیل",
+  "author": "Canmenwalker",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Richvale_South_2023.jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/richmond-hill-rent",
+  "key": "richmond-hill-rent/lake",
+  "alt": "دریاچه ویلکاکس و خانه‌های اطراف آن در شمال ریچموند هیل",
+  "author": "Canmenwalker",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Lake_Wilcox_aerial_view_2024.jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/richmond-hill-rent",
+  "key": "richmond-hill-rent/subdivision",
+  "alt": "نمای هوایی محله‌ای تازه‌ساز با خانه‌های ردیفی و تک‌خانواری در حاشیه ریچموند هیل",
+  "author": "Canmenwalker",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Temperanceville_2023.jpg",
+  "byRequired": true
  },
  {
   "page": "blog/room-prices-six-cities-2026-11",
@@ -739,6 +1191,18 @@
   "page": "blog/send-documents-to-iran",
   "key": "send-documents-to-iran/scan",
   "alt": "عکس گرفتن با گوشی از یک برگه سند روی میز",
+  "ai": true
+ },
+ {
+  "page": "blog/send-gift-to-iran-yalda",
+  "key": "send-gift-to-iran-yalda/hero",
+  "alt": "جعبه هدیه با روبان قرمز روی میز چوبی کنار انار، آجیل و هندوانه، با چمدانی نیمه‌بسته در پس‌زمینه",
+  "ai": true
+ },
+ {
+  "page": "blog/send-gift-to-iran-yalda",
+  "key": "send-gift-to-iran-yalda/pack",
+  "alt": "دست‌هایی که یک شال و جعبه کوچک شیرینی را در گوشه چمدان پر از لباس جا می‌دهند",
   "ai": true
  },
  {
@@ -968,6 +1432,28 @@
   "byRequired": false
  },
  {
+  "page": "blog/toronto-furnished-short-term",
+  "key": "toronto-furnished-short-term/hero",
+  "alt": "یک استودیوی مبله کوچک با تخت، میز غذاخوری دونفره و چمدان کنار تخت در روز برفی",
+  "ai": true
+ },
+ {
+  "page": "blog/toronto-furnished-short-term",
+  "key": "toronto-furnished-short-term/lease",
+  "alt": "قرارداد اجاره چاپی، خودکار و دسته‌کلید روی میز چوبی",
+  "ai": true
+ },
+ {
+  "page": "blog/toronto-furnished-short-term",
+  "key": "toronto-furnished-short-term/northyork",
+  "alt": "ساختمان مرکز شهری نورث یورک و میدان جلوی آن در تورنتو",
+  "author": "GTD Aquitaine",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:North_York_Civic_Centre.jpg",
+  "byRequired": false
+ },
+ {
   "page": "blog/toronto-rent-prices",
   "key": "toronto-rent-prices/apartment",
   "alt": "برج‌های آپارتمانی نوساز در مرکز تورنتو با برج سی‌ان در کنار آن‌ها",
@@ -1002,6 +1488,78 @@
   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
   "source": "https://stocksnap.io/photo/bedroom-bed-12B5400E80",
   "byRequired": false
+ },
+ {
+  "page": "blog/toronto-room-rent",
+  "key": "toronto-room-rent/hero",
+  "alt": "اتاق اجاره‌ای ساده در یک خانه قدیمی با تخت، میز چوبی، شوفاژ زیر پنجره و منظره خیابان مسکونی پاییزی",
+  "ai": true
+ },
+ {
+  "page": "blog/toronto-room-rent",
+  "key": "toronto-room-rent/kitchen",
+  "alt": "آشپزخانه مشترک یک خانه قدیمی با یخچال باز و ظرف‌های غذای جداگانه، میز چوبی و دو صندلی",
+  "ai": true
+ },
+ {
+  "page": "blog/toronto-room-rent",
+  "key": "toronto-room-rent/street",
+  "alt": "خانه‌های ردیفی آجری قدیمی کنار خیابانی با خط تراموا در تورنتو",
+  "author": "booledozer",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Painted_and_unpainted_twin_houses_on_Parliament,_2014_04_10_(2)_(13765372454).jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/toronto-vs-montreal-rent",
+  "key": "toronto-vs-montreal-rent/hero",
+  "alt": "خیابانی مسکونی در محله پلاتو مونترال با تپه مون‌رویال در پس‌زمینه",
+  "author": "Chicoutimi",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Plateau_Mont-Royal.jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/toronto-vs-montreal-rent",
+  "key": "toronto-vs-montreal-rent/toronto",
+  "alt": "خیابانی آرام با خانه‌های ویلایی در تورنتو",
+  "author": "GTD Aquitaine",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Dudley_Street_in_Henry_Farm_Toronto.jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/toronto-vs-vancouver-rent",
+  "key": "toronto-vs-vancouver-rent/hero",
+  "alt": "خط آسمان مرکز شهر تورنتو با برج سی‌ان از روی دریاچه انتاریو",
+  "author": "Erik Drost",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Toronto_skyline_2025.jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/toronto-vs-vancouver-rent",
+  "key": "toronto-vs-vancouver-rent/towers",
+  "alt": "برج‌های آپارتمانی اجاره‌ای قدیمی در محله ماس پارک تورنتو",
+  "author": "GTD Aquitaine",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Moss_Park_Buildings_Toronto.jpg",
+  "byRequired": false
+ },
+ {
+  "page": "blog/toronto-vs-vancouver-rent",
+  "key": "toronto-vs-vancouver-rent/vancouver",
+  "alt": "مرکز شهر ونکوور با برج‌های مسکونی، خلیج فالس کریک و کوه‌های شمال شهر",
+  "author": "Quintin Soloviev",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Skyline_of_Vancouver,_BC.jpg",
+  "byRequired": true
  },
  {
   "page": "blog/traveler-guide-carry-for-others",
@@ -1056,6 +1614,34 @@
   "byRequired": false
  },
  {
+  "page": "blog/vancouver-room-rent",
+  "key": "vancouver-room-rent/hero",
+  "alt": "ردیف خانه‌های چوبی با باغچه در یک خیابان مسکونی ونکوور",
+  "author": "kennethaw88",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Shirley_Houses_Vancouver_3.jpg",
+  "byRequired": true
+ },
+ {
+  "page": "blog/vancouver-room-rent",
+  "key": "vancouver-room-rent/kitchen",
+  "alt": "آشپزخانه مشترک ساده با دو لیوان و کمی خرید روی پیشخان",
+  "ai": true
+ },
+ {
+  "page": "blog/wg-explained",
+  "key": "wg-explained/hallway",
+  "alt": "راهروی یک خانه اشتراکی با درهای اتاق‌های خصوصی و جاکفشی",
+  "ai": true
+ },
+ {
+  "page": "blog/wg-explained",
+  "key": "wg-explained/hero",
+  "alt": "آشپزخانه مشترک یک WG در ساختمان قدیمی آلمانی با میز چوبی و صندلی‌های ناهمگون",
+  "ai": true
+ },
+ {
   "page": "blog/what-can-you-carry-to-iran",
   "key": "what-can-you-carry-to-iran/cash",
   "alt": "چند اسکناس یورو روی هم",
@@ -1103,6 +1689,18 @@
   "page": "blog/what-is-chamedoon",
   "key": "what-is-chamedoon/phone",
   "alt": "دستی که گوشی هوشمند را روی کاناپه نگه داشته و دسته‌کلیدی کنارش روی کوسن است",
+  "ai": true
+ },
+ {
+  "page": "blog/winter-in-canada-housing",
+  "key": "winter-in-canada-housing/hero",
+  "alt": "پنجره یخ‌زده با برف بیرون، شوفاژ زیر پنجره و فنجان چای روی لبه پنجره",
+  "ai": true
+ },
+ {
+  "page": "blog/winter-in-canada-housing",
+  "key": "winter-in-canada-housing/thermo",
+  "alt": "ترموستات دیواری در اتاق نشیمن گرم با پس‌زمینه برفی",
   "ai": true
  }
 ]
