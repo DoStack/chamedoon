@@ -1,0 +1,49 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-kitchen-1600.avif",
+  "ph-kitchen-1600.webp",
+  "ph-kitchen-800.avif",
+  "ph-kitchen-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "xpm",
+  "cover-800.webp": "1rt0",
+  "cover.avif": "2sxq",
+  "cover.jpg": "88fr",
+  "og.jpg": "40x8",
+  "ph-kitchen-1600.avif": "1qh6",
+  "ph-kitchen-1600.webp": "2n6e",
+  "ph-kitchen-800.avif": "ka7",
+  "ph-kitchen-800.webp": "xzi",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "ردیف خانه‌های چوبی با باغچه در یک خیابان مسکونی ونکوور",
+   "author": "kennethaw88",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Shirley_Houses_Vancouver_3.jpg",
+   "byRequired": true
+  },
+  "inline": {
+   "kitchen": {
+    "alt": "آشپزخانه مشترک ساده با دو لیوان و کمی خرید روی پیشخان",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
