@@ -1126,3 +1126,106 @@ def audience(request):
         request, "audience.html", "audience", "Bot audience", charts,
         bots=bots, bot_only=_audience_list("bot_only"), lapsed=_audience_list("lapsed"), lapsed_days=LAPSED_DAYS,
     )
+
+
+# ---------------------------------------------------------------- courier pulse (Pulse v2, 2026-12-10)
+
+
+def _courier_funnel(w: Window) -> list[list]:
+    """People at each courier step inside the window. Each step is counted on its own, not as the same people moving on."""
+    sql, params = _team_sql("u")
+    b = w.sql_bounds()
+    r = one(
+        "select "
+        f"(select count(distinct bs.telegram_user_id) from users_botstart bs join users_user u on u.id = bs.user_id where bs.bot = 'courier' and bs.started_at >= %s and bs.started_at < %s and bs.telegram_user_id < %s {sql}) started, "
+        f"(select count(distinct e.telegram_user_id) from courier_courierentry e left join users_user u on u.telegram_user_id = e.telegram_user_id where e.created_at >= %s and e.created_at < %s and coalesce(e.telegram_user_id, 0) < %s {sql}) opened, "
+        f"(select count(distinct r.user_id) from item_requests_itemrequest r join users_user u on u.id = r.user_id where not r.imported and r.type = 'DEMAND' and r.created_at >= %s and r.created_at < %s {sql}) demand, "
+        f"(select count(distinct r.user_id) from item_requests_itemrequest r join users_user u on u.id = r.user_id where not r.imported and r.type = 'SUPPLY' and r.created_at >= %s and r.created_at < %s {sql}) supply, "
+        "(select count(*) from matching_match m where m.created_at >= %s and m.created_at < %s) matches, "
+        f"(select count(distinct x.user_id) from courier_couriercontactreveal x join users_user u on u.id = x.user_id where x.created_at >= %s and x.created_at < %s {sql}) revealed, "
+        f"(select count(distinct i.requester_id) from courier_courierintro i join users_user u on u.id = i.requester_id where i.created_at >= %s and i.created_at < %s {sql}) intro, "
+        f"(select count(distinct g.rater_id) from matching_matchrating g join users_user u on u.id = g.rater_id where g.created_at >= %s and g.created_at < %s {sql}) rated",
+        [*b, SYNTHETIC_TG, *params, *b, SYNTHETIC_TG, *params, *b, *params, *b, *params, *b, *b, *params, *b, *params, *b, *params],
+    )
+    return [
+        ["Started the bot", r["started"]], ["Opened the app", r["opened"]], ["Posted a package", r["demand"]], ["Posted a trip", r["supply"]],
+        ["Matches made", r["matches"]], ["Got a contact", r["revealed"]], ["Asked for an intro", r["intro"]], ["Rated a match", r["rated"]],
+    ]
+
+
+def _courier_users(limit: int = 200) -> list[dict]:
+    """Everyone who touched the courier side (bot start, app open, a real request), newest activity first."""
+    sql, params = _team_sql("u")
+    return rows(
+        "with t as (select bs.user_id uid, bs.started_at at from users_botstart bs where bs.bot = 'courier' "
+        "union all select u.id, e.created_at from courier_courierentry e join users_user u on u.telegram_user_id = e.telegram_user_id "
+        "union all select r.user_id, r.created_at from item_requests_itemrequest r where not r.imported) "
+        "select u.id, u.telegram_user_id tg, u.telegram_username username, trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')) name, "
+        "min(t.at) first_at, max(t.at) last_at, "
+        "(select count(*) from item_requests_itemrequest r where r.user_id = u.id and not r.imported) requests, "
+        "(select count(*) from courier_couriercontactreveal x where x.user_id = u.id) reveals, "
+        "(select status from users_botmembership m where m.telegram_user_id = u.telegram_user_id and m.bot = 'courier') status "
+        f"from t join users_user u on u.id = t.uid where u.telegram_user_id < %s {sql} group by u.id order by last_at desc limit %s",
+        [SYNTHETIC_TG, *params, limit],
+    )
+
+
+@staff_only
+def courier(request):
+    w = Window(request)
+    team = people.team_ids()
+    b = w.sql_bounds()
+    sql, params = _team_sql("u")
+    active = (posthog.active_by_side(team) or {}).get("courier")
+    opens = one(
+        "select count(distinct e.telegram_user_id) filter (where e.created_at >= now() - interval '1 day') d1, "
+        "count(distinct e.telegram_user_id) filter (where e.created_at >= now() - interval '7 day') d7, count(distinct e.telegram_user_id) d30 "
+        f"from courier_courierentry e left join users_user u on u.telegram_user_id = e.telegram_user_id where e.created_at >= now() - interval '30 day' and coalesce(e.telegram_user_id, 0) < %s {sql}",
+        [SYNTHETIC_TG, *params],
+    )
+    reqs = one(
+        "select count(*) filter (where not imported) real_n, count(*) filter (where imported) imported_n, "
+        "count(*) filter (where not imported and type = 'DEMAND') real_demand, count(*) filter (where not imported and type = 'SUPPLY') real_supply, "
+        "count(*) filter (where status = 'ACTIVE' and expires_at > now()) live "
+        "from item_requests_itemrequest r join users_user u on u.id = r.user_id "
+        f"where r.created_at >= %s and r.created_at < %s and (r.imported or (true {sql}))",
+        [*b, *params],
+    )
+    routes = rows(
+        "select r.origin_country || ':' || r.origin_city || ' → ' || r.destination_country || ':' || r.destination_city route, "
+        "count(*) filter (where not r.imported) real_n, count(*) filter (where r.imported) imported_n, count(*) n "
+        "from item_requests_itemrequest r join users_user u on u.id = r.user_id "
+        f"where r.created_at >= %s and r.created_at < %s and (r.imported or (true {sql})) group by 1 order by n desc limit 15",
+        [*b, *params],
+    )
+    alerts = one(
+        "select (select count(*) from courier_courieralertsent s where s.sent_at >= %s and s.sent_at < %s) sent, "
+        "(select count(*) from courier_courierroutealert a where a.active) active_alerts, "
+        "(select count(*) from courier_courierroutealert a join users_botmembership m on m.telegram_user_id = a.telegram_user_id and m.bot = 'courier' "
+        "where a.active and m.status = 'blocked') blocked_owners",
+        b,
+    )
+    ph_alerts = posthog.event_counts(["courier_alert_sent", "courier_alert_blocked"], w.span, team)
+    per_day = {r["d"]: r for r in rows(
+        "select to_char(r.created_at at time zone 'America/Toronto', 'YYYY-MM-DD') d, count(*) filter (where not r.imported) real_n, count(*) filter (where r.imported) imported_n "
+        "from item_requests_itemrequest r join users_user u on u.id = r.user_id "
+        f"where r.created_at >= %s and (r.imported or (true {sql})) group by 1",
+        [_day_start(w.day_list(14)[0]), *params],
+    )}
+    d14 = w.day_list(14)
+    funnel = _courier_funnel(w)
+    charts = {
+        "funnel": {"type": "funnel", "color": "--s3", "steps": funnel},
+        "requests": {
+            "type": "bars", "x": d14, "stack": True,
+            "series": [{"name": "Real", "data": [per_day.get(d, {}).get("real_n", 0) for d in d14]}, {"name": "Imported", "data": [per_day.get(d, {}).get("imported_n", 0) for d in d14]}],
+        },
+        "routes": {
+            "type": "hbars", "y": [r["route"] for r in routes], "mono": True,
+            "series": [{"name": "Real", "data": [r["real_n"] for r in routes]}, {"name": "Imported", "data": [r["imported_n"] for r in routes]}],
+        },
+    }
+    return _render(
+        request, "courier.html", "courier", "Courier", charts,
+        active=active, opens=opens, reqs=reqs, alerts=alerts, ph_alerts=ph_alerts, users=_courier_users(),
+    )

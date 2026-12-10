@@ -141,3 +141,52 @@ class EngagementPageTests(TestCase):
         _entry(HomeEntry, 201, "bot")
         w = views.Window(staff_get("/admin/pulse/engagement/?r=7"))
         self.assertEqual(views._alert_ctr(w), {"a": 2, "b": 1, "pct": views._pct(1, 2)})
+
+
+class CourierPageTests(TestCase):
+    """`/admin/pulse/courier/`: funnel, real vs imported, routes, people (2026-12-10)."""
+
+    def setUp(self):
+        cache.clear()
+        from courier.models import CourierContactReveal
+        from item_requests.models import ItemRequest
+        from tests.test_courier_country_channels import make_request
+
+        self.sara = make_user(telegram_user_id=301, first_name="Sara")
+        self.omar = make_user(telegram_user_id=302, first_name="Omar")
+        team = make_user(telegram_user_id=303, first_name="Teammate", is_team=True)
+        _start(self.sara, BotKind.COURIER, "board")
+        _start(team, BotKind.COURIER)
+        _entry(CourierEntry, 301)
+        _entry(CourierEntry, 303)
+        self.trip = make_request(self.omar)
+        ItemRequest.objects.filter(pk=self.trip.pk).update(type="SUPPLY")
+        make_request(self.sara)
+        make_request(team)
+        make_request(self.omar, imported=True)
+        CourierContactReveal.objects.create(user=self.sara, request=self.trip, day=timezone.localdate())
+        BotMembership.objects.create(telegram_user_id=301, bot=BotKind.COURIER, status="blocked")
+
+    def test_funnel_leaves_the_team_out(self):
+        w = views.Window(staff_get("/admin/pulse/courier/"))
+        steps = dict(views._courier_funnel(w))
+        self.assertEqual(
+            [steps[k] for k in ("Started the bot", "Opened the app", "Posted a package", "Posted a trip", "Got a contact")], [1, 1, 1, 1, 1]
+        )
+
+    def test_people_list(self):
+        people = {u["tg"]: u for u in views._courier_users()}
+        self.assertEqual(set(people), {301, 302})
+        self.assertEqual((people[301]["requests"], people[301]["reveals"], people[301]["status"]), (1, 1, "blocked"))
+        self.assertEqual(people[302]["requests"], 1)  # the imported one does not count
+
+    @override_settings(**PAGE)
+    def test_page_renders_with_posthog_down(self):
+        with mock.patch.object(posthog, "hogql", return_value=None), override_settings(TEMPLATES=_templates()):
+            response = views.courier(staff_get("/admin/pulse/courier/"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Courier funnel", body)
+        self.assertIn("IR:tehran", body)  # top routes chart data
+        self.assertIn("/admin/pulse/users/%d/" % self.sara.id, body)
+        self.assertNotIn("Teammate", body)

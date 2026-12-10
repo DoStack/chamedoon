@@ -255,3 +255,9 @@ def retention(team_ids: list[int], weeks: int = 7) -> list[dict] | None:
         size = cohorts[week].get(0, 0)
         out.append({"week": week, "size": size, "cells": [(cohorts[week].get(i), round(cohorts[week][i] * 100 / size) if size and i in cohorts[week] else None) for i in range(weeks)]})
     return out
+
+
+def event_counts(events: list[str], days, team_ids: list[int]) -> dict[str, int] | None:
+    """{event: count()} over the window (events, not people)."""
+    res = hogql(f"select event, count() from events where {_when(days)} and event in {_in(events)}{team_filter(team_ids)} group by event")
+    return None if res is None else {r[0]: r[1] for r in res}

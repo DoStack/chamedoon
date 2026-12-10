@@ -2,7 +2,7 @@
 
 ## What it is
 Multi-page analytics for the admins: Overview, Acquisition (per channel), Users and one page per user, Flows,
-Engagement, Bot audience, Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
+Engagement, Bot audience, Courier, Outreach, Promo & admins (forwards into outside groups, per admin, channel post views and Telegram sources), Crawler & AI, Posts and one page per post, AI doubts, Listings & cities, Health. Every chart has a hover
 tooltip and most numbers open the rows behind them. Footers name the table or event behind each number.
 
 ## Where it runs
@@ -55,6 +55,17 @@ bash /opt/chamedoon-pulse/app/deploy/pulse/deploy.sh   # first time: extract the
   bot-only people and lapsed people (an app open before, nothing in 14 days), each row opens the user page.
 - Everywhere: team (`is_team`, PULSE_TEAM_USERNAMES) and shadow users (`telegram_user_id >= 9e12`) are left out
   (`pulse.people.team_sql`, `posthog.team_filter`).
+
+## Courier (Pulse v2, 2026-12-10)
+
+`/admin/pulse/courier/` covers the courier side on its own:
+
+- **KPIs:** courier DAU/WAU/MAU (PostHog, `side = courier`), people who opened the courier app in 1/7/30 days (`courier_courierentry`), requests in the window split real vs imported (and packages vs trips), route alerts sent, active alerts, and alert owners who blocked the bot.
+- **Funnel:** started the courier bot → opened the app → posted a package / posted a trip (real requests only) → matches made → got a contact (`courier_couriercontactreveal`) → asked for an intro → rated a match. Each step counts people in the window on its own, not the same people moving on.
+- **Requests per day** (real vs imported, 14 days) and **top routes** (origin → destination, 15).
+- **Courier people:** anyone with a courier bot start, a courier app open or a real request, newest activity first, with their real request count, contacts got and courier bot status. Each row opens the user page.
+
+Team and shadow users are left out everywhere except imported requests, which belong to the import account by design.
 
 ## Attribution rule (Acquisition, Users)
 First match wins: outreach (`member_at` set) → PostHog first touch (post link, landing, direct, with city) → bot only
