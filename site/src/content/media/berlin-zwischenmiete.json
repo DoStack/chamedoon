@@ -1,0 +1,53 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-keys-1600.avif",
+  "ph-keys-1600.webp",
+  "ph-keys-800.avif",
+  "ph-keys-800.webp",
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
+ ],
+ "durations": {
+  "video": 45
+ },
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "g97",
+  "cover-800.webp": "qgm",
+  "cover.avif": "1h2m",
+  "cover.jpg": "449y",
+  "og.jpg": "2bb6",
+  "ph-keys-1600.avif": "1f5k",
+  "ph-keys-1600.webp": "1wo8",
+  "ph-keys-800.avif": "gxz",
+  "ph-keys-800.webp": "nx2",
+  "photos": "0",
+  "poster.jpg": "2h4s",
+  "video.mp4": "3fdl6",
+  "video.vtt": "vq"
+ },
+ "photos": {
+  "hero": {
+   "alt": "اتاق مبله در یک ساختمان قدیمی برلین با سقف بلند، تخت یک‌نفره و چمدان کنار در",
+   "ai": true
+  },
+  "inline": {
+   "keys": {
+    "alt": "تحویل کلید خانه روی میز چوبی کنار برگه سفید و خودکار",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
