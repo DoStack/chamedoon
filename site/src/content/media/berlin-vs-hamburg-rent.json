@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-room-1600.avif",
+  "ph-room-1600.webp",
+  "ph-room-800.avif",
+  "ph-room-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "ky7",
+  "cover-800.webp": "y2e",
+  "cover.avif": "1s6i",
+  "cover.jpg": "4lay",
+  "og.jpg": "2e3m",
+  "ph-room-1600.avif": "1qf4",
+  "ph-room-1600.webp": "2m26",
+  "ph-room-800.avif": "lar",
+  "ph-room-800.webp": "yok",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "لپ‌تاپ با نقشه اروپا، فنجان چای و کلید آپارتمان روی میز چوبی کنار پنجره",
+   "ai": true
+  },
+  "inline": {
+   "room": {
+    "alt": "اتاق کوچک و روشن در خانه اشتراکی با تخت، میز تحریر و پنجره بزرگ",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
