@@ -9,9 +9,14 @@
   "ph-dorm-1600.webp",
   "ph-dorm-800.avif",
   "ph-dorm-800.webp",
-  "photos"
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
  ],
- "durations": {},
+ "durations": {
+  "video": 48
+ },
  "cover": {
   "width": 1600,
   "height": 900
@@ -26,7 +31,10 @@
   "ph-dorm-1600.webp": "23ha",
   "ph-dorm-800.avif": "fed",
   "ph-dorm-800.webp": "p48",
-  "photos": "0"
+  "photos": "0",
+  "poster.jpg": "2v48",
+  "video.mp4": "38r7m",
+  "video.vtt": "10n"
  },
  "photos": {
   "hero": {
