@@ -114,8 +114,9 @@ class RepliesRulesTests(V2Case):
         third = self.reply("باشه ممنون", intent="available")
         self.assertIn("هر بار کسی شماره‌تون رو از آگهی گرفت خبرتون می‌کنه", third)
         self.assertNotIn("آگهی‌های تازه‌ی مناسب‌تون رو همونجا براتون می‌فرسته", third)
-        fourth = self.reply("ممنون", intent="thanks")
-        self.assertIsNone(fourth)
+        # 2026-12-13: a thank-you gets one warm line (never held, no second bot line or link), then nothing.
+        self.assertEqual(self.reply("ممنون", intent="thanks"), v2.WARM_THANKS)
+        self.assertIsNone(self.reply("مرسی", intent="thanks"))
 
     def test_r5_persian_name_never_latin(self) -> None:
         self.message.recipient_name = "Pooya"
@@ -143,6 +144,7 @@ class RepliesRulesTests(V2Case):
         self.reply("بله موجوده", intent="available")
         self.reply("باشه", intent="available")
         self.reply("اوکی", intent="available")
+        self.assertEqual(self.reply("ممنون", intent="thanks"), v2.WARM_THANKS)
         self.assertIsNone(self.reply("ممنون", intent="thanks"))
         self.assertFalse(OutreachTurn.objects.filter(direction=TurnDirection.OUT, text="").exists())
 

@@ -440,8 +440,14 @@ LINK_BROKEN_ANSWER = (
 )
 
 
+# «سلام خوبید؟», «حالتون چطوره»: a greeting, not a question anyone has to answer (#c160, 2026-12-09).
+HOW_ARE_YOU = re.compile(
+    r"(?:(?:حال(?:تون|\s*شما|ت)?\s*)(?:خوبه|چطوره)|خوبید|خوبین|خوبی|چطورید|چطورین)(?:\s*(?:شما|عزیزم))?(?=\s*(?:[؟?!.،,\n]|$))\s*[؟?]*"
+)
+
+
 def asks(text: str) -> bool:
-    return bool(QUESTION.search(text or ""))
+    return bool(QUESTION.search(HOW_ARE_YOU.sub(" ", text or "")))
 
 
 # «باشه», «باشه حتما», «چشم», «اوکی», a typo like «باه حتما», with or without a hello: agreement and nothing else.

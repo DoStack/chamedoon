@@ -86,6 +86,18 @@ AREA_ONLY = re.compile(
 AREA_TAIL = re.compile(r"\s*(?:چون|که|باشه|باشد|لطفا|لطفاً|هست|است)\b.*$")
 # «نوشتم براتون که», «گفتم که»: we asked again for what they had already said (rule 196).
 ALREADY_SAID = re.compile(r"(?:نوشتم|گفتم|نوشته\s*(?:کردم|بودم)|گفته\s*بودم)(?:\s*(?:براتون|بهتون|که|قبلا|قبلاً))?")
+# «چرا نمی‌بینم», «آگهی من توش نیست»: they cannot find their ad; they get its own link again (#c126, #c170).
+CANT_SEE = re.compile(
+    r"(?<!مشکلی )(?<!ایرادی )(?<!دلیلی )نمی[\u200c ]?بینم|پیدا(?:ش)?\s*نمی[\u200c ]?(?:کنم|شه)|آگهی(?:م|\s*من)?\s*(?:توش|اونجا|تو\s*اپ)\s*نیست"
+)
+# «معرفی کن اپ رو», «این اپ رو بمن معرفی کنین»: one real line about Chamedoon, never a media ack (#c119).
+INTRO_ASK = re.compile(
+    r"(?:اپ|برنامه|چمدون|ربات)[^\n]{0,20}معرفی\s*(?:کن|بکن|می[\u200c ]?کن)|معرفی\s*کن(?:ید|ین)?\s*(?:این\s*)?(?:اپ|برنامه|چمدون)"
+)
+# «از کجا می‌تونم اپ رو دانلود کنم؟» (#c158): there is nothing to download.
+DOWNLOAD_ASK = re.compile(r"(?:دانلود|نصب)\s*(?:کنم|کنیم|کرد)|(?:اپ|برنامه|چمدون)[^\n]{0,20}(?:دانلود|نصب)[^\n]{0,15}(?:کجا|چطور|چجوری)")
+NO_DOWNLOAD = "لازم نیست چیزی دانلود کنید؛ چمدون توی خود تلگرامه و با زدن لینک باز می‌شه."
+WARM_THANKS = "خواهش می‌کنم، موفق باشید."
 THANKS_WORDS = re.compile(r"ممنون|مرسی|سپاس|تشکر|merci|thanks?|thank\s*you", re.IGNORECASE)
 # A money figure too big for a monthly rent of one person: ask once whether it is monthly (U13).
 BIG_BUDGET = {"EUR": Decimal("2500"), "CAD": Decimal("6000"), "USD": Decimal("6000")}
@@ -147,7 +159,8 @@ class Chat:
 def read(conversation: OutreachConversation, turn: OutreachTurn, decision: agent.Decision, listings: list[HomeListing], now: datetime) -> Chat:
     first = conversation.first_message
     chat = Chat(conversation, turn, decision, listings, now)
-    chat.burst = agent.burst_text(conversation, turn)
+    # Arabic keyboards write ي and ك: every pattern below reads the Persian letters.
+    chat.burst = agent.burst_text(conversation, turn).replace("ي", "ی").replace("ك", "ک")
     chat.seeker = agent.vertical_of(conversation) == "seeker"
     chat.name = templates.persian_name(first.recipient_name, first.recipient_username) if first is not None else ""
     chat.city = city_fa(first.city) if first is not None and first.city else ""
@@ -275,6 +288,27 @@ def next_cta(chat: Chat) -> str:
     return ""
 
 
+def link_line(chat: Chat) -> str:
+    """Their one link, only when the chat does not hold it yet: the poster's own ad, the seeker's fits. "" otherwise."""
+    if chat.no_links() or chat.conversation.turns.filter(action="value_card").exists():
+        return ""
+    if chat.seeker:
+        budget = known_budget(chat)
+        if not budget or any("startapp=" in (text or "") for text in chat.texts):
+            return ""
+        return feed_line(chat, budget)
+    own = chat.own
+    if own is None or agent.gave_ad(chat.texts, own):
+        return ""
+    return f"اینم آگهی‌تون: {ad_link(chat)}"
+
+
+def started_bot(chat: Chat) -> bool:
+    from users.models import BotKind, BotStart
+
+    return BotStart.objects.filter(bot=BotKind.HOUSING, telegram_user_id=chat.conversation.telegram_user_id).exists()
+
+
 def feed_line(chat: Chat, budget: Decimal | None) -> str:
     kind = agent.wanted_kind(chat.conversation)
     band = (0, int(budget)) if budget else None
@@ -354,19 +388,26 @@ def matches_text(chat: Chat, budget: Decimal, found: Matches, *, links: bool = T
         # Never a Latin place name in a Persian reply (rule 216): the city's Persian name instead.
         place = city_fa(chat.city) or chat.city
     lines: list[str] = []
+    repeat = False
     if found.top:
         if found.count > len(found.top) and found.count >= templates.MIN_COUNT:
             lines.append(f"{templates.fa_number(found.count)} تا {what} الان تو {place} زیر {money} هست؛ اینا تازه‌تریناشونه:")
         else:
             lines.append(f"اینا {what}‌هایی‌ان که الان تو {place} زیر {money} هست:")
         lines.extend(match_lines(found.top))
-        if links and found.link:
+        # The same list again: no other link instead, so the correction is confirmed in words (`confirm_line`).
+        said = "\n".join(text or "" for text in chat.texts)
+        repeat = all(line in said for line in lines)
+        if links and not agent.gave_bot(chat.texts) and not started_bot(chat):
+            link = agent._bot_link(chat.conversation)
+            lines.append(f"آگهی‌های تازه‌ی زیر {money} تو {place} همین‌جا براتون میاد، فقط یه بار ربات رو استارت کنید: {link}")
+        elif links and found.link and not repeat:
             lines.append(f"آگهی‌های {chat.city} زیر {money} همه اینجاست: {found.link}")
         elif not links:
             lines.append("هر کدوم رو خواستید بگید، بیشتر براتون می‌گم.")
     else:
         lines.append(f"الان {what} زیر {money} تو {place} ندارم؛ تا اومد براتون می‌فرستم.")
-        if links and not agent.gave_bot(chat.texts):
+        if links and not agent.gave_bot(chat.texts) and not started_bot(chat):
             lines.append(bot_line(chat))
     return "\n".join(lines)
 
@@ -398,8 +439,8 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
         return agent.act(conversation, decision, chat.now)
     media = (chat.turn.action_detail or {}).get("media") if chat.turn is not None else ""
     if not (burst or "").strip() and media in VOICE_MEDIA:
-        # A voice note or video note we cannot hear: one line asking for text, never «hello» (rule 200).
-        return VOICE_ANSWER, "voice", {"media": media}
+        # A voice note or video note we cannot hear: one line asking for text, never «hello» (rule 200), and their link.
+        return join(VOICE_ANSWER, link_line(chat)), "voice", {"media": media}
     if not (burst or "").strip() and media in SILENT_MEDIA:
         return "", "none", {"media": media}
     if intent == "rented":
@@ -428,8 +469,17 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
         return join(HOW_CONTACT_ANSWER, add), "how_contact", {"u": "U2"}
     if not chat.seeker and STATS.search(burst) and chat.own is not None:
         return stats_answer(chat)
+    if CANT_SEE.search(burst):
+        found = cant_see_answer(chat)
+        if found is not None:
+            return found
+    if DOWNLOAD_ASK.search(burst):
+        url = ad_link(chat) if not chat.seeker and chat.own is not None else agent._feed_link(conversation, band=(0, int(known_budget(chat))) if known_budget(chat) else None)
+        return join(NO_DOWNLOAD, "" if chat.no_links() else url and f"از اینجا بازش کنید: {url}"), "download", {"u": "U18", "bare": True}
     if LOST.search(burst):
         return lost_answer(chat)
+    if INTRO_ASK.search(burst):
+        return who_answer(chat)
     if intent in ("who", "hello") and WHO.search(burst) or intent == "who":
         return who_answer(chat)
     if NO_LINK.search(burst):
@@ -471,17 +521,20 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     if intent == "alert_yes" and chat.seeker:
         agent._seeker_alert(conversation, chat.listings, None)
         return join("حتماً، آگهی مناسب که بیاد خبرتون می‌کنم.", "" if agent.gave_bot(chat.texts) or chat.no_links() else bot_line(chat)), "set_alert", {}
-    if intent in ("field", "phone", "phone_yes", "which", "where_ad", "link_broken", "is_bot"):
+    if intent in ("wrong_kind", "field", "phone", "phone_yes", "which", "where_ad", "link_broken", "is_bot"):
         return agent.act(conversation, decision, chat.now)
     if BARE_NO.match(burst or ""):
         answered = bare_no_answer(chat)
         if answered is not None:
             return answered
     if (intent == "thanks" or THANKS_WORDS.search(burst)) and not agent.asks(burst) and intent in ("thanks", "hello", "other"):
-        # A thank-you is answered with a short «خواهش می‌کنم» on our first answer only (the greeting back adds
-        # «سلام، »), never an intro, a bot line or a link (audit 2026-12-01 20:15, conv 112 T687/T688; R7).
-        if closed(chat) or chat.replies_before:
+        # A thank-you gets one short warm line, never an intro or a bot line (R7: nothing after «rented» or a removal).
+        # On a later thank-you their link goes with it only if the chat does not hold it yet (2026-12-13).
+        # Once we have said «خواهش می‌کنم», the next thank-you gets nothing.
+        if closed(chat) or any("خواهش می‌کنم" in (text or "") for text in chat.texts):
             return "", "none", {}
+        if chat.replies_before:
+            return join(WARM_THANKS, link_line(chat)), "thanks", {}
         return "خواهش می‌کنم.", "thanks", {}
     if intent == "hello" or (intent == "other" and agent.GREETING_IN.search(burst) and not agent.asks(burst)):
         return greeting_answer(chat)
@@ -492,6 +545,28 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     if cta:
         return cta, "cta", {}
     return agent.act(conversation, decision, chat.now)
+
+
+def cant_see_answer(chat: Chat) -> tuple[str, str, dict] | None:
+    """Their own ad's direct link again (it opens in the Mini App); a fill in the same message is still saved."""
+    if chat.no_links():
+        return None
+    if chat.seeker:
+        budget = known_budget(chat)
+        url = agent._feed_link(chat.conversation, band=(0, int(budget)) if budget else None)
+        head = "آگهی‌ها اینجاست"
+    else:
+        if chat.own is None:
+            return None
+        url, head = ad_link(chat), "آگهی خودتون اینجاست"
+    line = f"{head}، روی لینک بزنید تا توی خود تلگرام باز بشه: {url}"
+    if any(line in (text or "") or url == (text or "").strip() for text in chat.texts):
+        line = url  # asked again: the guard never repeats a sentence, the link alone may go again
+    if chat.decision.intent == "field":
+        text, action, detail = agent.act(chat.conversation, chat.decision, chat.now)
+        if text and action != "help":
+            return join(text, line), action, {**detail, "bare": True}
+    return line, "cant_see", {"u": "U19", "bare": True}
 
 
 # Spellings people write for a town, folded to the name in outreach.housing.TOWNS.
@@ -929,9 +1004,10 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
     card = None
     if conf.v2("value_card") and chat.replies_before == 0 and action not in {"stop", "remove", "rented", "uncovered"}:
         card = send_second_message(conversation, listings=listings)
-        if card is not None and guard.URL.search(text) and len(text.split("\n")) > 1:
+        moved = [line for line in text.split("\n") if guard.URL.search(line) and "?start=" not in line]
+        if card is not None and moved and len(text.split("\n")) > 1:
             # One call to action: the link moves to the card that follows (R2).
-            text = "\n".join(line for line in text.split("\n") if not guard.URL.search(line))
+            text = "\n".join(line for line in text.split("\n") if line not in moved)
             # A lead-in that pointed at the link now ends the sentence (rule 128: never a dangling colon).
             text = re.sub(r"[:：]\s*$", ".", text.strip())
     try:
