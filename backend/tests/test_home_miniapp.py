@@ -139,7 +139,8 @@ class FeedTests(MiniAppCase):
             self.assertNotIn(f'href="/app/home/{hidden.pk}/"', fragment)
 
     def test_filters(self) -> None:
-        toronto = self.ca_listing(1, city="Toronto", price_amount=900)
+        # A fixed move-in date goes stale: review reads a past one as next year.
+        toronto = self.ca_listing(1, city="Toronto", price_amount=900, available_from=(date.today() + timedelta(days=10)).isoformat())
         montreal = self.ca_listing(2, city="Montreal", region="QC", price_amount=1500, property_type="apartment")
         agent = self.ca_listing(3, city="Toronto", price_amount=800, lister_type="agent")
         agent.lister_type = "agent"

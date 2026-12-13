@@ -54,6 +54,9 @@ _KEY_LABEL = b"chamedoon-inline-buttons-v1"
 OPEN_SEEKER = "باز کردن آگهی‌ها"
 OPEN_POSTER = "باز کردن آگهی"
 NOTIFY = "خبرم کن"
+# A poster card with a number to show says so on its button: 0 taps on the last 12 plain ones (2026-12-13).
+OPEN_POSTER_VIEWS = "دیدن بازدیدهای آگهی"
+OPEN_POSTER_DEMAND = "دیدن آگهی‌تون روی چمدون"
 
 SEEKER_KINDS = {"S1", "S1B", "S2"}
 POSTER_KINDS = {"P1", "P1Q", "P1G", "P3", "P5"}
@@ -246,21 +249,49 @@ def links_for(card) -> dict:
 
 def keyboard_for(card) -> dict:
     links = links_for(card)
-    label = OPEN_POSTER if card.kind == POSTER else OPEN_SEEKER
+    label = OPEN_SEEKER
+    if card.kind == POSTER:
+        views, seekers = poster_reason(card)
+        label = OPEN_POSTER_VIEWS if views else OPEN_POSTER_DEMAND if seekers else OPEN_POSTER
     return {"inline_keyboard": [[{"text": label, "url": links["open"]}], [{"text": NOTIFY, "url": links["notify"]}]]}
+
+
+def poster_reason(card) -> tuple[int, int]:
+    """Why a poster would tap: (views of their ad by others, people in their city who posted a wanted ad this week).
+    A number under three is 0 here, so it is never written; views win over seekers."""
+    from home.stats import counts
+    from outreach.housing import week_seekers
+    from outreach.templates import MIN_COUNT
+
+    listing = card.listing
+    if listing is None:
+        return 0, 0
+    skip = (card.account.telegram_user_id if card.account else None, card.conversation.telegram_user_id)
+    views = counts(listing, outside=True, exclude=skip)["views"]
+    if views >= MIN_COUNT:
+        return views, 0
+    country, city = _place(card)
+    seekers = week_seekers(country, city, timezone.now()) if country and city and listing.kind != "wanted" else 0
+    return 0, seekers if seekers >= MIN_COUNT else 0
 
 
 def caption_for(card, listings: list) -> str:
     """Short Persian text, Telegram HTML. A count under three is never written."""
     from home.channel_format import head_lines
     from home.publish import metro_of
-    from outreach.templates import fa_number
+    from outreach.templates import city_fa, fa_number
 
     if card.kind == POSTER:
         listing = listings[0] if listings else card.listing
         lines = ["<b>آگهی‌تون روی چمدون منتشر شده</b>"]
         if listing is not None:
             lines += head_lines(listing, metro_of(listing))
+        views, seekers = poster_reason(card)
+        if views:
+            lines.append(f"<b>تا الان {fa_number(views)} بار دیده شده.</b>")
+        elif seekers:
+            city = city_fa(_place(card)[1])
+            lines.append(f"<b>این هفته {fa_number(seekers)} نفر تو {city} دنبال خونه پست گذاشتن.</b>")
         lines.append("آگهی، بازدیدها و تغییرش از دکمه‌ی پایین.")
         return "\n".join(lines)
     count = len(listings)

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from item_requests.models import ItemRequest, RequestStatus, RequestType
@@ -421,6 +421,33 @@ def person_account_id(message: OutreachMessage) -> int | None:
     )
 
 
+TORONTO_SHARE_WINDOW = timedelta(days=7)
+TORONTO_SHARE_KINDS = (OutreachKind.P1, OutreachKind.P1Q)
+
+
+def toronto_share_wait(message: OutreachMessage, account, now: datetime, other_ready) -> bool:
+    """A Toronto poster waits for an account that sent fewer of them this week and can send right now, so one account
+    does not carry most of Toronto (fateme, 2026-12-13). Caps, pauses and pacing decide who is ready, unchanged: with
+    nobody else ready this account takes it."""
+    from outreach.models import OutreachAccount
+
+    if message.city != "Toronto" or message.kind not in TORONTO_SHARE_KINDS or message.account_id == account.pk:
+        return False
+    sent = dict(
+        OutreachMessage.objects.filter(city="Toronto", kind__in=TORONTO_SHARE_KINDS, sent_at__gte=now - TORONTO_SHARE_WINDOW)
+        .values_list("account_id")
+        .annotate(n=Count("id"))
+    )
+    mine = sent.get(account.pk, 0)
+    for other in OutreachAccount.objects.filter(enabled=True, session_ok=True).exclude(pk=account.pk):
+        if sent.get(other.pk, 0) >= mine or not other_ready(other):
+            continue
+        if other.fresh_hours and (message.source_at is None or message.source_at < now - timedelta(hours=other.fresh_hours)):
+            continue
+        return True
+    return False
+
+
 def claim_next_message(
     now: datetime | None = None,
     *,
@@ -493,6 +520,8 @@ def claim_next_message(
                 continue
             if (message.extra or {}).get("account_pinned") and (account is None or message.account_id != account.pk):
                 # Requeued for its own account on Mohammad's word: it waits for that account only.
+                continue
+            if not human and account is not None and other_ready is not None and toronto_share_wait(message, account, now, other_ready):
                 continue
             planned = message.account
             if not human and account is not None and planned is not None and planned.pk != account.pk and other_ready is not None and other_ready(planned):
