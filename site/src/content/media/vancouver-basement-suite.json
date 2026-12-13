@@ -1,0 +1,53 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-smoke-1600.avif",
+  "ph-smoke-1600.webp",
+  "ph-smoke-800.avif",
+  "ph-smoke-800.webp",
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
+ ],
+ "durations": {
+  "video": 47
+ },
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "u3l",
+  "cover-800.webp": "1l0y",
+  "cover.avif": "2vo7",
+  "cover.jpg": "6wwi",
+  "og.jpg": "3ck2",
+  "ph-smoke-1600.avif": "1htg",
+  "ph-smoke-1600.webp": "21fq",
+  "ph-smoke-800.avif": "dzn",
+  "ph-smoke-800.webp": "kmm",
+  "photos": "0",
+  "poster.jpg": "3wnm",
+  "video.mp4": "3bzxv",
+  "video.vtt": "y4"
+ },
+ "photos": {
+  "hero": {
+   "alt": "در ورودی جداگانه بیسمنت یک خانه چوبی در ونکوور در روز بارانی",
+   "ai": true
+  },
+  "inline": {
+   "smoke": {
+    "alt": "دزدگیر دود روی سقف اتاق نشیمن بیسمنت با پنجره نزدیک سقف",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

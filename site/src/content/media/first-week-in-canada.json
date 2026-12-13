@@ -1,5 +1,7 @@
 {
  "files": [
+  "audio.mp3",
+  "audio.vtt",
   "cover-800.avif",
   "cover-800.webp",
   "cover.avif",
@@ -23,6 +25,7 @@
   "video.vtt"
  ],
  "durations": {
+  "audio": 918,
   "video": 43
  },
  "cover": {
@@ -30,6 +33,8 @@
   "height": 900
  },
  "versions": {
+  "audio.mp3": "5gqiu",
+  "audio.vtt": "ecm",
   "cover-800.avif": "k3w",
   "cover-800.webp": "uso",
   "cover.avif": "23us",
@@ -49,7 +54,7 @@
   "ph-sim-800.webp": "jf8",
   "photos": "0",
   "poster.jpg": "2xge",
-  "video.mp4": "2eutb",
+  "video.mp4": "2ewmq",
   "video.vtt": "qb"
  },
  "photos": {
