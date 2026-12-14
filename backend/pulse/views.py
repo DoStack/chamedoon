@@ -1044,18 +1044,17 @@ def _channel_ctr(w: Window) -> dict:
 
 
 def _new_users(w: Window) -> dict:
-    """`users_user.created_at` counted per Toronto day, team left out, days without a sign-up as 0.
+    """Real sign-ups per Toronto day (no market imports, no `is_team`), days without a sign-up as 0.
 
     A preset shows exactly its last N days (24h: today); All starts at the first sign-up.
     """
     days = w.day_list(1)
     if not w.custom and w.key != "all":
         days = days[-RANGES[w.key]:]
-    sql, params = _team_sql("u")
     found = rows(
         "select to_char((u.created_at at time zone 'America/Toronto')::date,'YYYY-MM-DD') d, count(*) n "
-        f"from users_user u where u.created_at >= %s and u.created_at < %s {sql} group by 1",
-        [_day_start(days[0]), w.end, *params],
+        "from users_user u where u.created_at >= %s and u.created_at < %s and not u.from_market and not u.is_team group by 1",
+        [_day_start(days[0]), w.end],
     )
     per_day = {r["d"]: r["n"] for r in found}
     if not w.custom and w.key == "all":
@@ -1098,6 +1097,7 @@ def engagement(request):
     return _render(
         request, "engagement.html", "engagement", "Engagement", charts,
         sides=sides, active=active, sess=sess, cohorts=cohorts, weeks=range(7), ctrs=ctrs, new_total=new_users["total"],
+        range_default="30",
     )
 
 

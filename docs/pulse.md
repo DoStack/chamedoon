@@ -43,7 +43,8 @@ bash /opt/chamedoon-pulse/app/deploy/pulse/deploy.sh   # first time: extract the
 ```
 
 ## Engagement and Bot audience (Pulse v2, 2026-12-10)
-- **Engagement** `/admin/pulse/engagement/`: DAU / WAU / MAU for all, housing and courier (PostHog `properties.side`, which
+- **Engagement** `/admin/pulse/engagement/`: new users per day (bars, follows the range selector, default 30 days;
+  `users_user.created_at` per Toronto day, `from_market=false` and `is_team=false`, with a range total), DAU / WAU / MAU for all, housing and courier (PostHog `properties.side`, which
   the bots and the Mini App set on every event), stickiness DAU/MAU, a 30-day trend per side, sessions from posthog-js
   `$session_id` (per day, median length, events per session), weekly retention cohorts (week of the first active event,
   weeks 0..6), and click-through: feed → listing → contact tap → contact got (PostHog people), alert sent → app open within
