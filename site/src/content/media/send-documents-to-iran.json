@@ -1,5 +1,7 @@
 {
  "files": [
+  "audio.mp3",
+  "audio.vtt",
   "cover-800.avif",
   "cover-800.webp",
   "cover.avif",
@@ -19,6 +21,7 @@
   "video.vtt"
  ],
  "durations": {
+  "audio": 807,
   "video": 45
  },
  "cover": {
@@ -26,6 +29,8 @@
   "height": 900
  },
  "versions": {
+  "audio.mp3": "4t13y",
+  "audio.vtt": "dr1",
   "cover-800.avif": "hz8",
   "cover-800.webp": "r84",
   "cover.avif": "1vjs",
@@ -41,7 +46,7 @@
   "ph-scan-800.webp": "ftm",
   "photos": "0",
   "poster.jpg": "2q93",
-  "video.mp4": "2r0m9",
+  "video.mp4": "2qjt9",
   "video.vtt": "t0"
  },
  "photos": {

@@ -1,0 +1,61 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-toronto-1600.avif",
+  "ph-toronto-1600.webp",
+  "ph-toronto-800.avif",
+  "ph-toronto-800.webp",
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
+ ],
+ "durations": {
+  "video": 40
+ },
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "vio",
+  "cover-800.webp": "1pfy",
+  "cover.avif": "34yg",
+  "cover.jpg": "7nox",
+  "og.jpg": "3ok8",
+  "ph-toronto-1600.avif": "2nj9",
+  "ph-toronto-1600.webp": "7ld4",
+  "ph-toronto-800.avif": "18tl",
+  "ph-toronto-800.webp": "287u",
+  "photos": "0",
+  "poster.jpg": "3u7i",
+  "video.mp4": "2l9kb",
+  "video.vtt": "q4"
+ },
+ "photos": {
+  "hero": {
+   "alt": "خیابانی مسکونی در محله پلاتو مونترال با تپه مون‌رویال در پس‌زمینه",
+   "author": "Chicoutimi",
+   "licence": "Public domain",
+   "licenceUrl": "",
+   "source": "https://commons.wikimedia.org/wiki/File:Plateau_Mont-Royal.jpg",
+   "byRequired": false
+  },
+  "inline": {
+   "toronto": {
+    "alt": "خیابانی آرام با خانه‌های ویلایی در تورنتو",
+    "width": 1600,
+    "height": 1200,
+    "author": "GTD Aquitaine",
+    "licence": "Public domain",
+    "licenceUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Dudley_Street_in_Henry_Farm_Toronto.jpg",
+    "byRequired": false
+   }
+  }
+ }
+}
