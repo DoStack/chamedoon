@@ -287,7 +287,7 @@ class UserPageV2Tests(TestCase):
 
 
 class NewUsersChartTests(TestCase):
-    """`New users per day` on the Engagement page: Toronto days, zero-filled, team left out."""
+    """`New users per day` on the Engagement page: Toronto days, zero-filled, market imports and team left out."""
 
     def setUp(self):
         cache.clear()
@@ -301,12 +301,19 @@ class NewUsersChartTests(TestCase):
         self._user(502, "2026-03-01T15:00:00+00:00")
         self._user(503, "2026-03-04T15:00:00+00:00")
         self._user(504, "2026-03-04T15:00:00+00:00", is_team=True)
-        self._user(9_000_000_000_002, "2026-03-04T15:00:00+00:00")
+        self._user(506, "2026-03-04T15:00:00+00:00", from_market=True)
         w = views.Window(staff_get("/admin/pulse/engagement/?from=2026-03-01&to=2026-03-04"))
         self.assertEqual(
             views._new_users(w),
             {"x": ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"], "data": [2, 0, 0, 1], "total": 3},
         )
+
+    @override_settings(**PAGE)
+    def test_page_defaults_to_30_days(self):
+        self._user(507, timezone.now().isoformat())
+        with mock.patch.object(posthog, "hogql", return_value=None), override_settings(TEMPLATES=_templates()):
+            body = views.engagement(staff_get("/admin/pulse/engagement/")).content.decode()
+        self.assertIn("1 in 30d", body)
 
     def test_preset_ranges(self):
         self._user(505, (timezone.now() - timedelta(days=3)).isoformat())
