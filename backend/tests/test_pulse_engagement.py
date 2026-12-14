@@ -1,6 +1,6 @@
 """Pulse v2 Engagement and Bot audience pages (2026-12-10)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest import mock
 
 from django.core.cache import cache
@@ -284,3 +284,34 @@ class UserPageV2Tests(TestCase):
         self.assertIn("Housing bot: blocked", body)
         self.assertIn("Courier bot: started", body)
         self.assertIn("Got a courier contact", body)
+
+
+class NewUsersChartTests(TestCase):
+    """`New users per day` on the Engagement page: Toronto days, zero-filled, team left out."""
+
+    def setUp(self):
+        cache.clear()
+
+    def _user(self, tg, when, **extra):
+        user = make_user(telegram_user_id=tg, first_name=f"U{tg}", **extra)
+        type(user).objects.filter(pk=user.pk).update(created_at=datetime.fromisoformat(when))
+
+    def test_daily_count_zero_fills_toronto_days(self):
+        self._user(501, "2026-03-02T04:30:00+00:00")  # 23:30 on March 1 in Toronto
+        self._user(502, "2026-03-01T15:00:00+00:00")
+        self._user(503, "2026-03-04T15:00:00+00:00")
+        self._user(504, "2026-03-04T15:00:00+00:00", is_team=True)
+        self._user(9_000_000_000_002, "2026-03-04T15:00:00+00:00")
+        w = views.Window(staff_get("/admin/pulse/engagement/?from=2026-03-01&to=2026-03-04"))
+        self.assertEqual(
+            views._new_users(w),
+            {"x": ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"], "data": [2, 0, 0, 1], "total": 3},
+        )
+
+    def test_preset_ranges(self):
+        self._user(505, (timezone.now() - timedelta(days=3)).isoformat())
+        for key, size in (("30", 30), ("7", 7), ("1", 1)):
+            out = views._new_users(views.Window(staff_get(f"/admin/pulse/engagement/?r={key}")))
+            self.assertEqual(len(out["x"]), size)
+        everything = views._new_users(views.Window(staff_get("/admin/pulse/engagement/?r=all")))
+        self.assertEqual((everything["data"][0], everything["total"]), (1, 1))
