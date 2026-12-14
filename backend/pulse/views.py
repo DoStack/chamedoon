@@ -1097,7 +1097,7 @@ def engagement(request):
     }
     return _render(
         request, "engagement.html", "engagement", "Engagement", charts,
-        sides=sides, active=active, sess=sess, cohorts=cohorts, weeks=range(7), ctrs=ctrs, new_total=new_users["total"],
+        sides=sides, active=active, sess=sess, cohorts=cohorts, weeks=range(7), ctrs=ctrs, new_total=new_users["total"], range_default="30",
     )
 
 

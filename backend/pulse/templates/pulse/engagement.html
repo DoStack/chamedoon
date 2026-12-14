@@ -5,7 +5,7 @@
   <div class="kpi"><span class="l">Sessions, {{ w.label }}</span><span class="v">{% if sess %}{{ sess.count|intcomma }}{% else %}—{% endif %}</span><span class="s">{% if sess %}median {{ sess.median_secs }} s · {{ sess.avg_events }} events avg ({{ sess.median_events }} median){% else %}PostHog did not answer{% endif %}</span></div>
 </div>
 <div class="grid">
-  <div class="card" style="grid-column:1/-1"><header><h2>New users per day</h2><span class="sp"></span><span class="pill n">{{ new_total|intcomma }} in {{ w.label }} · team left out</span></header>
+  <div class="card" style="grid-column:1/-1"><header><h2>New users per day</h2><span class="sp"></span><span class="pill n">{{ new_total|intcomma }} in {{ w.label }} · team and imported left out</span></header>
     <div class="body"><div class="ch" id="ch-newusers"></div></div>
     <footer><span class="src">users_user.created_at</span></footer></div>
   <div class="card c8"><header><h2>Active people per day, by side</h2><span class="sp"></span><span class="pill n">30 days · team left out</span></header>

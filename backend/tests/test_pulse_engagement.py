@@ -127,6 +127,7 @@ class EngagementPageTests(TestCase):
             response = views.engagement(staff_get("/admin/pulse/engagement/"))
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
+        self.assertIn("0 in 30d", body)
         self.assertIn("PostHog did not answer", body)
         self.assertIn("Channel post → app open", body)
 
