@@ -1,5 +1,7 @@
 {
  "files": [
+  "audio.mp3",
+  "audio.vtt",
   "cover-800.avif",
   "cover-800.webp",
   "cover.avif",
@@ -19,6 +21,7 @@
   "video.vtt"
  ],
  "durations": {
+  "audio": 770,
   "video": 45
  },
  "cover": {
@@ -26,6 +29,8 @@
   "height": 900
  },
  "versions": {
+  "audio.mp3": "4kz28",
+  "audio.vtt": "cjo",
   "cover-800.avif": "fbr",
   "cover-800.webp": "n9g",
   "cover.avif": "154g",
