@@ -1,5 +1,7 @@
 {
  "files": [
+  "audio.mp3",
+  "audio.vtt",
   "cover-800.avif",
   "cover-800.webp",
   "cover.avif",
@@ -19,6 +21,7 @@
   "video.vtt"
  ],
  "durations": {
+  "audio": 795,
   "video": 45
  },
  "cover": {
@@ -26,6 +29,8 @@
   "height": 900
  },
  "versions": {
+  "audio.mp3": "4qbco",
+  "audio.vtt": "des",
   "cover-800.avif": "fp5",
   "cover-800.webp": "mvk",
   "cover.avif": "18o8",
@@ -41,7 +46,7 @@
   "ph-luggage-800.webp": "189w",
   "photos": "0",
   "poster.jpg": "2due",
-  "video.mp4": "2vjlx",
+  "video.mp4": "2uyth",
   "video.vtt": "th"
  },
  "photos": {
