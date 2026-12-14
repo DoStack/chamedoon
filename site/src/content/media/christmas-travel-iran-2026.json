@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-bag-1600.avif",
+  "ph-bag-1600.webp",
+  "ph-bag-800.avif",
+  "ph-bag-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "lps",
+  "cover-800.webp": "100q",
+  "cover.avif": "1y93",
+  "cover.jpg": "4wk6",
+  "og.jpg": "2nxh",
+  "ph-bag-1600.avif": "1559",
+  "ph-bag-1600.webp": "1omo",
+  "ph-bag-800.avif": "dsx",
+  "ph-bag-800.webp": "ksy",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "چمدان باز با کاپشن زمستانی، جعبه خشکبار و کیسه‌های هدیه روی تخت",
+   "ai": true
+  },
+  "inline": {
+   "bag": {
+    "alt": "وزن‌کردن چمدان با ترازوی دستی در راهرو خانه",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
