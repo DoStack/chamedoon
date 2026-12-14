@@ -1,0 +1,34 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "gbu",
+  "cover-800.webp": "psa",
+  "cover.avif": "18z1",
+  "cover.jpg": "47uk",
+  "og.jpg": "285r",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "نمای ساختمان مسکونی بلند با بالکن‌های ردیفی",
+   "author": "",
+   "licence": "CC0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://www.rawpixel.com/image/3305109/free-photo-image-apartment-building-apartments-appartment",
+   "byRequired": false
+  },
+  "inline": {}
+ }
+}
