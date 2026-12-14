@@ -1043,6 +1043,27 @@ def _channel_ctr(w: Window) -> dict:
     return {"a": views, "b": opens, "pct": _pct(opens, views)}
 
 
+def _new_users(w: Window) -> dict:
+    """`users_user.created_at` counted per Toronto day, team left out, days without a sign-up as 0.
+
+    A preset shows exactly its last N days (24h: today); All starts at the first sign-up.
+    """
+    days = w.day_list(1)
+    if not w.custom and w.key != "all":
+        days = days[-RANGES[w.key]:]
+    sql, params = _team_sql("u")
+    found = rows(
+        "select to_char((u.created_at at time zone 'America/Toronto')::date,'YYYY-MM-DD') d, count(*) n "
+        f"from users_user u where u.created_at >= %s and u.created_at < %s {sql} group by 1",
+        [_day_start(days[0]), w.end, *params],
+    )
+    per_day = {r["d"]: r["n"] for r in found}
+    if not w.custom and w.key == "all":
+        days = days[next((i for i, d in enumerate(days) if d in per_day), len(days) - 1):]
+    data = _series(days, per_day)
+    return {"x": days, "data": data, "total": sum(data)}
+
+
 @staff_only
 def engagement(request):
     w = Window(request, default="30")
@@ -1062,7 +1083,9 @@ def engagement(request):
     ]
     sides = [{"key": k, "label": label, "a": (active or {}).get(k), "stick": _stick((active or {}).get(k))} for k, label in SIDE_LABELS]
     ds = w.day_list(14)
+    new_users = _new_users(w)
     charts = {
+        "newusers": {"type": "bars", "x": new_users["x"], "series": [{"name": "New users", "data": new_users["data"]}]},
         "trend": {
             "type": "line", "x": d30, "missing": trend is None,
             "series": [{"name": label, "data": [(trend or {}).get(d, {}).get(k) if trend else None for d in d30]} for k, label in SIDE_LABELS],
@@ -1074,7 +1097,7 @@ def engagement(request):
     }
     return _render(
         request, "engagement.html", "engagement", "Engagement", charts,
-        sides=sides, active=active, sess=sess, cohorts=cohorts, weeks=range(7), ctrs=ctrs,
+        sides=sides, active=active, sess=sess, cohorts=cohorts, weeks=range(7), ctrs=ctrs, new_total=new_users["total"],
     )
 
 
