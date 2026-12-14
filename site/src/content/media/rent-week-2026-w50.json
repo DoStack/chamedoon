@@ -1,0 +1,37 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "iwi",
+  "cover-800.webp": "u3q",
+  "cover.avif": "1ne2",
+  "cover.jpg": "4c9a",
+  "og.jpg": "2cq8",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "لپ‌تاپ بسته، کلید و لیوان چای روی میز آشپزخانه کنار پنجره‌ای رو به بام‌های برفی",
+   "ai": true
+  },
+  "inline": {
+   "room": {
+    "alt": "اتاق اجاره‌ای کوچک با تخت یک‌نفره، میز و شوفاژ زیر پنجره‌ای رو به حیاط برفی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

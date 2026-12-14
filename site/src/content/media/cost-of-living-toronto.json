@@ -1,0 +1,53 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-streetcar-1600.avif",
+  "ph-streetcar-1600.webp",
+  "ph-streetcar-800.avif",
+  "ph-streetcar-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "14wl",
+  "cover-800.webp": "28sg",
+  "cover.avif": "33hj",
+  "cover.jpg": "7vkg",
+  "og.jpg": "3q15",
+  "ph-streetcar-1600.avif": "1fja",
+  "ph-streetcar-1600.webp": "2n44",
+  "ph-streetcar-800.avif": "w4f",
+  "ph-streetcar-800.webp": "1owm",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "تراموای قرمز در خیابان خیس مرکز تورنتو",
+   "author": "",
+   "licence": "CC0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://www.rawpixel.com/image/4021152/photo-image-people-city-building",
+   "byRequired": false
+  },
+  "inline": {
+   "streetcar": {
+    "alt": "تراموای TTC در خیابانی با ساختمان‌های آجری تورنتو",
+    "width": 1024,
+    "height": 614,
+    "author": "",
+    "licence": "CC0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.rawpixel.com/image/4025863/flexity-outlook-toronto-streetcar",
+    "byRequired": false
+   }
+  }
+ }
+}
