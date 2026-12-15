@@ -1,0 +1,67 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-keys-1600.avif",
+  "ph-keys-1600.webp",
+  "ph-keys-800.avif",
+  "ph-keys-800.webp",
+  "ph-stairs-1600.avif",
+  "ph-stairs-1600.webp",
+  "ph-stairs-800.avif",
+  "ph-stairs-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "ymi",
+  "cover-800.webp": "1x64",
+  "cover.avif": "2oy2",
+  "cover.jpg": "9zb0",
+  "og.jpg": "4b6m",
+  "ph-keys-1600.avif": "1apw",
+  "ph-keys-1600.webp": "1w44",
+  "ph-keys-800.avif": "gyh",
+  "ph-keys-800.webp": "p3q",
+  "ph-stairs-1600.avif": "2r2h",
+  "ph-stairs-1600.webp": "9ja0",
+  "ph-stairs-800.avif": "1491",
+  "ph-stairs-800.webp": "2bhq",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "خیابان مسکونی در مونترال با ساختمان‌های آجری چندطبقه",
+   "author": "Héron du fleuve",
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Montr%C3%A9al,_rue_Desautels_02.jpg",
+   "byRequired": false
+  },
+  "inline": {
+   "stairs": {
+    "alt": "ساختمان آجری با پله بیرونی در مونترال",
+    "width": 1600,
+    "height": 1200,
+    "author": "Héron du fleuve",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Montr%C3%A9al,_rue_Desautels_05.jpg",
+    "byRequired": false
+   },
+   "keys": {
+    "alt": "کلید و قرارداد اجاره روی میز در یک آپارتمان",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
