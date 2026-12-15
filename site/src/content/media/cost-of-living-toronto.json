@@ -9,9 +9,14 @@
   "ph-streetcar-1600.webp",
   "ph-streetcar-800.avif",
   "ph-streetcar-800.webp",
-  "photos"
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
  ],
- "durations": {},
+ "durations": {
+  "video": 34
+ },
  "cover": {
   "width": 1600,
   "height": 900
@@ -26,7 +31,10 @@
   "ph-streetcar-1600.webp": "2n44",
   "ph-streetcar-800.avif": "w4f",
   "ph-streetcar-800.webp": "1owm",
-  "photos": "0"
+  "photos": "0",
+  "poster.jpg": "4jf4",
+  "video.mp4": "2tbzu",
+  "video.vtt": "lu"
  },
  "photos": {
   "hero": {
