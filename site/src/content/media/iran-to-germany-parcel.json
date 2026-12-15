@@ -1,0 +1,59 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-post-1600.avif",
+  "ph-post-1600.webp",
+  "ph-post-800.avif",
+  "ph-post-800.webp",
+  "ph-suitcase-1600.avif",
+  "ph-suitcase-1600.webp",
+  "ph-suitcase-800.avif",
+  "ph-suitcase-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "e4z",
+  "cover-800.webp": "li4",
+  "cover.avif": "197r",
+  "cover.jpg": "3k0m",
+  "og.jpg": "20hc",
+  "ph-post-1600.avif": "1onr",
+  "ph-post-1600.webp": "2fha",
+  "ph-post-800.avif": "jgj",
+  "ph-post-800.webp": "v20",
+  "ph-suitcase-1600.avif": "1rfh",
+  "ph-suitcase-1600.webp": "2rw0",
+  "ph-suitcase-800.avif": "m4d",
+  "ph-suitcase-800.webp": "11ge",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "کارتن بسته‌بندی‌شده با برچسب خالی روی میز چوبی کنار فرم گمرکی خالی و خودکار",
+   "ai": true
+  },
+  "inline": {
+   "post": {
+    "alt": "چند کارتن و بسته پستی با برچسب خالی روی پیشخوان اداره پست کنار ترازوی آویز",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "suitcase": {
+    "alt": "چمدان باز روی تخت با لباس‌های تاشده و یک جعبه کادوی کاغذی بسته‌شده با نخ",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
