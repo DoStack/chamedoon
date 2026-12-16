@@ -1,0 +1,81 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-budget-desk-1600.avif",
+  "ph-budget-desk-1600.webp",
+  "ph-budget-desk-800.avif",
+  "ph-budget-desk-800.webp",
+  "ph-cologne-rhine-1600.avif",
+  "ph-cologne-rhine-1600.webp",
+  "ph-cologne-rhine-800.avif",
+  "ph-cologne-rhine-800.webp",
+  "ph-groceries-1600.avif",
+  "ph-groceries-1600.webp",
+  "ph-groceries-800.avif",
+  "ph-groceries-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "jy2",
+  "cover-800.webp": "woo",
+  "cover.avif": "1wd5",
+  "cover.jpg": "4pou",
+  "og.jpg": "2l63",
+  "ph-budget-desk-1600.avif": "14dv",
+  "ph-budget-desk-1600.webp": "1k9a",
+  "ph-budget-desk-800.avif": "frc",
+  "ph-budget-desk-800.webp": "o7o",
+  "ph-cologne-rhine-1600.avif": "37tb",
+  "ph-cologne-rhine-1600.webp": "4v8i",
+  "ph-cologne-rhine-800.avif": "sz6",
+  "ph-cologne-rhine-800.webp": "1efk",
+  "ph-groceries-1600.avif": "26lr",
+  "ph-groceries-1600.webp": "3bue",
+  "ph-groceries-800.avif": "rth",
+  "ph-groceries-800.webp": "1alo",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "ساختمان تاریخی لندونگس‌بروکن با برج ساعت در بندر هامبورگ",
+   "author": "Fred Romero from Paris, France",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Hamburg_-_St._Pauli-Landungsbr%C3%BCcken_(4).jpg",
+   "byRequired": true
+  },
+  "inline": {
+   "budget-desk": {
+    "alt": "میز مطالعه با لپ‌تاپ، ماشین‌حساب و سکه‌های یورو در اتاق دانشجویی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "cologne-rhine": {
+    "alt": "کلن در کنار رود راین با کلیسای جامع و کلیسای سنت مارتین",
+    "width": 1600,
+    "height": 1195,
+    "author": "Andrew Bone from Weymouth, England",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cologne_Cathedral_(K%C3%B6lner_Dom),_Great_St.Martin_Church,_River_Rhine_(Rhein)_(26364765595).jpg",
+    "byRequired": true
+   },
+   "groceries": {
+    "alt": "کیسه‌های خرید مواد غذایی روی میز آشپزخانه",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
