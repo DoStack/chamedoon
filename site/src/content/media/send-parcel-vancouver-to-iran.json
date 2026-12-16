@@ -1,0 +1,77 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-docs-1600.avif",
+  "ph-docs-1600.webp",
+  "ph-docs-800.avif",
+  "ph-docs-800.webp",
+  "ph-post-1600.avif",
+  "ph-post-1600.webp",
+  "ph-post-800.avif",
+  "ph-post-800.webp",
+  "ph-suitcase-1600.avif",
+  "ph-suitcase-1600.webp",
+  "ph-suitcase-800.avif",
+  "ph-suitcase-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "vk5",
+  "cover-800.webp": "1ogo",
+  "cover.avif": "2xaa",
+  "cover.jpg": "7z4m",
+  "og.jpg": "42zu",
+  "ph-docs-1600.avif": "14mm",
+  "ph-docs-1600.webp": "1o7e",
+  "ph-docs-800.avif": "d4w",
+  "ph-docs-800.webp": "jrc",
+  "ph-post-1600.avif": "1t9z",
+  "ph-post-1600.webp": "2ide",
+  "ph-post-800.avif": "kw6",
+  "ph-post-800.webp": "x0a",
+  "ph-suitcase-1600.avif": "229l",
+  "ph-suitcase-1600.webp": "37nw",
+  "ph-suitcase-800.avif": "n6g",
+  "ph-suitcase-800.webp": "157y",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "سالن پروازهای خروجی فرودگاه بین‌المللی ونکوور با پیشخوان‌های ثبت بار و مسافران دور",
+   "author": "GoToVan from Vancouver, Canada",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:YVR_Vancouver_International_Airport_during_coronavirus_pandemic_(49677534803).jpg",
+   "byRequired": true
+  },
+  "inline": {
+   "post": {
+    "alt": "چند کارتن بسته‌بندی‌شده با برچسب خالی روی پیشخوان اداره پست کنار ترازوی آویز",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "suitcase": {
+    "alt": "چمدان باز روی تخت با لباس‌های تاشده و یک بسته کاغذی بسته‌شده با نخ",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "docs": {
+    "alt": "گذرنامه و برگه خالی با خودکار روی میز چوبی",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
