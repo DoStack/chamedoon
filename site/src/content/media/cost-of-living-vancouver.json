@@ -13,9 +13,14 @@
   "ph-transit-1600.webp",
   "ph-transit-800.avif",
   "ph-transit-800.webp",
-  "photos"
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
  ],
- "durations": {},
+ "durations": {
+  "video": 45
+ },
  "cover": {
   "width": 1600,
   "height": 900
@@ -34,7 +39,10 @@
   "ph-transit-1600.webp": "3liu",
   "ph-transit-800.avif": "n0p",
   "ph-transit-800.webp": "11x2",
-  "photos": "0"
+  "photos": "0",
+  "poster.jpg": "3tq6",
+  "video.mp4": "2vq46",
+  "video.vtt": "tp"
  },
  "photos": {
   "hero": {
