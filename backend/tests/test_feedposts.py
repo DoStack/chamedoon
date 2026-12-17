@@ -1,4 +1,4 @@
-"""Home posts (A/B engine): picker, check, texts, A/B balance, send path, approval in the bot, result and the digest switch."""
+"""Home posts (A/B engine): picker, check, texts, A/B balance, send path, automatic approval and stop rules, result and the digest switch."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from adminyar.models import AdminUser, ForwardLog, PostViewSnapshot, TargetGroup
 from home import bot as home_bot
 from home.content import schedule
 from home.entry import record_open
-from home.feedposts import ab, check, copy, first, pick, plan, send, start, stats
+from home.feedposts import ab, check, copy, first, gate, pick, plan, send, start, stats
 from home.models import (
     FeedPostKind,
     FeedPostStatus,
@@ -25,6 +25,7 @@ from home.models import (
     HomeFeedPost,
     HomeListing,
     HomeMedia,
+    HomeSettings,
     MediaStatus,
 )
 from tests.test_content import NOW, Base, listing
@@ -254,7 +255,7 @@ class SendTests(Cases):
     def make(self, **extra) -> HomeFeedPost:
         item = self.home(1)
         base = dict(channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[item.pk], texts=copy.single(item), link_label=copy.LINK_LABEL[FeedPostKind.SINGLE],
-                    photos=["u1", "u2", "u3"], status=FeedPostStatus.APPROVED, send_after=NOW - timedelta(minutes=5))
+                    photos=["u1", "u2", "u3"], status=FeedPostStatus.APPROVED, send_after=NOW - timedelta(minutes=5), facts=copy.facts_of(item))
         base.update(extra)
         return HomeFeedPost.objects.create(**base)
 
@@ -266,11 +267,11 @@ class SendTests(Cases):
         post.refresh_from_db()
         self.assertEqual((post.status, post.message_id, post.message_ids), (FeedPostStatus.SENT, 11, [11, 12, 13]))
         one = self.make(photos=["u1"])
-        with patch("home.feedposts.send.bot.send_photo", return_value=[21]) as photo:
+        with patch("home.feedposts.send.bot.send_photo", return_value=[21]) as photo, patch("home.feedposts.gate.check_post", return_value=gate.Verdict()):
             send.deliver(one, NOW)
         self.assertIn("url", photo.call_args.kwargs["buttons"])
         text = self.make(photos=[], kind=FeedPostKind.DEMAND, listing_ids=[], button_label="گذاشتن آگهی")
-        with patch("home.feedposts.send.bot.send_message", return_value=[31]) as msg:
+        with patch("home.feedposts.send.bot.send_message", return_value=[31]) as msg, patch("home.feedposts.gate.pick.seekers", return_value=40):
             send.deliver(text, NOW)
         self.assertTrue(msg.call_args.kwargs["buttons"]["url"].endswith("_post"))
 
@@ -285,7 +286,7 @@ class SendTests(Cases):
             self.assertFalse(send.deliver(gone, NOW))
         album.assert_not_called()
         gone.refresh_from_db()
-        self.assertEqual((gone.status, gone.error), (FeedPostStatus.EXPIRED, "listing_gone"))
+        self.assertEqual((gone.status, gone.error), (FeedPostStatus.EXPIRED, "auto: listing_gone"))
 
     def test_courier_and_disabled_channels_never_get_it(self) -> None:
         post = self.make()
@@ -306,6 +307,8 @@ class SendTests(Cases):
         post.refresh_from_db()
         self.assertEqual(post.status, FeedPostStatus.FAILED)
         self.assertIn("400", post.error)
+        self.channel.refresh_from_db()
+        self.assertIsNotNone(self.channel.feed_stopped_at)  # a refusing channel stops at once
 
     def test_send_to_a_private_chat(self) -> None:
         post = self.make()
@@ -358,70 +361,127 @@ class ResultTests(Cases):
         self.assertEqual(stats.post_numbers(post)["forwards"], 1)
 
 
-class BotTests(Cases):
+@patch("home.feedposts.check.llm.review_completion", side_effect=lambda *a, **k: verdict())
+class AutoApproveTests(Cases):
     def setUp(self) -> None:
         super().setUp()
+        HomeChannel.objects.exclude(pk=self.channel.pk).update(enabled=False)
         self.item = self.home(1)
-        self.post = HomeFeedPost.objects.create(
-            channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[self.item.pk], texts=copy.single(self.item), link_label="x", photos=["u1", "u2"],
-            version=1, hour=12, send_after=NOW + timedelta(hours=3),
-        )
-        self.api = MagicMock(return_value={"message_id": 5})
-        self.bot = MagicMock()
-        self.bot.api = self.api
 
-    def home(self, n, **kw):
-        return Cases.home(self, n, **kw)
+    def draft(self, **extra) -> HomeFeedPost:
+        base = dict(channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[self.item.pk], texts=copy.single(self.item), link_label="x", photos=["u1", "u2"],
+                    facts=copy.facts_of(self.item), version=1, hour=12, send_after=NOW + timedelta(hours=3), week_key="z")
+        base.update(extra)
+        return HomeFeedPost.objects.create(**base)
 
-    def click(self, data, owner=True):
-        admin = SimpleNamespace(telegram_user_id=1 if owner else 2)
+    def test_clean_draft_is_approved_without_anyone(self, _llm) -> None:
+        post = self.draft()
+        self.assertEqual(gate.approve_pending(NOW)["approved"], [post.pk])
+        post.refresh_from_db()
+        self.assertEqual((post.status, post.approved_by, post.error), (FeedPostStatus.APPROVED, None, ""))
+        self.assertIsNotNone(post.approved_at)
+
+    def test_old_asked_drafts_go_through_the_same_checks(self, _llm) -> None:
+        post = self.draft(status=FeedPostStatus.ASKED)
+        gate.approve_pending(NOW)
+        post.refresh_from_db()
+        self.assertEqual(post.status, FeedPostStatus.APPROVED)
+
+    def test_a_tick_makes_approves_and_the_digest_waits_for_the_first_send(self, _llm) -> None:
+        for i in range(2, 6):
+            self.home(i, area=["North York", "Scarborough", "Etobicoke", "Markham", "Brampton"][i - 1], price=1500 + i * 10)
+        with patch("home.feedposts.plan.pick_photos", return_value=["u1", "u2"]):
+            out = plan.tick(NOW)
+        self.assertEqual(len(out["drafts"]), 1)
+        self.assertEqual(out["approved"], out["drafts"])
+        self.assertFalse(plan.live())
+
+    def test_model_flag_closes_the_post_with_the_reason(self, llm) -> None:
+        llm.side_effect = lambda *a, **k: verdict(False, ["fee"])
+        post = self.draft()
+        self.assertEqual(gate.approve_pending(NOW)["rejected"], [post.pk])
+        post.refresh_from_db()
+        self.assertEqual(post.status, FeedPostStatus.REJECTED)
+        self.assertIn("fee", post.error)
+
+    def test_model_down_means_not_sent_for_now_and_tried_again(self, llm) -> None:
+        llm.side_effect = lambda *a, **k: SimpleNamespace(ok=False, text="", error="down")
+        post = self.draft()
+        self.assertEqual(gate.approve_pending(NOW)["waiting"], [post.pk])
+        post.refresh_from_db()
+        self.assertEqual(post.status, FeedPostStatus.DRAFT)
+        self.assertIn("model_unavailable", post.error)
+        llm.side_effect = lambda *a, **k: verdict()
+        gate.approve_pending(NOW)
+        post.refresh_from_db()
+        self.assertEqual((post.status, post.error), (FeedPostStatus.APPROVED, ""))
+
+    def test_rules_facts_photos_and_listing_each_close_the_post(self, _llm) -> None:
+        few = self.draft(photos=["u1"])
+        gone = self.draft()
+        HomeListing.objects.filter(pk=self.item.pk).update(status="closed")
+        self.assertEqual(sorted(gate.approve_pending(NOW)["rejected"]), sorted([few.pk, gone.pk]))
+        few.refresh_from_db()
+        self.assertEqual(few.error, "auto: listing_gone")
+        HomeListing.objects.filter(pk=self.item.pk).update(status="active")
+        photo = self.draft(photos=["u1"])
+        self.assertEqual(gate.check_post(photo, now=NOW).reasons, ["photos_missing"])
+        changed = self.draft()  # facts stored now
+        HomeListing.objects.filter(pk=self.item.pk).update(area="Elsewhere", price_amount=2500)
+        reasons = gate.check_post(changed, now=NOW).reasons
+        self.assertIn("facts_differ_from_ad", reasons)
+
+    def test_switch_off_plans_approves_and_sends_nothing(self, _llm) -> None:
+        post = self.draft()
+        HomeSettings.objects.update_or_create(pk=1, defaults={"feed_posts_on": False})
+        self.assertEqual(gate.approve_pending(NOW), {"approved": [], "rejected": [], "waiting": []})
+        self.assertEqual(plan.plan(NOW), [])
+        post.status = FeedPostStatus.APPROVED
+        post.save()
+        with patch("home.feedposts.send.bot.send_album") as album:
+            self.assertFalse(send.deliver(post, NOW + timedelta(hours=4)))
+        album.assert_not_called()
+
+    def test_two_failures_in_a_row_stop_the_channel_and_the_owner_hears_once(self, _llm) -> None:
+        first_post = self.draft(status=FeedPostStatus.APPROVED, send_after=NOW - timedelta(minutes=5))
+        with patch("home.feedposts.send.bot.send_album", side_effect=home_bot.BotError("oops", 500)):
+            send.deliver(first_post, NOW)
+            self.channel.refresh_from_db()
+            self.assertIsNone(self.channel.feed_stopped_at)
+            self.assertEqual(self.channel.feed_fail_streak, 1)
+            send.deliver(first_post, NOW)
+        self.channel.refresh_from_db()
+        self.assertIsNotNone(self.channel.feed_stopped_at)
+        self.assertIn("twice", self.channel.feed_stop_reason)
+        bot = MagicMock()
         with patch("adminyar.homeposts.conf.owner_ids", return_value={1}):
-            homeposts.on_callback(self.bot, admin, 1, data)
+            self.assertEqual(homeposts.tell_stops(bot), 1)
+            self.assertEqual(homeposts.tell_stops(bot), 0)
+        bot.send.assert_called_once()
+        self.assertIn(self.channel.username, bot.send.call_args.args[1])
+        self.assertEqual(plan.plan(NOW), [])  # a stopped channel gets no new draft
+        waiting = self.draft(status=FeedPostStatus.APPROVED, send_after=NOW - timedelta(minutes=1))
+        with patch("home.feedposts.send.bot.send_album") as album:
+            self.assertFalse(send.deliver(waiting, NOW))
+        album.assert_not_called()
+        waiting.refresh_from_db()
+        self.assertEqual((waiting.status, waiting.error), (FeedPostStatus.EXPIRED, "channel_stopped"))
 
-    def test_owner_approves_and_rejects(self) -> None:
-        self.click(f"hp:{self.post.pk}:ok")
-        self.post.refresh_from_db()
-        self.assertEqual((self.post.status, self.post.approved_by), (FeedPostStatus.APPROVED, 1))
-        again = HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.SINGLE, texts={"1": "a", "2": "b"}, status=FeedPostStatus.ASKED)
-        self.click(f"hp:{again.pk}:no")
-        again.refresh_from_db()
-        self.assertEqual(again.status, FeedPostStatus.REJECTED)
+    def test_a_success_resets_the_count_and_a_rate_limit_is_not_a_failure(self, _llm) -> None:
+        post = self.draft(status=FeedPostStatus.APPROVED, send_after=NOW - timedelta(minutes=5))
+        with patch("home.feedposts.send.bot.send_album", side_effect=home_bot.BotError("busy", 500)):
+            send.deliver(post, NOW)
+        with patch("home.feedposts.send.bot.send_album", side_effect=home_bot.BotError("slow", 429, 7)):
+            send.deliver(post, NOW)
+        self.channel.refresh_from_db()
+        self.assertEqual((self.channel.feed_fail_streak, self.channel.feed_stopped_at), (1, None))
+        with patch("home.feedposts.send.bot.send_album", return_value=[1, 2]):
+            self.assertTrue(send.deliver(post, NOW))
+        self.channel.refresh_from_db()
+        self.assertEqual(self.channel.feed_fail_streak, 0)
 
-    def test_text_override(self) -> None:
-        self.click(f"hp:{self.post.pk}:v2")
-        self.post.refresh_from_db()
-        self.assertEqual((self.post.version_override, self.post.shown_version), (2, 2))
-        self.assertEqual(self.post.status, FeedPostStatus.DRAFT)
-
-    def test_non_owner_and_stale_do_nothing(self) -> None:
-        self.click(f"hp:{self.post.pk}:ok", owner=False)
-        self.post.refresh_from_db()
-        self.assertEqual(self.post.status, FeedPostStatus.DRAFT)
-        self.post.status = FeedPostStatus.SENT
-        self.post.save()
-        self.click(f"hp:{self.post.pk}:ok")
-        self.post.refresh_from_db()
-        self.assertEqual(self.post.status, FeedPostStatus.SENT)
-        self.click("hp:abc:ok")
-        self.click("hp:99999:ok")
-
-    def test_ask_sends_each_draft_once(self) -> None:
-        with patch("adminyar.homeposts.conf.owner_ids", return_value={1}), patch("adminyar.homeposts.preview") as prev:
-            homeposts.ask(self.bot)
-            homeposts.ask(self.bot)
-        self.assertEqual(prev.call_count, 1)
-        self.post.refresh_from_db()
-        self.assertEqual(self.post.status, FeedPostStatus.ASKED)
-        self.assertIsNotNone(self.post.asked_at)
-
-    def test_preview_shapes(self) -> None:
-        for photos_, method in ((["u1", "u2"], "sendMediaGroup"), (["u1"], "sendPhoto"), ([], "sendMessage")):
-            self.post.photos = photos_
-            self.api.reset_mock()
-            homeposts.preview(self.bot, 1, self.post)
-            self.assertIn(method, [c.args[0] for c in self.api.call_args_list])
-        self.assertIn("hp:", json.dumps(homeposts.controls(self.post), ensure_ascii=False))
-        self.assertTrue(homeposts.header(self.post))
+    def test_no_owner_buttons_or_previews_remain(self, _llm) -> None:
+        self.assertFalse(hasattr(homeposts, "on_callback") or hasattr(homeposts, "ask") or hasattr(homeposts, "preview"))
 
 
 @patch("home.feedposts.check.llm.review_completion", side_effect=lambda *a, **k: verdict())
@@ -480,7 +540,7 @@ class PlanTests(Cases):
 
     def test_tick_sends_due_approved_posts(self, _llm) -> None:
         item = self.home(1)
-        due = HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[item.pk], texts=copy.single(item), photos=["a", "b"],
+        due = HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[item.pk], texts=copy.single(item), photos=["a", "b"], facts=copy.facts_of(item),
                                           link_label="x", status=FeedPostStatus.APPROVED, send_after=NOW - timedelta(minutes=1), week_key="z")
         with patch("home.feedposts.send.bot.send_album", return_value=[7, 8]):
             out = plan.tick(NOW)
@@ -489,12 +549,14 @@ class PlanTests(Cases):
 
 
 class DigestSwitchTests(Cases):
-    def test_digest_off_once_a_post_is_approved_and_weekly_still_runs(self) -> None:
+    def test_digest_off_once_a_post_is_sent_and_weekly_still_runs(self) -> None:
         self.assertFalse(schedule.feed_posts_live())
         with patch("home.feedposts.plan.tick", return_value={}) as feed:
             schedule.tick(NOW, kinds=None)
         feed.assert_called_once()
         HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.SINGLE, texts={}, status=FeedPostStatus.APPROVED)
+        self.assertFalse(schedule.feed_posts_live())  # approved is not enough: the first one has to go out
+        HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.SINGLE, texts={}, status=FeedPostStatus.SENT)
         self.assertTrue(schedule.feed_posts_live())
         with patch("home.content.schedule._attempt") as attempt, patch("home.feedposts.plan.tick", return_value={}):
             schedule.tick(NOW, kinds=None)

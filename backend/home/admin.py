@@ -152,6 +152,7 @@ class HomeSettingsAdmin(ModelAdmin):
                 "fields": (
                     "bot_token",
                     "publish_enabled",
+                    "feed_posts_on",
                     "publish_batch",
                     "publish_window_days",
                     "publish_daily_cap",
@@ -439,7 +440,7 @@ class HomeMediaAdmin(ModelAdmin):
 class HomeChannelForm(forms.ModelForm):
     class Meta:
         model = HomeChannel
-        fields = ("country", "city", "aliases", "active_from", "username", "chat_id", "enabled", "group_chat_id", "group_username", "group_title")
+        fields = ("country", "city", "aliases", "active_from", "username", "chat_id", "enabled", "group_chat_id", "group_username", "group_title", "feed_stopped_at")
 
     def clean_username(self) -> str:
         username = self.cleaned_data["username"].strip().lstrip("@")

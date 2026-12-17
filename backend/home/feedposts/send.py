@@ -8,7 +8,7 @@ from datetime import datetime
 from django.utils import timezone
 
 from home import bot
-from home.feedposts import copy, pick, start
+from home.feedposts import copy, gate, start
 from home.models import FeedPostKind, FeedPostStatus, HomeFeedPost
 
 log = logging.getLogger(__name__)
@@ -45,23 +45,28 @@ def deliver(post: HomeFeedPost, now: datetime | None = None) -> bool:
     now = now or timezone.now()
     if post.status != FeedPostStatus.APPROVED or (post.send_after and post.send_after > now):
         return False
-    from home.guard import is_courier_channel
-
-    channel = post.channel
-    if not channel.enabled or is_courier_channel(channel.username, channel.chat_id):
-        expire(post, "channel_not_usable")
+    if not gate.switch_on():
         return False
-    if post.kind != FeedPostKind.DEMAND and not pick.still_active(post.listing_ids):
-        expire(post, "listing_gone")
+    channel = post.channel
+    problem = gate.channel_problem(channel)
+    if problem:
+        expire(post, problem)
+        return False
+    verdict = gate.check_post(post, model=False, now=now)  # the cheap checks again, right before sending
+    if not verdict.ok:
+        expire(post, f"auto: {verdict.text()}")
         return False
     try:
         ids = send_to(post, channel.target())
     except bot.BotError as exc:
         post.error = f"{exc.code}: {exc.description}"[:500]
-        post.status = post.status if exc.code in RETRYABLE or exc.retry_after else FeedPostStatus.FAILED
+        stopped = gate.record_failure(channel, exc.code, exc.description, exc.retry_after, now)
+        retry = exc.code in RETRYABLE or exc.retry_after
+        post.status = FeedPostStatus.FAILED if stopped or not retry else post.status
         post.save(update_fields=["error", "status"])
         log.warning("feedposts: post %s not sent: %s", post.pk, post.error)
         return False
+    gate.record_success(channel)
     post.status, post.sent_at, post.error = FeedPostStatus.SENT, now, ""
     post.message_id, post.message_ids, post.chat_id = ids[0], ids, channel.chat_id or None
     post.save(update_fields=["status", "sent_at", "error", "message_id", "message_ids", "chat_id"])
