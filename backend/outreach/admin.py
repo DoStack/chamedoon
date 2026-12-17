@@ -15,6 +15,9 @@ from outreach.models import (
     OutreachAccountEvent,
     OutreachConversation,
     OutreachFunnel,
+    OutreachGroup,
+    OutreachGroupAction,
+    OutreachGroupEvent,
     OutreachTurn,
     OutreachMessage,
     OutreachOptOut,
@@ -249,6 +252,13 @@ class OutreachSettingsAdmin(ModelAdmin):
         ),
         ("Rollout", {"fields": ("enabled_kinds", "auto_queue"), "description": "With auto queue off, every new message waits as Held until its batch is approved (Approve action)."}),
         ("Limits", {"fields": ("daily_limit_from_accounts", "daily_limit", "account_hourly_limit", "account_daily_limit", "min_gap_minutes")}),
+        (
+            "Group agent (outside groups)",
+            {
+                "fields": ("groups_enabled", "groups_state"),
+                "description": "One switch for everything the group agent does. Off: it searches, reads, joins and posts nothing. A person stops or allows one group in the Groups list.",
+            },
+        ),
         ("Agent and group", {"fields": ("agent_enabled", "followups_enabled", "agent_model", "transcript_chat_id", "alert_chat_id", "operator_ids")}),
         ("Sending window (the recipient city's clock)", {"fields": ("send_start_hour", "send_end_hour")}),
         ("Who gets a message", {"fields": ("min_score", "max_post_age_days", "cooldown_days")}),
@@ -261,7 +271,21 @@ class OutreachSettingsAdmin(ModelAdmin):
         ),
         ("In effect now", {"fields": ("effective_now",)}),
     )
-    readonly_fields = ("effective_now",)
+    readonly_fields = ("effective_now", "groups_state")
+
+    @admin.display(description="Group agent now")
+    def groups_state(self, obj):
+        from outreach.groupagent import limits
+
+        now = timezone.now()
+        block = limits.settings_block(now)
+        if block == "stopped_3_deleted" and obj.groups_paused_until:
+            text = f"stopped until {obj.groups_paused_until:%Y-%m-%d %H:%M} (3 posts deleted in 7 days)"
+        else:
+            text = {"": "running", "switch_off": "switched off here"}.get(block, "stopped")
+        if not block and limits.restart_block(now):
+            text += "; after a stop: one trial post, nothing more until it survived 24 hours"
+        return text
 
     @admin.display(description="Values in use")
     def effective_now(self, obj):
@@ -402,6 +426,107 @@ class OutreachAccountEventAdmin(ModelAdmin):
 
     def has_delete_permission(self, request, obj=None) -> bool:
         return False
+
+
+class OutreachGroupEventInline(admin.TabularInline):
+    model = OutreachGroupEvent
+    extra = 0
+    can_delete = False
+    fields = ("created_at", "from_state", "to_state", "reason", "seen", "actor")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None) -> bool:
+        return False
+
+
+class OutreachGroupActionInline(admin.TabularInline):
+    model = OutreachGroupAction
+    extra = 0
+    can_delete = False
+    fk_name = "group"
+    fields = ("created_at", "kind", "status", "account", "text", "start_param", "alive", "opens", "error")
+    readonly_fields = fields
+    ordering = ("-created_at",)
+    show_change_link = False
+
+    def has_add_permission(self, request, obj=None) -> bool:
+        return False
+
+
+@admin.register(OutreachGroup)
+class OutreachGroupAdmin(ModelAdmin):
+    """Outside groups the agent found. Nothing is typed here: a person only stops, allows or drops a group, and every
+    such change is written to the group's history with the person's name."""
+
+    list_display = ("title_link", "state", "city", "account", "members", "score", "last_result", "reason_short", "stopped")
+    list_filter = ("state", "city", "account", "stopped")
+    search_fields = ("title", "username", "reason")
+    actions = ("stop_groups", "allow_groups", "drop_groups")
+    inlines = [OutreachGroupEventInline, OutreachGroupActionInline]
+    readonly_fields = [field.name for field in OutreachGroup._meta.fields]
+    list_per_page = 50
+
+    @admin.display(description="Group", ordering="title")
+    def title_link(self, obj):
+        return obj.title or obj.username or f"#{obj.pk}"
+
+    @admin.display(description="Last result")
+    def last_result(self, obj):
+        action = obj.actions.filter(status__in=("done", "failed")).exclude(kind="check").order_by("-done_at", "-id").first()
+        if action is None:
+            return "-"
+        return f"{action.kind} {action.status}" + (f" ({action.error})" if action.error else "")
+
+    @admin.display(description="Why")
+    def reason_short(self, obj):
+        return (obj.reason or "")[:90]
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
+    @admin.action(description="Stop: the agent does nothing in these groups until allowed")
+    def stop_groups(self, request, queryset):
+        from outreach.groupagent import decide
+
+        who = request.user.get_username()
+        count = 0
+        for group in queryset.filter(stopped=False):
+            group.stopped = True
+            group.save(update_fields=["stopped"])
+            OutreachGroupAction.objects.filter(group=group, status__in=("pending", "claimed")).update(status="cancelled")
+            decide.note(group, f"stopped by {who} in the admin", actor=who)
+            count += 1
+        self.message_user(request, f"{count} group(s) stopped.", messages.SUCCESS)
+
+    @admin.action(description="Allow: let the agent work in these groups again")
+    def allow_groups(self, request, queryset):
+        from outreach.groupagent import decide
+
+        who = request.user.get_username()
+        count = 0
+        for group in queryset:
+            group.stopped = False
+            group.save(update_fields=["stopped"])
+            if group.state == "dropped":
+                decide.move(group, "found", f"allowed again by {who}: the agent reads it again", actor=who)
+            else:
+                decide.note(group, f"allowed by {who} in the admin", actor=who)
+            count += 1
+        self.message_user(request, f"{count} group(s) allowed.", messages.SUCCESS)
+
+    @admin.action(description="Drop: leave these groups for good")
+    def drop_groups(self, request, queryset):
+        from outreach.groupagent import decide
+
+        who = request.user.get_username()
+        count = 0
+        for group in queryset.exclude(state="dropped"):
+            decide.drop(group, f"dropped by {who} in the admin", actor=who)
+            count += 1
+        self.message_user(request, f"{count} group(s) dropped.", messages.SUCCESS)
 
 
 class OutreachTurnInline(admin.TabularInline):

@@ -20,6 +20,7 @@ from telethon.sessions import StringSession
 from telethon.tl.types import User
 
 import api_client
+import groups
 from config import (
     ACCOUNTS,
     API_HASH,
@@ -501,6 +502,7 @@ async def account_loop(name: str) -> None:
     next_claim = 0.0
     next_agent = 0.0
     next_beat = 0.0
+    next_groups = loop.time() + 120
     next_scan = loop.time() + DIALOG_SCAN_SECONDS
     while True:
         now = loop.time()
@@ -515,6 +517,10 @@ async def account_loop(name: str) -> None:
                 await send_replies(client, name)
                 await send_cards(client, name)
                 next_agent = now + AGENT_POLL_SECONDS
+            if now >= next_groups:
+                # The group agent: the backend plans and checks every limit, this only does the task.
+                next_groups = now + groups.GROUP_POLL_SECONDS
+                await groups.work(client, name, me.id)
             if now >= next_beat:
                 # Alive every minute, whatever the claim waits for (sara went 31 min silent while paused).
                 beat = await call(api_client.heartbeat, name, telegram_user_id=me.id)

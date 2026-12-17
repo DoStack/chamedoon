@@ -96,5 +96,35 @@
     <td>{% if f.alive is True %}<span class="pill ok">there</span>{% elif f.alive is False %}<span class="pill bad">deleted</span>{% else %}<span class="pill n">?</span>{% endif %}{% if f.note %} <small class="muted">{{ f.note }}</small>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="10" class="empty">No forwards logged yet.</td></tr>{% endfor %}</tbody></table></div>
   <footer><span class="src">adminyar_forwardlog (views_start, views_24h) · postviewsnapshot (~1 h = last snapshot up to 90 min after; snapshots hourly/3-hourly)</span></footer></div>
+
+{% if agent_on %}
+<div class="card"><header><h2>5. Group agent</h2><span class="sp"></span><span class="muted">group job: {{ agent_switch }}</span></header>
+  <div class="body"><p class="fnote">Outside groups the agent found, joined and posted in. <span class="tag ex">exact</span> every number is counted from the agent's own records
+    in this range. Survived = the post was still there at the 10 minute / 24 hour check. Opens and starts = Mini App opens and bot starts by the post's own link.</p>
+    <p>{% for s, n in agent_states.items %}<a class="pill {% if s == sel_gstate %}ok{% else %}n{% endif %}" href="?{% if w.custom %}from={{ w.from_date }}&amp;to={{ w.to_date }}{% else %}r={{ w.key }}{% endif %}&amp;gstate={{ s }}">{{ s }} {{ n }}</a> {% endfor %}
+      {% if sel_gstate %}<a href="?{% if w.custom %}from={{ w.from_date }}&amp;to={{ w.to_date }}{% else %}r={{ w.key }}{% endif %}">all</a>{% endif %}</p></div>
+  <div class="tw"><table><thead><tr><th>Group</th><th>City</th><th>Account</th><th>State</th><th>Members</th><th>Joined</th>
+    <th>Posts <span class="tag ex">exact</span></th><th>Survived 10 min</th><th>Survived 24 h</th><th>Deleted by 24 h</th><th>App opens</th><th>Bot starts</th><th>Why</th></tr></thead><tbody>
+  {% for g in agent_groups %}<tr>
+    <td class="tg-name">{% if g.link %}<a class="tg" href="{{ g.link }}" target="_blank" rel="noopener">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}
+      <a href="?{% if w.custom %}from={{ w.from_date }}&amp;to={{ w.to_date }}{% else %}r={{ w.key }}{% endif %}&amp;ggroup={{ g.id }}#group-events" class="muted">history</a></td>
+    <td>{{ g.city|default:"—" }}</td><td>{{ g.account|default:"—" }}</td>
+    <td><span class="pill {% if g.state == 'dropped' %}bad{% elif g.state == 'active' or g.state == 'trial' %}ok{% else %}n{% endif %}">{{ g.state }}</span>{% if g.stopped %} <span class="pill bad">stopped by a person</span>{% endif %}</td>
+    <td>{{ g.members }}</td><td class="muted">{{ g.joined_local|default:"—" }}</td>
+    <td>{{ g.posts }}</td><td>{{ g.alive10 }}</td><td>{{ g.alive24 }}</td><td>{{ g.gone24 }}</td><td>{{ g.opens }}</td><td>{{ g.starts }}</td>
+    <td class="muted">{{ g.reason }}</td></tr>
+  {% empty %}<tr><td colspan="13" class="empty">No groups found yet.</td></tr>{% endfor %}
+  {% if agent_groups %}<tr><td colspan="6"><b>Total</b></td><td>{{ agent_totals.posts }}</td><td>{{ agent_totals.alive10 }}</td><td>{{ agent_totals.alive24 }}</td><td>{{ agent_totals.gone24 }}</td><td>{{ agent_totals.opens }}</td><td>{{ agent_totals.starts }}</td><td></td></tr>{% endif %}
+  </tbody></table></div>
+  <footer><span class="src">outreach_outreachgroup · outreach_outreachgroupaction (post, reply, check stages) · home_homeentry.start_param · users_botstart.payload</span></footer></div>
+
+<div class="card" id="group-events"><header><h2>Decision history</h2><span class="sp"></span>
+  <span class="muted">{% if sel_ggroup %}one group · <a href="?{% if w.custom %}from={{ w.from_date }}&amp;to={{ w.to_date }}{% else %}r={{ w.key }}{% endif %}">all groups</a>{% else %}all groups{% endif %}</span></header>
+  <div class="tw"><table><thead><tr><th>Time</th><th>Group</th><th>From → to</th><th>Why</th><th>What the agent saw</th><th>By</th></tr></thead><tbody>
+  {% for e in agent_events %}<tr><td>{{ e.local }}</td><td class="tg-name">{{ e.name }}</td><td>{{ e.from_state|default:"—" }} → {{ e.to_state|default:"—" }}</td>
+    <td>{{ e.reason }}</td><td class="muted">{{ e.seen }}</td><td class="muted">{{ e.actor }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No decisions in this range.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">outreach_outreachgroupevent (last {{ agent_events|length }} shown)</span></footer></div>
+{% endif %}
 </div>
 {% endblock %}

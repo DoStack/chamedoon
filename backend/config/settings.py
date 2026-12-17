@@ -549,6 +549,12 @@ UNFOLD = {
                         "active": _admin_active("admin:outreach_outreachaccountevent_changelist"),
                     },
                     {
+                        "title": "Outside groups (agent)",
+                        "icon": "travel_explore",
+                        "link": _admin_link("admin:outreach_outreachgroup_changelist"),
+                        "active": _admin_active("admin:outreach_outreachgroup_changelist"),
+                    },
+                    {
                         "title": "Groups we forward into",
                         "icon": "groups",
                         "link": _admin_link("admin:adminyar_targetgroup_changelist"),
