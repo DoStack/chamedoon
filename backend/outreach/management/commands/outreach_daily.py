@@ -67,6 +67,13 @@ class Command(BaseCommand):
             f"محدودیت تلگرام: {', '.join(f'{e.account.name} {e.code}' for e in events) or 'هیچ'}",
             f"سقف روزانه: {conf.daily_limit()}، در صف: {queued}، ارسال {'روشن' if conf.sending_enabled() else 'خاموش'}",
         ]
+        try:
+            from adminyar.adgroups.report import daily_line
+
+            if line := daily_line():
+                lines.append(line)
+        except Exception:  # noqa: BLE001 - the ad lane's line never stops the daily report
+            pass
         if options["step"]:
             lines.append(self.step(sent.count(), stops, events, codes))
         self.stdout.write("\n".join(lines))

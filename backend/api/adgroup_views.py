@@ -1,0 +1,96 @@
+"""Worker endpoints of the ad-groups lane (adminyar.adgroups). Same service secret as the rest of outreach.
+
+The worker asks for one task (forward a post, or look at a forward sent earlier) and reports facts; every rule lives in
+adminyar.adgroups. Only the account the lane is set to (monis) gets tasks.
+"""
+
+from __future__ import annotations
+
+from django.utils import timezone
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from api.permissions import IsOutreachService
+
+
+def _payload(request: Request) -> dict:
+    return request.data if isinstance(request.data, dict) else {}
+
+
+def _int(value) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def adgroup_next(request: Request) -> Response:
+    from adminyar.adgroups import plan, results
+    from adminyar.models import AdLaneState
+
+    account = str(_payload(request).get("account") or "")
+    state = AdLaneState.load()
+    if account != state.account or not state.enabled:
+        return Response({"task": None})
+    results.watch()
+    plan.plan_day()
+    row = plan.claim_next(account)
+    if row is not None:
+        group, channel = row.group, row.channel
+        return Response({"task": {
+            "type": "forward",
+            "id": row.pk,
+            "group": {"username": group.username, "tg_id": group.chat_id},
+            "channel": {"username": channel.username, "tg_id": channel.chat_id},
+            "message_ids": row.message_ids,
+        }})
+    if plan.lane_open(state, timezone.now()):
+        return Response({"task": None})
+    checks = results.due_checks()
+    if checks:
+        log, when = checks[0]
+        return Response({"task": {
+            "type": "check",
+            "id": log.pk,
+            "when": when,
+            "group": {"username": log.group.username, "tg_id": log.group.chat_id},
+            "group_message_id": log.group_message_id,
+        }})
+    return Response({"task": None})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def adgroup_forward_result(request: Request, pk: int) -> Response:
+    from adminyar.adgroups import results
+    from adminyar.models import AdForward
+
+    data = _payload(request)
+    row = AdForward.objects.select_related("group", "channel").filter(pk=pk).first()
+    if row is None:
+        return Response({"ok": False}, status=404)
+    row = results.report_forward(row, ok=bool(data.get("ok")), message_id=_int(data.get("message_id")), error=str(data.get("error") or "")[:160])
+    return Response({"ok": True, "status": row.status})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def adgroup_check_result(request: Request, pk: int) -> Response:
+    from adminyar.adgroups import results
+    from adminyar.models import ForwardLog
+
+    data = _payload(request)
+    log = ForwardLog.objects.select_related("group").filter(pk=pk, source="ad").first()
+    if log is None or data.get("when") not in ("1h", "24h"):
+        return Response({"ok": False}, status=404)
+    if data.get("error"):
+        results.report_check_error(log, str(data["error"]))
+        return Response({"ok": True})
+    results.report_check(log, data["when"], alive=bool(data.get("alive")), views=_int(data.get("views")), reactions=_int(data.get("reactions")), replies=_int(data.get("replies")))
+    return Response({"ok": True})

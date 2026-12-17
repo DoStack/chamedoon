@@ -138,3 +138,16 @@ def group_next(account: str) -> dict:
 
 def group_result(task_id: int, *, ok: bool, data: dict | None = None, error: str = "") -> dict:
     return _request("POST", f"/api/outreach/group/{task_id}/result/", {"ok": ok, "data": data or {}, "error": error})
+
+
+def adgroup_next(account: str) -> dict:
+    """Next task of the ad-groups lane: forward one of our channel posts into a group, or look at an earlier forward."""
+    return _request("POST", "/api/outreach/adgroup/next/", {"account": account})
+
+
+def adgroup_forward_result(task_id: int, *, ok: bool, message_id: int | None = None, error: str = "") -> dict:
+    return _request("POST", f"/api/outreach/adgroup/{task_id}/forward/", {"ok": ok, "message_id": message_id, "error": error})
+
+
+def adgroup_check_result(task_id: int, *, when: str, alive: bool, views: int | None = None, reactions: int | None = None, replies: int | None = None, error: str = "") -> dict:
+    return _request("POST", f"/api/outreach/adgroup/{task_id}/check/", {"when": when, "alive": alive, "views": views, "reactions": reactions, "replies": replies, "error": error})
