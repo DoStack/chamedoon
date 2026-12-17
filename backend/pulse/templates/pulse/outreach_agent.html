@@ -1,0 +1,70 @@
+{% extends "pulse/base.html" %}
+
+{% block content %}
+<div class="card"><header><h2>Account</h2><span class="sp"></span><span class="muted">{{ account_label }} · {{ w.label }}</span></header>
+  <div class="body" style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn{% if not scope.account %} primary{% endif %}" href="/admin/pulse/outreach/agent/?r={{ w.key }}">All</a>
+    {% for a in accounts %}<a class="btn{% if a.on %} primary{% endif %}" href="{{ a.link }}">{{ a.label }}{% if not a.session_ok %} · logged out{% elif not a.enabled %} · off{% endif %}</a>{% endfor %}
+  </div>
+  {% if scope.account %}{% for a in accounts %}{% if a.on %}<footer><span class="src">jobs: {{ a.jobs }} · first-message cap {{ a.first_daily_cap }}/day · fresh hours {{ a.fresh_hours|default:"-" }} · hold next morning {{ a.hold|yesno:"yes,no" }}{% if a.pause_reason %} · {{ a.pause_reason }}{% endif %}</span><a href="{{ admin_origin }}/admin/outreach/outreachaccount/" rel="noopener">change in admin</a></footer>{% endif %}{% endfor %}{% endif %}
+</div>
+
+<div class="kpis">
+  {% for t in tiles %}<a class="kpi" href="{{ t.link }}"><span class="l">{{ t.label }}</span><span class="v">{{ t.n }}</span><span class="s">{% if t.rate %}{{ t.rate }} of sent{% endif %}</span></a>{% endfor %}
+  <a class="kpi" href="{{ unsent_link }}"><span class="l">Not sent</span><span class="v">{{ unsent_total }}</span><span class="s">failed, skipped, held</span></a>
+</div>
+
+{% if metric %}
+<div class="card"><header><h2>{{ heading }}</h2><span class="sp"></span><span class="pill n">{{ listing|length }}{% if capped %}+{% endif %}</span></header>
+  <div class="tw"><table><thead><tr><th>When</th><th>Who</th><th>Account</th><th>Kind</th><th>City</th><th>Status</th><th>Message</th><th></th></tr></thead><tbody>
+  {% for m in listing %}<tr>
+    <td class="muted">{{ m.local }}</td>
+    <td>{% if m.username %}<a class="tg" href="https://t.me/{{ m.username }}" target="_blank" rel="noopener">@{{ m.username }}</a>{% endif %}</td>
+    <td>{{ m.label }}</td><td>{{ m.kind }}</td><td>{{ m.city }}</td><td>{{ m.status }}{% if m.error_code %} · {{ m.error_code }}{% endif %}</td>
+    <td class="txt"><span dir="auto">{{ m.text }}</span></td>
+    <td>{% if m.chat %}<a href="/admin/pulse/outreach/chat/{{ m.chat }}/">chat</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">Nothing in this list.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">outreach_outreachmessage · same filter as the number you clicked{% if capped %} · first {{ limit }} shown{% endif %}</span></footer></div>
+{% endif %}
+
+<div class="card"><header><h2>Problems to look at</h2></header>
+  <div class="kpis">{% for f in flag_tiles %}<a class="kpi" href="{{ f.link }}"><span class="l">{{ f.label }}</span><span class="v">{{ f.n }}</span></a>{% endfor %}</div>
+  {% if flag %}
+  <div class="tw"><table><thead><tr><th>When</th><th>Who</th><th>Account</th><th>Mode</th><th>What they wrote</th><th></th></tr></thead><tbody>
+  {% for r in flag_rows %}<tr>
+    <td class="muted">{{ r.local }}</td>
+    <td>{% if r.username %}<a class="tg" href="https://t.me/{{ r.username }}" target="_blank" rel="noopener">@{{ r.username }}</a>{% else %}<span class="muted">chat {{ r.id }}</span>{% endif %}</td>
+    <td>{{ r.label }}</td><td><span class="pill {% if r.state == 'human' %}warn{% else %}n{% endif %}">{{ r.state }}</span></td>
+    <td class="txt"><span dir="auto">{{ r.text }}</span></td><td><a href="/admin/pulse/outreach/chat/{{ r.id }}/">chat</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">None. {{ flag_label }}</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">{{ flag_label }}</span></footer>{% endif %}
+</div>
+
+<div class="grid">
+  <div class="card c7"><header><h2>Per day</h2></header>
+    <div class="tw"><table><thead><tr><th>Day</th><th>Sent</th><th>Replied</th><th>Opened</th><th>Joined</th></tr></thead><tbody>
+    {% for r in per_day %}<tr><td>{{ r.key }}</td>
+      <td><a href="{{ r.links.sent }}">{{ r.sent }}</a></td><td><a href="{{ r.links.replied }}">{{ r.replied }}</a></td><td><a href="{{ r.links.opened }}">{{ r.opened }}</a></td><td><a href="{{ r.links.joined }}">{{ r.joined }}</a></td></tr>
+    {% endfor %}</tbody></table></div></div>
+  <div class="card c5"><header><h2>Why messages did not go</h2></header>
+    <div class="tw"><table><thead><tr><th>Reason</th><th>Messages</th></tr></thead><tbody>
+    {% for r in reasons %}<tr><td>{{ r.reason }}</td><td><a href="{{ r.link }}">{{ r.n }}</a></td></tr>
+    {% empty %}<tr><td colspan="2" class="empty">Every message went.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card c6"><header><h2>Per kind</h2></header>
+    <div class="tw"><table><thead><tr><th>Kind</th><th>Sent</th><th>Replied</th><th>Opened</th><th>Joined</th></tr></thead><tbody>
+    {% for r in per_kind %}<tr><td>{{ r.key }}</td>
+      <td><a href="{{ r.links.sent }}">{{ r.sent }}</a></td><td><a href="{{ r.links.replied }}">{{ r.replied }}</a></td><td><a href="{{ r.links.opened }}">{{ r.opened }}</a></td><td><a href="{{ r.links.joined }}">{{ r.joined }}</a></td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">Nothing in this range.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card c6"><header><h2>Per city</h2></header>
+    <div class="tw"><table><thead><tr><th>City</th><th>Sent</th><th>Replied</th><th>Opened</th><th>Joined</th></tr></thead><tbody>
+    {% for r in per_city %}<tr><td>{{ r.key }}</td>
+      <td><a href="{{ r.links.sent }}">{{ r.sent }}</a></td><td><a href="{{ r.links.replied }}">{{ r.replied }}</a></td><td><a href="{{ r.links.opened }}">{{ r.opened }}</a></td><td><a href="{{ r.links.joined }}">{{ r.joined }}</a></td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">Nothing in this range.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+
+<div class="card"><header><h2>Account events</h2><span class="sp"></span><span class="muted">limits, setting changes with who and why, rule decisions</span></header>
+  <div class="tw"><table><thead><tr><th>When</th><th>Account</th><th>Event</th><th>By</th><th>Detail</th></tr></thead><tbody>
+  {% for e in events %}<tr><td class="muted">{{ e.local }}</td><td>{{ e.label }}</td><td>{{ e.code }}</td><td>{{ e.actor|default:"-" }}</td><td class="txt"><span dir="auto">{{ e.detail }}</span></td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No events in this range.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">outreach_outreachaccountevent</span></footer></div>
+{% endblock %}

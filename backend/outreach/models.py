@@ -346,6 +346,11 @@ class OutreachAccount(models.Model):
     flood_hold_next_morning = models.BooleanField(
         default=False, help_text="On: after any PEER_FLOOD (SpamBot free too), no first message until 10:00 Toronto the next day."
     )
+    job_first_messages = models.BooleanField(
+        default=True, help_text="Job: sends first messages to people. Off: this account only answers chats it already has."
+    )
+    job_replies = models.BooleanField(default=True, help_text="Job: answers people who write to this account. Off: nothing is answered from it.")
+    job_groups = models.BooleanField(default=False, help_text="Job: reads and posts in outside groups (the group agent). Off: never touches groups.")
     telegram_user_id = models.BigIntegerField(
         null=True, blank=True, unique=True, help_text="This account's own Telegram id, reported by the worker. Only these ids get the housing bot's inline cards."
     )
@@ -380,6 +385,7 @@ class OutreachAccountEvent(models.Model):
     account = models.ForeignKey(OutreachAccount, on_delete=models.CASCADE, related_name="events")
     code = models.CharField(max_length=64, db_index=True)
     detail = models.CharField(max_length=300, blank=True)
+    actor = models.CharField(max_length=64, blank=True, help_text="Who changed it: an admin's username, or `rule:<name>` when the system did.")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

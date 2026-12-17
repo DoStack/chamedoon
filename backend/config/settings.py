@@ -542,6 +542,24 @@ UNFOLD = {
                         "link": _admin_link("admin:outreach_outreachstate_changelist"),
                         "active": _admin_active("admin:outreach_outreachstate_changelist"),
                     },
+                    {
+                        "title": "Account events",
+                        "icon": "history",
+                        "link": _admin_link("admin:outreach_outreachaccountevent_changelist"),
+                        "active": _admin_active("admin:outreach_outreachaccountevent_changelist"),
+                    },
+                    {
+                        "title": "Groups we forward into",
+                        "icon": "groups",
+                        "link": _admin_link("admin:adminyar_targetgroup_changelist"),
+                        "active": _admin_active("admin:adminyar_targetgroup_changelist"),
+                    },
+                    {
+                        "title": "Forward log",
+                        "icon": "forward_to_inbox",
+                        "link": _admin_link("admin:adminyar_forwardlog_changelist"),
+                        "active": _admin_active("admin:adminyar_forwardlog_changelist"),
+                    },
                 ],
             },
             {

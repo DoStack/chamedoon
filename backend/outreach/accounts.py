@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from outreach import conf
-from outreach.models import OutreachAccount, OutreachAccountEvent, OutreachMessage
+from outreach.models import FIRST_CONTACT_KINDS, OutreachAccount, OutreachAccountEvent, OutreachKind, OutreachMessage, OutreachStatus
 from outreach.notify import tell_mohammad
 from outreach.services import ATTEMPTED_STATUSES, PEER_FLOOD, PEER_FLOOD_PAUSE, claim_next_message
 
@@ -33,6 +33,74 @@ COLD_DM_ACCOUNTS = {"monis", "fateme"}  # fateme: old account like monis (Mohamm
 CLEAN_DAYS = timedelta(days=7)
 LIMIT_CODES = ("PEER_FLOOD", "PEER_FLOOD_FREE", "FLOOD_WAIT", "LIMITED_BY_ADMIN")
 ROLE = "ROLE"
+
+
+# Per-account settings a person or a rule may change. Each change writes one event: code SETTING (or JOB for a job
+# switch), `actor` = who, detail = field, old -> new, and why (autopilot brief, 2026-12-17).
+SETTING = "SETTING"
+JOB = "JOB"
+TRACKED_FIELDS = (
+    "enabled",
+    "daily_limit",
+    "hourly_limit",
+    "min_gap_minutes",
+    "first_daily_cap",
+    "fresh_hours",
+    "flood_hold_next_morning",
+    "job_first_messages",
+    "job_replies",
+    "job_groups",
+)
+JOB_FIELDS = ("job_first_messages", "job_replies", "job_groups")
+# 3 PEER_FLOODs of one account with no first message sent in between: it loses the first-message job by itself and
+# keeps its replies (Mohammad, 2026-12-17; sara and saeid).
+FLOOD_STREAK_LIMIT = 3
+FLOOD_STREAK_CODES = ("PEER_FLOOD", "PEER_FLOOD_FREE")
+
+
+def log_change(account: OutreachAccount, field: str, old, new, *, actor: str, why: str) -> OutreachAccountEvent:
+    """One event for one changed setting: who changed it, what, and why."""
+    shown = lambda value: "-" if value is None else ("on" if value is True else "off" if value is False else str(value))  # noqa: E731
+    detail = f"{field}: {shown(old)} -> {shown(new)}; why: {why or '-'}"
+    return OutreachAccountEvent.objects.create(
+        account=account, code=JOB if field in JOB_FIELDS else SETTING, detail=detail[:300], actor=(actor or "admin")[:64]
+    )
+
+
+def flood_streak(account: OutreachAccount) -> int:
+    """PEER_FLOODs since this account last sent a first message successfully, or since a person last switched its
+    first-message job back on (a person's yes starts a fresh count)."""
+    since = (
+        OutreachMessage.objects.filter(account=account, status=OutreachStatus.SENT, conversation__isnull=True, kind__in=[*FIRST_CONTACT_KINDS, OutreachKind.P1G])
+        .order_by("-sent_at")
+        .values_list("sent_at", flat=True)
+        .first()
+    )
+    back_on = (
+        account.events.filter(code=JOB, detail__startswith="job_first_messages: off -> on")
+        .exclude(actor__startswith="rule:")
+        .order_by("-created_at")
+        .values_list("created_at", flat=True)
+        .first()
+    )
+    since = max([moment for moment in (since, back_on) if moment], default=None)
+    floods = account.events.filter(code__in=FLOOD_STREAK_CODES)
+    if since is not None:
+        floods = floods.filter(created_at__gt=since)
+    return floods.count()
+
+
+def apply_flood_streak(account: OutreachAccount) -> bool:
+    """Switch the first-message job off after FLOOD_STREAK_LIMIT PEER_FLOODs in a row. Replies stay on. True when it did."""
+    if not account.job_first_messages or flood_streak(account) < FLOOD_STREAK_LIMIT:
+        return False
+    account.job_first_messages = False
+    account.save(update_fields=["job_first_messages"])
+    log_change(
+        account, "job_first_messages", True, False, actor="rule:peer_flood_x3",
+        why=f"{FLOOD_STREAK_LIMIT} PEER_FLOOD in a row, no first message sent in between; replies stay on",
+    )
+    return True
 
 
 def clean_account_name(value) -> str:
@@ -125,7 +193,10 @@ def first_dm_from(account: OutreachAccount) -> datetime | None:
 
 
 def reply_only(account: OutreachAccount, now: datetime) -> bool:
-    """F3: a fresh account answers chats only while its last flood or limit is under CLEAN_DAYS old."""
+    """No first messages from this account: its first-message job is off (a person or the 3-flood rule), or (F3) it is
+    a fresh account whose last flood or limit is under CLEAN_DAYS old."""
+    if not account.job_first_messages:
+        return True
     if account.name in COLD_DM_ACCOUNTS:
         return False
     since = first_dm_from(account)
@@ -166,10 +237,11 @@ def _claim_for_account(name, now: datetime | None = None) -> tuple[OutreachMessa
         account = OutreachAccount.objects.select_for_update().get(name=name)
         from outreach.videos import claim_video
 
+        apply_flood_streak(account)
         gate = account_gate(account, now, video=True)
         if gate:
             return None, gate
-        video = claim_video(account, now)
+        video = claim_video(account, now) if account.job_replies else None
         if video is not None:
             # A video answers someone who wrote to us: it keeps the account's daily count but not its pace.
             return video, ""
@@ -233,6 +305,7 @@ def record_peer_flood(account: OutreachAccount, now: datetime, spambot: str = ""
         # F2: the rest of the day, not one hour (Mohammad, 2026-11-17).
         _pause(account, _hold_end(account, now, max(now + FREE_FLOOD_HOLD, end_of_local_day(now))), "PEER_FLOOD_FREE")
         tell_mohammad(f"FYI outreach: {account.name} موقع پیام اول PEER_FLOOD گرفت؛ SpamBot گفت محدودیتی نداره. پیام‌های اول این اکانت تا آخر امروز صبر می‌کنن (تا {account.paused_until:%m-%d %H:%M} UTC)، جواب چت‌ها ادامه داره.")
+        apply_flood_streak(account)
         return
     until = now + PEER_FLOOD_PAUSE
     if status.startswith("until="):
@@ -249,6 +322,7 @@ def record_peer_flood(account: OutreachAccount, now: datetime, spambot: str = ""
         tell_mohammad(f"⚠️ اکانت {account.name} در ۷ روز دو بار محدودیت واقعی PEER_FLOOD گرفت و خاموش شد (SpamBot: {status or 'نامعلوم'}).")
     else:
         tell_mohammad(f"⚠️ اکانت {account.name} محدودیت موقت PEER_FLOOD داره تا {until:%m-%d %H:%M} UTC (SpamBot: {status or 'نامعلوم'}). بن نیست.")
+    apply_flood_streak(account)
     _stop_if_none_can_send(now)
 
 

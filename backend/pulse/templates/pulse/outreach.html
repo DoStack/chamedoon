@@ -1,7 +1,7 @@
 {% extends "pulse/base.html" %}
 
 {% block content %}
-<div class="card"><header><h2>Accounts</h2><span class="sp"></span><span class="muted">click for the people each account brought</span></header>
+<div class="card"><header><h2>Accounts</h2><span class="sp"></span><span class="muted">click for the people each account brought</span><a class="btn" style="margin-left:12px" href="/admin/pulse/outreach/agent/">Agent view</a></header>
   <div class="accts">{% for a in accts %}
     <a class="acct" style="text-decoration:none;color:inherit" href="/admin/pulse/users/?source=Outreach&amp;detail={{ a.label|urlencode }}">
       <div class="h"><b>{{ a.label }}</b><span class="pill {{ a.state }}"><span class="d"></span>{{ a.pill }}</span></div>

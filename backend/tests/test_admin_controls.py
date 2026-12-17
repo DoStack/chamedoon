@@ -307,24 +307,39 @@ class OutreachAdminTests(OutreachTestCase):
         bad = self.client.post(url, {**data, "min_score": "101"})
         self.assertEqual(bad.status_code, 200)
 
-    def test_accounts_list_is_editable(self) -> None:
+    def test_accounts_are_changed_in_the_form_with_a_reason(self) -> None:
+        """Since the autopilot work the list is read-only: every change needs a «Why» and writes an event with the admin's name."""
         account = OutreachAccount.objects.create(name="niloofar")
         page = self.client.get("/admin/outreach/outreachaccount/")
-        self.assertContains(page, "form-0-enabled")
-        response = self.client.post(
-            "/admin/outreach/outreachaccount/",
-            {
-                "form-TOTAL_FORMS": "1",
-                "form-INITIAL_FORMS": "1",
-                "form-0-id": str(account.pk),
-                "form-0-daily_limit": "3",
-                "form-0-min_gap_minutes": "15",
-                "_save": "Save",
-            },
-        )
+        self.assertContains(page, "niloofar")
+        self.assertNotContains(page, "form-0-enabled")
+        url = f"/admin/outreach/outreachaccount/{account.pk}/change/"
+        base = {
+            "name": "niloofar",
+            "enabled": "on",
+            "session_ok": "on",
+            "pause_reason": "",
+            "note": "",
+            "job_first_messages": "on",
+            "job_replies": "on",
+            "hourly_limit": account.hourly_limit if account.hourly_limit is not None else "",
+            "daily_limit": "3",
+            "min_gap_minutes": "15",
+            "first_daily_cap": account.first_daily_cap if account.first_daily_cap is not None else "",
+            "fresh_hours": account.fresh_hours if account.fresh_hours is not None else "",
+        }
+        refused = self.client.post(url, base)
+        self.assertEqual(refused.status_code, 200)
+        account.refresh_from_db()
+        self.assertNotEqual(account.daily_limit, 3)
+        response = self.client.post(url, {**base, "change_reason": "test"})
         self.assertEqual(response.status_code, 302)
         account.refresh_from_db()
-        self.assertEqual((account.enabled, account.daily_limit, account.min_gap_minutes), (False, 3, 15))
+        self.assertEqual((account.daily_limit, account.min_gap_minutes), (3, 15))
+        self.assertTrue(account.events.filter(code="SETTING", detail__contains="test").exists())
+        self.client.post("/admin/outreach/outreachaccount/", {"action": "disable_selected", "_selected_action": [account.pk]})
+        account.refresh_from_db()
+        self.assertFalse(account.enabled)
         self.client.post("/admin/outreach/outreachaccount/", {"action": "enable_selected", "_selected_action": [account.pk]})
         account.refresh_from_db()
         self.assertTrue(account.enabled)

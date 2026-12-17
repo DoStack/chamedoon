@@ -1,0 +1,16 @@
+{% extends "pulse/base.html" %}
+
+{% block content %}
+<div class="card"><header><h2>{% if conversation.username %}@{{ conversation.username }}{% else %}Chat {{ conversation.id }}{% endif %}</h2><span class="sp"></span>
+  <span class="pill {% if conversation.state == 'human' %}warn{% else %}n{% endif %}">{{ conversation.state }}</span></header>
+  <div class="body muted">Account {{ conversation.label }} · last from them {{ conversation.last_in|default:"-" }} · last from us {{ conversation.last_out|default:"-" }}
+    · <a href="/admin/pulse/outreach/agent/?account={{ conversation.account|urlencode }}">back to {{ conversation.label }}</a></div></div>
+<div class="card"><div class="tw"><table><thead><tr><th>When</th><th>Who</th><th>Text</th><th>Agent</th></tr></thead><tbody>
+{% for e in events %}<tr>
+  <td class="muted">{{ e.local }}</td>
+  <td>{% if e.direction == 'in' %}They{% elif e.direction == 'first' %}First message{% else %}We{% endif %}{% if e.status and e.status != 'done' and e.status != 'sent' %} <span class="pill warn">{{ e.status }}</span>{% endif %}</td>
+  <td class="txt"><span dir="auto" style="white-space:pre-wrap">{{ e.text }}</span></td>
+  <td class="muted">{{ e.action }}{% if e.detail %} · {{ e.detail }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="empty">No messages.</td></tr>{% endfor %}</tbody></table></div>
+<footer><span class="src">outreach_outreachturn · outreach_outreachmessage · phone numbers are masked</span></footer></div>
+{% endblock %}
