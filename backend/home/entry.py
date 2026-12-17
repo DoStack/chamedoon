@@ -3,7 +3,7 @@
 `source_of` reads a start parameter (bot `start=` or Mini App `startapp=`) into a short source tag:
 
     direct          no start parameter (menu button, typed @bot, old bookmark)
-    dg wk mo deal cc   content-runner posts (home.content.links)
+    dg wk mo deal cc hp   content-runner posts and home posts (home.content.links)
     ch<xxx>         a city or country channel post (`..._src-chtor`, home.deeplink.source_tag)
     a-<code>        an admin's link (adminyar), bot `a_<code>` or Mini App `src-a-<code>`
     o               an outreach DM (bot `o<token>` or `o_<token>`, Mini App `src-o-<token>`): the token never leaves this module
@@ -45,7 +45,7 @@ def _tag(src: str) -> str:
         return "o"
     if src.startswith("ib-"):
         return "ib"
-    if src.startswith(("dg-", "wk-", "mo-", "deal-", "cc-")):
+    if src.startswith(("dg-", "wk-", "mo-", "deal-", "cc-", "hp-")):
         return src.split("-", 1)[0]
     return src if _SRC.match(src) else "other"
 

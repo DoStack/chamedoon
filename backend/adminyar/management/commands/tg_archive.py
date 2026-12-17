@@ -29,6 +29,10 @@ from home.models import HomeChannel
 SNAPSHOT_DAYS = 7
 POSTS_PER_READ = 60
 PAUSE = (2.0, 4.0)
+SCAN_DAYS = 3
+SCAN_DIALOGS = 120
+SCAN_GROUPS = 40
+SCAN_MESSAGES = 60
 
 
 class Flood(Exception):
@@ -102,6 +106,7 @@ class Command(BaseCommand):
             else:
                 try:
                     self.forwards()
+                    self.scan_forwards()
                 except Flood as exc:
                     self.stderr.write(f"FloodWait {exc}: forwards not checked")
         finally:
@@ -248,6 +253,42 @@ class Command(BaseCommand):
             if not self.dry:
                 ForwardLog.objects.filter(pk=row.pk).update(**update)
             self.counts["forwards"] += 1
+
+    def scan_forwards(self) -> None:
+        """Read only: the groups this account is already in, newest activity first, for forwards of our channel posts
+        (admins do not report every forward). Joins nothing, writes nothing to Telegram. Stops at the first FloodWait."""
+        by_id = {c.chat_id: c for c in HomeChannel.objects.exclude(chat_id__isnull=True)}
+        if not by_id:
+            return
+        cutoff = timezone.now() - timedelta(days=SCAN_DAYS)
+        groups = 0
+        for dialog in self.run_iter(self.client.get_dialogs(limit=SCAN_DIALOGS)):
+            if not dialog.is_group or (dialog.date and dialog.date < cutoff) or groups >= SCAN_GROUPS:
+                continue
+            groups += 1
+            try:
+                messages = self.run(self.client.get_messages(dialog.entity, limit=SCAN_MESSAGES))
+            except Flood:
+                raise
+            except Exception as exc:  # noqa: BLE001 - one unreadable group never stops the scan
+                self.counts["errors"] += 1
+                self.stderr.write(f"scan {dialog.id}: {type(exc).__name__}")
+                continue
+            for message in messages:
+                fwd = getattr(message, "fwd_from", None)
+                peer = getattr(getattr(fwd, "from_id", None), "channel_id", None)
+                if not fwd or not peer or message.date < cutoff:
+                    continue
+                channel = by_id.get(int(f"-100{peer}")) or by_id.get(peer)
+                if channel is None or self.dry:
+                    continue
+                entity = dialog.entity
+                if forwards.record_scanned(username=getattr(entity, "username", None) or "", chat_id=getattr(entity, "id", None), title=dialog.name or "",
+                                           message_id=message.id, posted_at=message.date, channel=channel, channel_post=getattr(fwd, "channel_post", None)):
+                    self.counts["scanned"] = self.counts.get("scanned", 0) + 1
+
+    def run_iter(self, awaitable):
+        return self.run(awaitable)
 
     @staticmethod
     def fill_views(row: ForwardLog, update: dict, views: int, now) -> None:
