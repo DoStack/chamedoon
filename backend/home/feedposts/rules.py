@@ -25,7 +25,11 @@ _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890
 
 # Takeover, key money and similar one-off fees. A fee word alone is enough for Ablöse and Abstand; «Übernahme» and
 # «takeover» only count with an amount next to them (a furniture takeover for 0 or a lease takeover without a fee is fine).
-_FEE_HARD = re.compile(r"abl(?:ö|oe|o)se|abstand|key\s*money|key\s*fee|keymoney|finder'?s?\s*fee|سرقفلی|پول\s*پیش\s*ملک|ودیعه\s*کلید|حق\s*کلید", re.I)
+_FEE_HARD = re.compile(
+    r"abl(?:ö|oe|o)se|abstand|key\s*money|key\s*fee|keymoney|finder'?s?\s*fee|سرقفلی|پول\s*پیش\s*ملک|ودیعه\s*کلید|حق\s*کلید|پول\s*کلید|"
+    r"مبلغ\s*درخواستی|بابت\s*(?:بازسازی|وسایل|لوازم|کلید|تحویل|انتقال|آشپزخانه)|هزینه\s*(?:انتقال|تحویل)\s*(?:وسایل|واحد|خانه)?",
+    re.I,
+)
 _FEE_SOFT = re.compile(r"[üu]bernahme|uebernahme|take\s*-?\s*over|buy\s*-?\s*out|transfer\s*fee|assignment\s*fee|furniture\s*fee|möbel\w*|moebel\w*", re.I)
 _AMOUNT = re.compile(r"\d[\d.,' ]{2,}\s*(?:€|eur|euro|\$|cad|usd|ca\$)|(?:€|\$)\s*\d[\d.,' ]{2,}", re.I)
 
@@ -42,7 +46,7 @@ _ROOM_OF_HOME = re.compile(
     r"(?:rent|renting|available|offering|offer|sublet)\w*\s+(?:is\s+|my\s+|our\s+|a\s+|the\s+)?(?:\w+\s+)?(?:dining|living)\s*room|"
     r"(?:dining|living)\s*room\s+(?:for\s+rent|is\s+available|available|to\s+rent|as\s+(?:a\s+)?(?:bed)?room)|"
     r"(?:bed)?room\s+(?:is|in)\s+(?:the\s+)?(?:dining|living)\s*room|"
-    r"اتاق\s*(?:پذیرایی|نشیمن)|پذیرایی\s*(?:برای\s*)?(?:اجاره|خالی)|هال\s*(?:برای\s*)?اجاره|wohnzimmer\s+(?:zu\s+vermieten|frei)",
+    r"داینینگ\s*روم|دایننگ\s*روم|لیوینگ\s*روم|اتاق\s*(?:پذیرایی|نشیمن)|پذیرایی\s*(?:برای\s*)?(?:اجاره|خالی)|هال\s*(?:برای\s*)?اجاره|wohnzimmer\s+(?:zu\s+vermieten|frei)",
     re.I,
 )
 _BASEMENT = re.compile(r"basement|bsmt|lower\s+level|garden\s+suite|walk\s*-?\s*out|زیرزمین|بیسمنت|بیسمینت|kellerwohnung|souterrain", re.I)
@@ -152,4 +156,9 @@ def same_home(a: HomeListing, b: HomeListing) -> bool:
     if contacts and same_price and same_place and a.property_type == b.property_type:
         return True
     ta, tb = _norm(_text(a)), _norm(_text(b))
-    return bool(ta and tb and same_price and SequenceMatcher(None, ta, tb).ratio() >= 0.85)
+    if ta and tb and same_price and SequenceMatcher(None, ta, tb).ratio() >= 0.85:
+        return True
+    # The same ad posted in two languages or two channels (11879 / 9964): no text match, but the same price, place, type, size and contact (also none).
+    same_facts = (a.property_type == b.property_type and a.price_currency == b.price_currency and a.rooms == b.rooms and a.size_m2 == b.size_m2
+                  and (a.contact_telegram, a.contact_phone) == (b.contact_telegram, b.contact_phone))
+    return bool(same_price and same_place and same_facts)
