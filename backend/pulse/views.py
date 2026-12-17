@@ -988,8 +988,17 @@ def promo(request):
         "starts": round(sum(g["starts"] for g in groups), 1),
         "opens": round(sum(g["opens"] for g in groups), 1),
     }
+    from pulse import group_agent as ga
+
+    agent_on = ga.has_tables()
+    gstate = request.GET.get("gstate", "")
+    agent_groups = ga.group_rows(w.start, w.end, gstate) if agent_on else []
+    agent_events = ga.event_rows(w.start, w.end, _int(request.GET.get("ggroup")) or 0) if agent_on else []
     return _render(
         request, "promo.html", "promo", "Promo & admins", charts,
+        agent_on=agent_on, agent_groups=agent_groups, agent_events=agent_events, agent_totals=ga.totals(agent_groups),
+        agent_states=ga.state_counts() if agent_on else {}, agent_switch=ga.switch_state() if agent_on else "",
+        sel_gstate=gstate, sel_ggroup=_int(request.GET.get("ggroup")) or 0,
         groups=groups, team=team, feed=feed, totals=totals, src=src_totals, posts=post_rows,
         chans=[(c.pk, p.channel_name(c), c.username) for c in chans], admins=[(a.pk, a.name or a.telegram_user_id) for a in p.admins()],
         sel_admin=admin_id, sel_city=channel_id, post_channel=post_channel,
