@@ -327,7 +327,7 @@ class StatusTests(TestCase):
 
 
 class CourierChannelIsolationTests(TestCase):
-    """Housing posts must never reach the courier (چمدون باربری) channel or group."""
+    """Housing posts must never reach the courier (چمدونِ باربری) channel or group."""
 
     def test_home_code_never_touches_the_courier_channel(self) -> None:
         from pathlib import Path

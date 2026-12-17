@@ -206,7 +206,7 @@ def start(chat_id: int, user: dict, payload: str) -> None:
     channel = botchat.remembered_city(telegram_id)
     if found is not None:
         target = found["channel"]
-        intro = f"{hello(first_name)}" if known else f"{hello(first_name)} من ربات <b>چمدون خانه</b> هستم. رایگان است."
+        intro = f"{hello(first_name)}" if known else f"{hello(first_name)} <b>چمدونِ خانه</b> آگهی‌های خانه‌ی گروه‌های فارسی شهر شما را یک‌جا نشان می‌دهد. رایگان است."
         send(chat_id, intro, reply_keyboard=persistent_keyboard(target or channel, locale_of(telegram_id)), kind="menu")
         if target is None:
             send(chat_id, "🔔 گوش به زنگ: <b>کدام شهر؟</b>", city_rows(found["country"]) + [[MENU_BUTTON]], kind="menu")
@@ -215,8 +215,8 @@ def start(chat_id: int, user: dict, payload: str) -> None:
         return
     if channel is None:
         text = (
-            f"{hello(first_name)} من ربات <b>چمدون خانه</b> هستم.\n"
-            "آگهی‌های خانه‌ی گروه‌های فارسی شهر شما را جمع و مرتب می‌کنم. رایگان است.\n\n<b>کشور شما؟</b>"
+            f"{hello(first_name)} <b>چمدونِ خانه</b> آگهی‌های خانه‌ی گروه‌های فارسی شهر شما را یک‌جا نشان می‌دهد. رایگان است.\n\n"
+            "<b>کشور شما؟</b>"
         )
         send(chat_id, text, country_rows(), kind="menu")
         return
@@ -650,7 +650,7 @@ def contact_screen(listing: HomeListing, user: dict) -> tuple[str, list, str]:
         found = gate.reveal(account, listing, source="bot_housing")
     except gate.GateRefused as refused:
         if refused.code == "not_member" and refused.channel is not None:
-            name = refused.channel.title or f"چمدون خانه · {city_fa(refused.channel.city)}"
+            name = refused.channel.title or f"چمدونِ خانه · {city_fa(refused.channel.city)}"
             rows = gate.chat_rows(refused.channel, refused.missing)
             what = "کانال و گروه" if len(rows) > 1 else ("گروه" if rows and rows[0]["kind"] == "group" else "کانال")
             buttons = [[{"text": ("📢 " if row["kind"] == "channel" else "💬 ") + row["title"], "url": row["join_url"]}] for row in rows]
@@ -665,7 +665,7 @@ def contact_screen(listing: HomeListing, user: dict) -> tuple[str, list, str]:
             return f"امروز به سقف {fa(gate.REVEAL_CAP)} راه تماس رسیدید. فردا دوباره می‌توانید ببینید.", [], ""
         if refused.code in {"listing_gone", "listing_closed"}:
             return "این آگهی دیگر فعال نیست.", closed_keyboard(), ""
-        return "راه تماس این آگهی را در چمدون خانه ببینید.", [[{"text": "🏠 باز کردن چمدون خانه", "url": conf.mini_app_link(listing.pk)}]], ""
+        return "راه تماس این آگهی را در چمدونِ خانه ببینید.", [[{"text": "🏠 باز کردن چمدونِ خانه", "url": conf.mini_app_link(listing.pk)}]], ""
     lines = [SAFETY_SHORT, ""]
     reach = []
     if found.telegram:
@@ -677,7 +677,7 @@ def contact_screen(listing: HomeListing, user: dict) -> tuple[str, list, str]:
     if found.source_url:
         lines.append(f'🔗 <a href="{esc(found.source_url)}">پست اصلی</a>')
     if not found.has_any:
-        lines.append("راه تماسی در آگهی نیست. جزئیات را در چمدون خانه ببینید.")
+        lines.append("راه تماسی در آگهی نیست. جزئیات را در چمدونِ خانه ببینید.")
     keyboard = []
     if found.telegram:
         keyboard.append([{"text": "💬 پیام در تلگرام", "url": found.telegram_url}])
@@ -1095,7 +1095,7 @@ def join_waitlist(chat_id: int, user: dict, name: str) -> None:
 def post_screen(telegram_id: int) -> tuple[str, list]:
     channel = botchat.remembered_city(telegram_id)
     where = f"کانال {city_fa(channel.city)}" if channel is not None else "کانال شهر"
-    text = f"آگهی خود را در <b>چمدون خانه</b> ثبت کنید؛ رایگان است و بعد از یک بررسی کوتاه در {esc(where)} منتشر می‌شود.\n\nچه چیزی دارید؟"
+    text = f"آگهی خود را در <b>چمدونِ خانه</b> ثبت کنید؛ رایگان است و بعد از یک بررسی کوتاه در {esc(where)} منتشر می‌شود.\n\nچه چیزی دارید؟"
     return text, [
         [{"text": "🏠 خانه دارم", "url": conf.mini_app_link()}, {"text": "🔎 دنبال خانه‌ام", "url": conf.mini_app_link()}],
         [MENU_BUTTON],

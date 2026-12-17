@@ -317,7 +317,7 @@ def owner_question(listing: HomeListing) -> tuple[str, list]:
     from home.publish import esc
 
     text = (
-        f"🏠 آگهی شما در چمدون خانه: <b>{esc(listing_title(listing))}</b>\n\n"
+        f"🏠 آگهی شما در چمدونِ خانه: <b>{esc(listing_title(listing))}</b>\n\n"
         "<b>هنوز موجوده؟</b>\n"
         "اگر اجاره رفته، با یک دکمه خبر بدهید تا کسی بی‌جهت با شما تماس نگیرد."
     )

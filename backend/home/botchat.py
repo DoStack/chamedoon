@@ -525,7 +525,7 @@ def alerts_message(telegram_id: int, note: str = "") -> tuple[str, list]:
     keyboard = []
     for number, alert in enumerate(alerts, start=1):
         n = fa(number)
-        source = " (درخواست شما در چمدون خانه)" if alert.wanted_listing_id else ""
+        source = " (درخواست شما در چمدونِ خانه)" if alert.wanted_listing_id else ""
         lines.append(f"\n<b>{n}.</b> 🏠 {esc(summary(alert))}{source}")
         lines.append(f"<i>{status_line(alert)}</i>")
         if alert.active and not is_paused(alert):

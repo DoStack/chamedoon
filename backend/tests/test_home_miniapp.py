@@ -379,7 +379,7 @@ class CourierUntouchedTests(MiniAppCase):
     def test_the_main_chamedoon_home_is_unchanged(self) -> None:
         page = self.client.get("/app/").content.decode()
         self.assertNotIn("/app/home/", page)
-        self.assertNotIn("چمدون خانه", page)
+        self.assertNotIn("چمدونِ خانه", page)
 
     def test_explore_still_works(self) -> None:
         self.assertEqual(self.client.get("/app/explore/").status_code, 200)

@@ -475,7 +475,7 @@ class BotContactTests(TestCase):
         labels = [button["text"] for button in self.fake.buttons()]
         self.assertEqual(
             labels,
-            ["💬 تماس", "✅ اجاره رفته؟ خبر بدید", "🚩 گزارش", "👍 هنوز موجوده", "🏠 جزئیات و عکس‌ها در چمدون خانه"],
+            ["💬 تماس", "✅ اجاره رفته؟ خبر بدید", "🚩 گزارش", "👍 هنوز موجوده", "🏠 جزئیات و عکس‌ها در چمدونِ خانه"],
         )
         handle_update(tap(f"hx:s:{self.listing.pk}", user_id=ALI_ID))
         self.listing.refresh_from_db()
