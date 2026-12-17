@@ -47,12 +47,13 @@ def complete(
     model: str | None = None,
     temperature: float = 0,
     max_tokens: int | None = None,
+    timeout: int | None = None,
 ) -> ChatResult:
     messages: list[dict[str, str]] = []
     if system.strip():
         messages.append({"role": "system", "content": system.strip()})
     messages.append({"role": "user", "content": prompt})
-    return chat(messages, model=model, temperature=temperature, max_tokens=max_tokens)
+    return chat(messages, model=model, temperature=temperature, max_tokens=max_tokens, timeout=timeout)
 
 
 def chat(
@@ -62,6 +63,7 @@ def chat(
     temperature: float = 0,
     max_tokens: int | None = None,
     include_fallbacks: bool = False,
+    timeout: int | None = None,
 ) -> ChatResult:
     key = _api_key()
     if not key:
@@ -92,7 +94,7 @@ def chat(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=_timeout()) as response:
+        with urllib.request.urlopen(request, timeout=timeout or _timeout()) as response:
             body = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raw = exc.read().decode("utf-8", errors="replace")

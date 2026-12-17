@@ -12,7 +12,6 @@ import logging
 import os
 import re
 
-from outreach import conf
 from outreach.templates import no_emoji
 
 logger = logging.getLogger(__name__)
@@ -101,7 +100,7 @@ def rewrite(draft: str, *, history: list[str] | None = None, purpose: str = "", 
     """The model's wording of the draft, or the draft itself when the model is off, down or out of bounds."""
     if not enabled() or not (draft or "").strip():
         return draft
-    from ai.openrouter import complete
+    from outreach.model import ask
 
     parts = []
     if purpose:
@@ -109,8 +108,7 @@ def rewrite(draft: str, *, history: list[str] | None = None, purpose: str = "", 
     if history:
         parts.append("Conversation so far (oldest first):\n" + "\n".join(history[-12:]))
     parts.append(f"Draft:\n{draft}")
-    model = conf.row().agent_model.strip() or None
-    result = complete("\n\n".join(parts), system=PROMPT, model=model, temperature=0.7, max_tokens=500)
+    result = ask("\n\n".join(parts), system=PROMPT, temperature=0.7, max_tokens=500)
     if not result.ok:
         return draft
     written = no_emoji((result.text or "").strip().strip("`").strip())
