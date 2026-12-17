@@ -1,0 +1,67 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-mcgill-1600.avif",
+  "ph-mcgill-1600.webp",
+  "ph-mcgill-800.avif",
+  "ph-mcgill-800.webp",
+  "ph-room-1600.avif",
+  "ph-room-1600.webp",
+  "ph-room-800.avif",
+  "ph-room-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "vio",
+  "cover-800.webp": "1pfy",
+  "cover.avif": "34yg",
+  "cover.jpg": "7nox",
+  "og.jpg": "3pqx",
+  "ph-mcgill-1600.avif": "2qhx",
+  "ph-mcgill-1600.webp": "4j9k",
+  "ph-mcgill-800.avif": "qvt",
+  "ph-mcgill-800.webp": "1a7y",
+  "ph-room-1600.avif": "2dnw",
+  "ph-room-1600.webp": "3ki0",
+  "ph-room-800.avif": "ql8",
+  "ph-room-800.webp": "192a",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "ردیف خانه‌های سنگی و آجری در یک خیابان مونترال با کوه مون‌روایال در پس‌زمینه",
+   "author": "Chicoutimi",
+   "licence": "Public domain",
+   "licenceUrl": "",
+   "source": "https://commons.wikimedia.org/wiki/File:Plateau_Mont-Royal.jpg",
+   "byRequired": false
+  },
+  "inline": {
+   "mcgill": {
+    "alt": "ساختمان‌های سنگی قدیمی دانشگاه مک‌گیل در مرکز مونترال",
+    "width": 1600,
+    "height": 1067,
+    "author": "Jakob von Raumer",
+    "licence": "CC BY 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Campus_of_McGill_University_-_panoramio.jpg",
+    "byRequired": true
+   },
+   "room": {
+    "alt": "اتاق دانشجویی کوچک با دیوار آجری، تخت تک‌نفره و میز تحریر کنار پنجره در زمستان مونترال",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
