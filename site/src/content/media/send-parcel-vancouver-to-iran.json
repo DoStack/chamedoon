@@ -17,9 +17,14 @@
   "ph-suitcase-1600.webp",
   "ph-suitcase-800.avif",
   "ph-suitcase-800.webp",
-  "photos"
+  "photos",
+  "poster.jpg",
+  "video.mp4",
+  "video.vtt"
  ],
- "durations": {},
+ "durations": {
+  "video": 45
+ },
  "cover": {
   "width": 1600,
   "height": 900
@@ -42,7 +47,10 @@
   "ph-suitcase-1600.webp": "37nw",
   "ph-suitcase-800.avif": "n6g",
   "ph-suitcase-800.webp": "157y",
-  "photos": "0"
+  "photos": "0",
+  "poster.jpg": "4c8o",
+  "video.mp4": "3g21t",
+  "video.vtt": "wm"
  },
  "photos": {
   "hero": {
