@@ -12,6 +12,7 @@ from unfold.admin import ModelAdmin
 from outreach.models import (
     ConversationState,
     OutreachAccount,
+    OutreachAccountEvent,
     OutreachConversation,
     OutreachFunnel,
     OutreachTurn,
@@ -21,6 +22,7 @@ from outreach.models import (
     OutreachState,
     OutreachStatus,
 )
+from outreach.accounts import JOB, SETTING, TRACKED_FIELDS, log_change
 from outreach.queue import approve_messages, hold_messages, release_messages, skip_messages
 
 
@@ -284,13 +286,79 @@ class OutreachSettingsAdmin(ModelAdmin):
         return redirect(reverse("admin:outreach_outreachsettings_change", args=[OutreachSettings.load().pk]))
 
 
+class OutreachAccountForm(forms.ModelForm):
+    """Every changed setting needs a reason: it goes into the account's event log with the admin's name."""
+
+    change_reason = forms.CharField(
+        required=False, max_length=120, label="Why", help_text="Needed when you change a limit, a job or the switch. Goes into the event log with your name."
+    )
+
+    class Meta:
+        model = OutreachAccount
+        fields = "__all__"
+
+    def clean(self):
+        data = super().clean()
+        changed = [name for name in TRACKED_FIELDS if name in self.changed_data]
+        if self.instance.pk and changed and not (data.get("change_reason") or "").strip():
+            raise forms.ValidationError("Write why in the «Why» box: " + ", ".join(changed) + " changed.")
+        return data
+
+
 @admin.register(OutreachAccount)
 class OutreachAccountAdmin(ModelAdmin):
-    list_display = ("name", "enabled", "session_ok", "paused_until", "pause_reason", "hourly_limit", "daily_limit", "min_gap_minutes", "sent_today", "last_sent_at", "last_heartbeat_at", "note")
-    list_editable = ("enabled", "hourly_limit", "daily_limit", "min_gap_minutes")
-    fields = ("name", "enabled", "session_ok", "paused_until", "pause_reason", "hourly_limit", "daily_limit", "min_gap_minutes", "note", "last_sent_at", "next_send_at", "last_heartbeat_at", "telegram_user_id")
-    readonly_fields = ("last_sent_at", "next_send_at", "last_heartbeat_at", "telegram_user_id")
+    form = OutreachAccountForm
+    list_display = (
+        "name",
+        "enabled",
+        "jobs",
+        "session_ok",
+        "paused_until",
+        "pause_reason",
+        "hourly_limit",
+        "daily_limit",
+        "first_daily_cap",
+        "fresh_hours",
+        "flood_hold_next_morning",
+        "sent_today",
+        "last_sent_at",
+        "last_heartbeat_at",
+        "note",
+    )
+    fieldsets = (
+        (None, {"fields": ("name", "enabled", "session_ok", "paused_until", "pause_reason", "note")}),
+        ("Jobs", {"fields": ("job_first_messages", "job_replies", "job_groups")}),
+        (
+            "Limits",
+            {"fields": ("hourly_limit", "daily_limit", "min_gap_minutes", "first_daily_cap", "fresh_hours", "flood_hold_next_morning")},
+        ),
+        ("Why", {"fields": ("change_reason",)}),
+        ("Seen", {"fields": ("last_sent_at", "next_send_at", "last_heartbeat_at", "telegram_user_id", "recent_changes")}),
+    )
+    readonly_fields = ("last_sent_at", "next_send_at", "last_heartbeat_at", "telegram_user_id", "recent_changes")
     actions = ("enable_selected", "disable_selected")
+
+    @admin.display(description="Jobs")
+    def jobs(self, obj: OutreachAccount) -> str:
+        return " ".join(label for flag, label in ((obj.job_first_messages, "first"), (obj.job_replies, "replies"), (obj.job_groups, "groups")) if flag) or "none"
+
+    @admin.display(description="Last 10 changes")
+    def recent_changes(self, obj: OutreachAccount):
+        if not obj.pk:
+            return "-"
+        rows = obj.events.filter(code__in=(SETTING, JOB, "ENABLED", "DISABLED")).order_by("-created_at")[:10]
+        return format_html_join("", "<div>{} {} {}: {}</div>", ((f"{e.created_at:%m-%d %H:%M}", e.code, e.actor or "-", e.detail) for e in rows)) or "-"
+
+    def save_model(self, request, obj, form, change) -> None:
+        before = OutreachAccount.objects.filter(pk=obj.pk).values(*TRACKED_FIELDS).first() if change else None
+        super().save_model(request, obj, form, change)
+        if before is None:
+            return
+        who = getattr(request.user, "username", "") or "admin"
+        why = (form.cleaned_data.get("change_reason") or "").strip()
+        for name in TRACKED_FIELDS:
+            if before[name] != getattr(obj, name):
+                log_change(obj, name, before[name], getattr(obj, name), actor=who, why=why)
 
     @admin.display(description="Attempted in 24 hours")
     def sent_today(self, obj: OutreachAccount) -> int:
@@ -312,10 +380,28 @@ class OutreachAccountAdmin(ModelAdmin):
     def _log_switch(request, queryset, code: str) -> None:
         """Who switched an account on or off, and when: the bulk action wrote no trace (audit 2026-11-12 17:16, monis
         was claimable at 16:35 between two «account_disabled» states)."""
-        from outreach.models import OutreachAccountEvent
-
         who = getattr(request.user, "username", "") or "admin"
-        OutreachAccountEvent.objects.bulk_create([OutreachAccountEvent(account=account, code=code, detail=f"admin action by {who}") for account in queryset])
+        OutreachAccountEvent.objects.bulk_create([OutreachAccountEvent(account=account, code=code, detail=f"admin action by {who}", actor=who) for account in queryset])
+
+
+@admin.register(OutreachAccountEvent)
+class OutreachAccountEventAdmin(ModelAdmin):
+    """The log of what happened to each sending account: Telegram's limits, who changed a setting and why, rule decisions."""
+
+    list_display = ("created_at", "account", "code", "actor", "detail")
+    list_filter = ("account", "code")
+    search_fields = ("detail", "actor")
+    date_hierarchy = "created_at"
+    readonly_fields = ("account", "code", "actor", "detail", "created_at")
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
 
 
 class OutreachTurnInline(admin.TabularInline):

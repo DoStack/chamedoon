@@ -1664,10 +1664,19 @@ def next_reply(account_name: str, now: datetime | None = None) -> dict | None:
     return handed
 
 
+def _replies_off(account_name: str) -> bool:
+    """The account's replies job is switched off (admin): nothing is claimed for it. Enforced here, where work is handed out."""
+    from outreach.models import OutreachAccount
+
+    return OutreachAccount.objects.filter(name=(account_name or "").strip().lstrip("@").lower(), job_replies=False).exists()
+
+
 def _next_reply(account_name: str, now: datetime | None = None) -> dict | None:
     """The next answer this account should send, or None. The model is called here; a model that is down leaves the turn waiting."""
     now = now or timezone.now()
     if not conf.agent_enabled():
+        return None
+    if _replies_off(account_name):
         return None
     OutreachTurn.objects.filter(direction=TurnDirection.OUT, status=TurnStatus.ANSWERING, claimed_at__lt=now - ANSWER_LEASE).update(status=TurnStatus.DONE)
     reopen_waiting(account_name, now)
