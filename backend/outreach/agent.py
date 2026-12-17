@@ -397,7 +397,10 @@ def classify(conversation: OutreachConversation, turn: OutreachTurn, listings: l
         # «کجاست اگهی»: their ad link, nothing else (audit 2026-11-15 13:15, conv 31 T263 got an old answer and a
         # second intro).
         intent = "where_ad"
-    stated = stated_budget(conversation, burst_text(conversation, turn)) if vertical_of(conversation) == "seeker" else None
+    stated = None
+    if vertical_of(conversation) == "seeker":
+        ranged = budget_range(burst_text(conversation, turn))
+        stated = ranged[1] if ranged else stated_budget(conversation, burst_text(conversation, turn))
     if stated and intent not in ("stop", "remove", "rented"):
         # «جابسنتر ... ۱۰۶۰ میده» is their budget: it is saved and never asked again (audit 2026-11-12 15:20, conv 35).
         intent = "budget"
@@ -501,6 +504,21 @@ JOBCENTER_BUDGET = re.compile(
     re.IGNORECASE,
 )
 MONEY_BUDGET = re.compile(r"(?:تا|حداکثر|بودجه(?:م|‌ام)?|max)\s*" + _BUDGET_NUMBER + r"|" + _BUDGET_NUMBER + r"\s*(?:یورو|€|eur|euro|دلار|\$|cad)", re.IGNORECASE)
+
+
+# «۴۰۰ تا ۶۰۰», «500 -650», «بین ۴۰۰ و ۶۰۰»: a range the seeker can pay. The top is the budget (chat 184, 2026-12-13:
+# «بین ۴۰۰ تا ۶۰۰» was read as 400 and answered «زیر ۴۰۰ ندارم»).
+BUDGET_RANGE = re.compile(r"(?<![\d.,])(\d{3,5})\s*(?:€|یورو|eur|دلار|\$)?\s*(?:تا|الی|to|[-–—~])\s*(\d{3,5})(?![\d.,]\d)|بین\s*(\d{3,5})\s*(?:€|یورو|eur|دلار|\$)?\s*و\s*(\d{3,5})(?![\d.,]\d)", re.IGNORECASE)
+
+
+def budget_range(text: str) -> tuple[int, int] | None:
+    """(low, high) of a money range written in the text, else None. Both ends must read as a monthly rent."""
+    normal = (text or "").translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+    for found in BUDGET_RANGE.finditer(normal):
+        low, high = (int(value) for value in (found.group(1), found.group(2)) if value) if found.group(1) else (int(found.group(3)), int(found.group(4)))
+        if 100 <= low < high <= 20000:
+            return low, high
+    return None
 
 
 def stated_budget(conversation: OutreachConversation, text: str) -> int | None:
@@ -1561,6 +1579,76 @@ def _greet_back(conversation: OutreachConversation, handed: dict | None) -> dict
     return {**handed, "text": text}
 
 
+HUMAN_STALE = timedelta(hours=2)
+RETRY_WINDOW = timedelta(hours=72)
+
+
+def reopen_waiting(account_name: str, now: datetime) -> int:
+    """Nobody waits for ever (chats 203 and 199, 2026-12-17). Two cases come back to the agent:
+
+    - a person asked to be answered in a chat in state `human`, nobody wrote for HUMAN_STALE: the agent takes the chat
+      back and answers;
+    - a question the agent held back as «uncovered» (the old rule: silence) and nobody answered since: it is answered
+      once more, now by the honest short line.
+    Returns how many turns were put back."""
+    name = (account_name or "").lower()
+    put_back = 0
+    waiting = (
+        OutreachTurn.objects.filter(
+            direction=TurnDirection.IN,
+            status=TurnStatus.PENDING,
+            created_at__lte=now - HUMAN_STALE,
+            conversation__account__name=name,
+            conversation__state=ConversationState.HUMAN,
+        )
+        .select_related("conversation")
+        .order_by("created_at")[:20]
+    )
+    for turn in waiting:
+        conversation = turn.conversation
+        if conversation.turns.filter(direction=TurnDirection.OUT, created_at__gt=turn.created_at).exclude(status=TurnStatus.ANSWERING).exclude(action=INLINE_CARD_ACTION).exists():
+            continue  # somebody did write after it
+        conversation.state = ConversationState.OPEN
+        conversation.save(update_fields=["state", "updated_at"])
+        OutreachTurn.objects.filter(pk=turn.pk).update(reply_due_at=now)
+        transcript(f"🤖 #c{conversation.pk}: ۲ ساعت کسی جواب نداد؛ ایجنت چت رو پس گرفت و جواب می‌ده.")
+        put_back += 1
+    held = (
+        OutreachTurn.objects.filter(
+            direction=TurnDirection.IN,
+            status=TurnStatus.DONE,
+            created_at__gte=now - RETRY_WINDOW,
+            conversation__account__name=name,
+            conversation__state__in=[ConversationState.OPEN, ConversationState.HUMAN],
+            action_detail__blocked="uncovered_question",
+        )
+        .select_related("conversation")
+        .order_by("-created_at")
+    )
+    seen: set[int] = set()
+    for turn in held[:50]:
+        conversation = turn.conversation
+        if conversation.pk in seen:
+            continue
+        seen.add(conversation.pk)
+        if (turn.action_detail or {}).get("retried"):
+            continue
+        if conversation.turns.filter(direction=TurnDirection.IN, created_at__gt=turn.created_at).exists():
+            continue  # a newer message of theirs carries the chat
+        if conversation.turns.filter(direction=TurnDirection.OUT, created_at__gt=turn.created_at).exclude(status=TurnStatus.ANSWERING).exclude(action=INLINE_CARD_ACTION).exists():
+            continue  # answered since
+        if conversation.state == ConversationState.HUMAN:
+            if conversation.turns.filter(direction=TurnDirection.OUT, action__in=["by_person", "operator"], created_at__gt=now - HUMAN_STALE).exists():
+                continue  # a person is in the chat
+            conversation.state = ConversationState.OPEN
+            conversation.save(update_fields=["state", "updated_at"])
+        detail = {key: value for key, value in (turn.action_detail or {}).items() if key not in ("blocked", "question", "guard")}
+        OutreachTurn.objects.filter(pk=turn.pk).update(status=TurnStatus.PENDING, action="", action_detail={**detail, "retried": True}, reply_due_at=now)
+        transcript(f"🤖 #c{conversation.pk}: سؤال بی‌جواب مونده بود؛ دوباره جواب داده می‌شه.")
+        put_back += 1
+    return put_back
+
+
 def next_reply(account_name: str, now: datetime | None = None) -> dict | None:
     handed = _next_reply(account_name, now)
     if handed and handed.get("turn_id"):
@@ -1576,6 +1664,7 @@ def _next_reply(account_name: str, now: datetime | None = None) -> dict | None:
     if not conf.agent_enabled():
         return None
     OutreachTurn.objects.filter(direction=TurnDirection.OUT, status=TurnStatus.ANSWERING, claimed_at__lt=now - ANSWER_LEASE).update(status=TurnStatus.DONE)
+    reopen_waiting(account_name, now)
     with transaction.atomic():
         # A text Mohammad asked for (queue_operator_reply) goes first, as written.
         written = (
@@ -2054,8 +2143,11 @@ def group_command(chat_id: int, from_id: int, text: str) -> str | None:
 # ---------------------------------------------------------------- a person answered from the account
 
 
-def record_outbound(account_name: str, telegram_id: int, message_id: int, text: str, now: datetime | None = None, *, sent_at: str = "") -> OutreachTurn | None:
-    """A message this account sent by hand (Mohammad on his phone). Stored, shown, and it silences the agent for what came before."""
+def record_outbound(account_name: str, telegram_id: int, message_id: int, text: str, now: datetime | None = None, *, sent_at: str = "", via_bot: bool = False) -> OutreachTurn | None:
+    """A message this account sent by hand (Mohammad on his phone). Stored, shown, and it silences the agent for what came before.
+
+    A message sent through the housing bot's inline mode (our glass-button card) is ours, never a person's: it is stored
+    as `inline_card`, so it does not hand the chat to a human (chat 203, 2026-12-16)."""
     now = now or timezone.now()
     conversation = OutreachConversation.objects.filter(telegram_user_id=telegram_id, account__name=(account_name or "").lower()).first()
     if conversation is None or not (text or "").strip():
@@ -2066,7 +2158,10 @@ def record_outbound(account_name: str, telegram_id: int, message_id: int, text: 
         return None  # a first message or follow-up the worker itself sent
     if conversation.turns.filter(direction=TurnDirection.OUT, status=TurnStatus.ANSWERING, text=text.strip()).exists():
         return None  # the agent's own reply, before its result came back
-    turn = OutreachTurn.objects.create(conversation=conversation, direction=TurnDirection.OUT, text=text[:4000], telegram_message_id=message_id, action="by_person")
+    ours = via_bot or _is_inline_card_message(conversation, message_id)
+    turn = OutreachTurn.objects.create(
+        conversation=conversation, direction=TurnDirection.OUT, text=text[:4000], telegram_message_id=message_id, action=INLINE_CARD_ACTION if ours else "by_person"
+    )
     try:
         # A message read back late (after a restart) keeps the time Telegram sent it, so the chat reads in order.
         at = datetime.fromisoformat(sent_at) if sent_at else now
@@ -2074,7 +2169,8 @@ def record_outbound(account_name: str, telegram_id: int, message_id: int, text: 
         at = now
     if at < now:
         OutreachTurn.objects.filter(pk=turn.pk).update(created_at=at)
-    conversation.turns.filter(direction=TurnDirection.IN, status=TurnStatus.PENDING, created_at__lt=at).update(status=TurnStatus.DONE, action="answered_by_person")
+    if not ours:
+        conversation.turns.filter(direction=TurnDirection.IN, status=TurnStatus.PENDING, created_at__lt=at).update(status=TurnStatus.DONE, action="answered_by_person")
     if conversation.last_outbound_at and conversation.last_outbound_at > at:
         return turn
     conversation.last_outbound_at = at
@@ -2083,13 +2179,21 @@ def record_outbound(account_name: str, telegram_id: int, message_id: int, text: 
 
 
 HAND_WRITTEN_SETTLE = timedelta(minutes=2)
+INLINE_CARD_ACTION = "inline_card"
+
+
+def _is_inline_card_message(conversation: OutreachConversation, message_id: int) -> bool:
+    """The Telegram message id is one of our own inline cards (its result may reach us after the outgoing event)."""
+    return conversation.inline_cards.filter(telegram_message_id=message_id).exists()
 
 
 def human_last(conversation: OutreachConversation) -> bool:
     """Our newest line in the chat is one a person typed: the admin is in the chat now. After the agent took over,
     older hand-written lines no longer hand the chat back."""
-    last = conversation.turns.filter(direction=TurnDirection.OUT).order_by("-created_at", "-pk").values_list("action", flat=True).first()
-    return last == "by_person"
+    last = conversation.turns.filter(direction=TurnDirection.OUT).order_by("-created_at", "-pk").values_list("action", "telegram_message_id").first()
+    if last is None or last[0] != "by_person":
+        return False
+    return not (last[1] and _is_inline_card_message(conversation, last[1]))
 
 
 def hand_written(conversation: OutreachConversation, now: datetime) -> bool:
@@ -2107,6 +2211,8 @@ def hand_written(conversation: OutreachConversation, now: datetime) -> bool:
         if conversation.turns.filter(direction=TurnDirection.OUT, telegram_message_id=mid).exclude(pk=line.pk).exists():
             continue
         if OutreachMessage.objects.filter(recipient_telegram_id=conversation.telegram_user_id, telegram_message_id=mid).exists():
+            continue
+        if _is_inline_card_message(conversation, mid):
             continue
         return True
     return False

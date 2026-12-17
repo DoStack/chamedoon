@@ -107,6 +107,19 @@ PERMISSION_ANSWER = (
     "اگه نخواید تو چمدون باشه، همین‌جا بگید همین الان برش می‌دارم."
 )
 HOW_CONTACT_ANSWER = "هر کی آگهی‌تون رو تو چمدون ببینه، با یه دکمه مستقیم به تلگرام خودتون پیام می‌ده؛ ما وسط نیستیم."
+SEEKER_CONTACT_ANSWER = "تو هر آگهی یه دکمه هست که مستقیم به تلگرام صاحب آگهی می‌برتتون و همونجا باهاش حرف می‌زنید؛ ما وسط نیستیم."
+START_ASK = re.compile(r"(?:استارت|start|اشتارت)[^\n؟?]{0,25}(?:نکنم|نزنم|نکردم|نکنیم|نشه|نمی[‌ ]?شه|نمیشه|لازمه|لازم)|(?:نکنم|نزنم)[^\n؟?]{0,15}(?:استارت|start)", re.IGNORECASE)
+START_ANSWER = "برای دیدن آگهی‌ها لازم نیست؛ از لینک بالا خودش تو تلگرام باز می‌شه. ربات رو فقط برای این start می‌کنید که آگهی‌های تازه رو همونجا برای شما بفرسته."
+SEEKER_PHOTO_ANSWER = "عکس رسید، ممنون. آگهی‌ای از شما تو چمدون نداریم که عکس رو بهش اضافه کنم؛ اگه منظور خاصی داشتید همین‌جا بنویسید."
+# A question nobody wrote an answer for: say so honestly and say what we can do; never silence, never a guess, and never
+# «به تیم می‌دم» (guard.DEFERRAL).
+UNKNOWN_SEEKER = (
+    "این رو دقیق نمی‌دونم و حدس هم نمی‌زنم. چیزی که از ما برمی‌آد اینه که آگهی‌های تازه‌ی شهر رو جمع کنیم و با بودجه‌تون بفرستیم."
+)
+UNKNOWN_POSTER = (
+    "این رو دقیق نمی‌دونم و حدس هم نمی‌زنم. چیزی که از ما برمی‌آد اینه که آگهی‌تون تو چمدون دیده بشه و هر کی خواست مستقیم به خودتون پیام بده."
+)
+UNKNOWN_AGAIN = "این یکی رو هم دقیق نمی‌دونم و حدس نمی‌زنم."
 FEE_ANSWER = "نه، کاملاً رایگانه."
 CALL_ANSWER = "تماس تلفنی نداریم، ولی هر سؤالی دارید همین‌جا بپرسید، همین الان جواب می‌دم."
 VIDEO_ANSWER = "ویدیو هم عالیه، همین‌جا بفرستید، خودم اضافه‌ش می‌کنم."
@@ -221,6 +234,9 @@ def chat_budget(chat: Chat) -> Decimal | None:
     """A budget they already wrote in this chat («نهایت ۸۰۰», «تا ۷۰۰ یورو»): never asked again (rule 9)."""
     texts = chat.conversation.turns.filter(direction=TurnDirection.IN).order_by("-created_at").values_list("text", flat=True)
     for text in [chat.burst, *texts]:
+        ranged = agent.budget_range(text or "")
+        if ranged:
+            return Decimal(ranged[1])
         found = CHAT_BUDGET.search((text or "").translate(FA_DIGITS))
         if found:
             value = Decimal(found.group(1) or found.group(2))
@@ -467,6 +483,10 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
         own = chat.own
         add = f"اینم آگهی‌تون: {ad_link(chat)}" if own is not None and not agent.gave_ad(chat.texts, own) and not chat.no_links() else ""
         return join(HOW_CONTACT_ANSWER, add), "how_contact", {"u": "U2"}
+    if chat.seeker and HOW_CONTACT.search(burst):
+        return SEEKER_CONTACT_ANSWER, "how_contact", {"u": "U2"}
+    if START_ASK.search(burst):
+        return START_ANSWER, "start_ask", {"u": "U21"}
     if not chat.seeker and STATS.search(burst) and chat.own is not None:
         return stats_answer(chat)
     if CANT_SEE.search(burst):
@@ -539,12 +559,20 @@ def compose(chat: Chat) -> tuple[str, str, dict]:
     if intent == "hello" or (intent == "other" and agent.GREETING_IN.search(burst) and not agent.asks(burst)):
         return greeting_answer(chat)
     if agent.asks(burst):
-        # A question v2 has no answer for: held for a person, never a generic line (a question never gets silence).
-        return "", "uncovered", {"blocked": "uncovered_question", "question": burst[:200]}
+        # A question v2 has no answer for: an honest short line and what we can do, and the team hears of it. A question
+        # never gets silence (chats 199 and 203 waited a day).
+        return unknown_answer(chat), "unknown_question", {"u": "U20", "question": burst[:200]}
     cta = next_cta(chat)
     if cta:
         return cta, "cta", {}
     return agent.act(conversation, decision, chat.now)
+
+
+def unknown_answer(chat: Chat) -> str:
+    """The honest line for a question we hold no answer for; a second one in the chat is shorter and different."""
+    first = UNKNOWN_SEEKER if chat.seeker else UNKNOWN_POSTER
+    key = re.sub(r"\s+", "", first)
+    return UNKNOWN_AGAIN if any(key in re.sub(r"\s+", "", text or "") for text in chat.texts) else first
 
 
 def cant_see_answer(chat: Chat) -> tuple[str, str, dict] | None:
@@ -918,6 +946,11 @@ def budget_answer(chat: Chat) -> tuple[str, str, dict]:
 
 
 def media_answer(chat: Chat) -> tuple[str, str, dict]:
+    if chat.seeker and chat.own is None:
+        # A photo or a screenshot from someone who looks for a home is not a photo for an ad of theirs: we have none
+        # (chats 202 and 117 were told «اضافه‌ش می‌کنم»). The photo is kept for the team to look at.
+        agent.transcript(f"📷 #c{chat.conversation.pk} عکس از جوینده‌ی خونه؛ به آگهی اضافه نشد.")
+        return SEEKER_PHOTO_ANSWER, "media_ack", {"seeker_photo": True}
     reply, action, detail = agent._photo_reply(chat.conversation, chat.turn)
     if action == "add_photo" and chat.own is not None:
         what = "عکس‌ها" if agent.media_ack(chat.conversation, chat.turn).startswith(("عکس‌ها", "این عکس‌ها")) else "عکس"
@@ -973,9 +1006,8 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
     turn.action_detail = {"intent": decision.intent, "v2": True, **detail}
     turn.save(update_fields=["status", "action", "action_detail"])
     conversation.save()
-    if action == "uncovered":
-        tell_mohammad(f"⚠️ #c{conversation.pk}: سؤال «{chat.burst[:80]}» جواب آماده نداره؛ جواب دستی لازمه.")
-        return None
+    if action == "unknown_question":
+        tell_mohammad(f"FYI #c{conversation.pk}: سؤال «{chat.burst[:80]}» جواب آماده نداشت؛ جواب صادقانه‌ی کوتاه رفت. اگه جواب دقیق داری بنویس.")
     text = (text or "").strip()
     if not text:
         # R8: nothing is sent rather than an empty text.
@@ -991,7 +1023,7 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
     if not text and (action in {"set_alert", "area"} or agent.asks(chat.burst)):
         # Their correction or question has an answer we already sent: confirm what changed in new words, or hand it to
         # a person now; never a silent chat (rule 100, conv 111 T684 waited 55 min).
-        text = unsaid(chat, confirm_line(chat)) if action in {"set_alert", "area"} else ""
+        text = unsaid(chat, confirm_line(chat)) if action in {"set_alert", "area"} else unsaid(chat, UNKNOWN_AGAIN)
         if not text:
             OutreachTurn.objects.filter(pk=turn.pk).update(action_detail={**turn.action_detail, "blocked": "uncovered_question", "said": said_before[:200]})
             tell_mohammad(f"⚠️ #c{conversation.pk}: جواب «{chat.burst[:80]}» قبلاً رفته بود و تکراری نرفت؛ جواب دستی لازمه.")

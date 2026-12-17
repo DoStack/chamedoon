@@ -322,7 +322,7 @@ async def catch_up(client: TelegramClient, name: str) -> None:
         for message in reversed(history):
             if message.out:
                 if message.raw_text:
-                    await call(api_client.outbound, account=name, telegram_user_id=int(telegram_id), message_id=message.id, text=message.raw_text, sent_at=message.date.isoformat() if message.date else "")
+                    await call(api_client.outbound, account=name, telegram_user_id=int(telegram_id), message_id=message.id, text=message.raw_text, sent_at=message.date.isoformat() if message.date else "", via_bot=bool(getattr(message, "via_bot_id", None)))
             else:
                 await record_incoming(client, name, int(telegram_id), "", message)
 
@@ -334,7 +334,7 @@ def watch_chats(client: TelegramClient, name: str, wake: asyncio.Event) -> None:
         if not event.raw_text:
             return
         try:
-            await call(api_client.outbound, account=name, telegram_user_id=event.chat_id, message_id=event.id, text=event.raw_text, sent_at=event.date.isoformat() if event.date else "")
+            await call(api_client.outbound, account=name, telegram_user_id=event.chat_id, message_id=event.id, text=event.raw_text, sent_at=event.date.isoformat() if event.date else "", via_bot=bool(getattr(event.message, "via_bot_id", None)))
         except api_client.OutreachApiError:
             logger.exception("Could not record a message sent by hand from %s", name)
 

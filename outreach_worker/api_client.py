@@ -42,11 +42,11 @@ def inbound(*, account: str, telegram_user_id: int, username: str, message_id: i
     )
 
 
-def outbound(*, account: str, telegram_user_id: int, message_id: int, text: str, sent_at: str = "") -> dict:
+def outbound(*, account: str, telegram_user_id: int, message_id: int, text: str, sent_at: str = "", via_bot: bool = False) -> dict:
     return _request(
         "POST",
         "/api/outreach/outbound/",
-        {"account": account, "telegram_user_id": telegram_user_id, "message_id": message_id, "text": text, "sent_at": sent_at},
+        {"account": account, "telegram_user_id": telegram_user_id, "message_id": message_id, "text": text, "sent_at": sent_at, "via_bot": via_bot},
     )
 
 
