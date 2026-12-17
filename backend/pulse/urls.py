@@ -1,6 +1,6 @@
 from django.urls import path
 
-from pulse import views
+from pulse import agent_page, views
 
 app_name = "pulse"
 urlpatterns = [
@@ -15,6 +15,8 @@ urlpatterns = [
     path("admin/pulse/courier/", views.courier, name="courier"),
     path("admin/pulse/web/", views.web, name="web"),
     path("admin/pulse/outreach/", views.outreach, name="outreach"),
+    path("admin/pulse/outreach/agent/", agent_page.agent, name="outreach_agent"),
+    path("admin/pulse/outreach/chat/<int:conversation_id>/", agent_page.chat, name="outreach_chat"),
     path("admin/pulse/promo/", views.promo, name="promo"),
     path("admin/pulse/pipeline/", views.pipeline, name="pipeline"),
     path("admin/pulse/posts/", views.posts, name="posts"),

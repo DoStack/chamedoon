@@ -19,8 +19,8 @@ from pulse import people, posthog, telegram
 from pulse.db import SYNTHETIC_TG, one, rows, value
 
 TZ = ZoneInfo("America/Toronto")
-RANGES = {"1": 1, "7": 7, "30": 30, "90": 90, "all": 3650}
-RANGE_LABELS = {"1": "24h", "7": "7d", "30": "30d", "90": "90d", "all": "All"}
+RANGES = {"1": 1, "7": 7, "14": 14, "30": 30, "90": 90, "all": 3650}
+RANGE_LABELS = {"1": "24h", "7": "7d", "14": "14d", "30": "30d", "90": "90d", "all": "All"}
 FIRST_KINDS = ("C1", "C2", "C3", "S1", "S1B", "S2", "P1", "P1Q", "P6", "G1")
 PAGE_SIZE = 50
 
