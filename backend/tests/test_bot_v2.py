@@ -51,7 +51,7 @@ def turn_on(**extra) -> HomeSettings:
 
 def city(name: str = "Toronto", country: str = "CA", aliases: str = "North York, Richmond Hill, Scarborough") -> HomeChannel:
     row, _ = HomeChannel.objects.update_or_create(
-        country=country, city=name, defaults={"username": f"chamedoon_home_{name.lower()}", "aliases": aliases, "enabled": True, "title": f"چمدون خانه · {name}"}
+        country=country, city=name, defaults={"username": f"chamedoon_home_{name.lower()}", "aliases": aliases, "enabled": True, "title": f"چمدونِ خانه · {name}"}
     )
     return row
 
@@ -206,7 +206,7 @@ class StartAndCity(BotCase):
 
     def test_a_channel_deep_link_opens_the_alert_setup(self) -> None:
         self.say("/start alert_home_ca_toronto")
-        self.assertIn("من ربات <b>چمدون خانه</b> هستم", self.texts()[-2])
+        self.assertIn("<b>چمدونِ خانه</b> آگهی‌های خانه‌ی گروه‌های فارسی شهر شما را یک‌جا نشان می‌دهد", self.texts()[-2])
         self.assertIn("<b>۱ از ۳</b>", self.texts()[-1])
 
     def test_a_malformed_deep_link_falls_back_to_the_normal_start(self) -> None:

@@ -11,7 +11,7 @@ MENU_TEXT = "آگهی‌های خونه"
 # «What can this bot do?», shown before /start (setMyDescription, at most 512 characters). Its picture (640×360,
 # docs/bot/description-640x360.jpg) has no Bot API method: BotFather → Edit Bot → Edit Description Picture.
 DESCRIPTION = (
-    "🏠 چمدون خونه\n"
+    "🏠 چمدونِ خونه\n"
     "همه‌ی آگهی‌های اجاره‌ی خونه و اتاقِ گروه‌های فارسی تورنتو، مونترال، ونکوور، برلین، هامبورگ و کلن، یه‌جا و مرتب. مجانی.\n\n"
     "🔎 بگید دنبال چی هستید؛ با چند تا دکمه آگهی‌ها جلوتونه\n"
     "🔔 آگهی تازه که اومد، همون لحظه همین‌جا خبرتون می‌کنیم\n"

@@ -127,7 +127,7 @@ def detail_keyboard(listing: HomeListing) -> list[list[dict]]:
         )
         if not freshness.is_app_listing(listing):
             rows.append([{"text": "👍 هنوز موجوده", "callback_data": f"hx:s:{listing.pk}"}])
-    rows.append([{"text": "🏠 جزئیات و عکس‌ها در چمدون خانه", "url": conf.mini_app_link(listing.pk)}])
+    rows.append([{"text": "🏠 جزئیات و عکس‌ها در چمدونِ خانه", "url": conf.mini_app_link(listing.pk)}])
     return rows
 
 
@@ -167,7 +167,7 @@ def contact_text(listing: HomeListing, telegram_id: int) -> tuple[str, list]:
     if link:
         lines.append(f'↗ <a href="{esc(link)}">پست اصلی</a>')
     if not contact and not link:
-        lines.append("راه تماسی در آگهی نیست. جزئیات را در چمدون خانه ببینید.")
+        lines.append("راه تماسی در آگهی نیست. جزئیات را در چمدونِ خانه ببینید.")
     keyboard = []
     if handle:
         keyboard.append([{"text": "💬 پیام به آگهی‌دهنده", "url": f"https://t.me/{handle}"}])

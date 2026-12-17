@@ -53,7 +53,7 @@ _DIGITS = re.compile(r"\d+")
 # «What can this bot do?» (setMyDescription, at most 512 characters) and the profile line (at most 120). Its picture,
 # docs/bot/courier-description-640x360.jpg, is set in BotFather (no Bot API method). See `manage.py courier_bot_door`.
 DESCRIPTION = (
-    "✈️ چمدون باربری\n"
+    "✈️ چمدونِ باربری\n"
     "مسافرها و فرستنده‌های بسته بین ایران، کانادا و آلمان رو به هم وصل می‌کنیم. مجانی، بدون کمیسیون.\n\n"
     "📦 بسته دارید؟ مسیر و زمان رو بگید؛ مسافرهای همون مسیر رو می‌بینید\n"
     "🧳 مسافرید و جا دارید؟ سفرتون رو ثبت کنید؛ بسته‌ها میان سراغتون\n"

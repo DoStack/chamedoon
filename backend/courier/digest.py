@@ -200,7 +200,7 @@ def build(scope_key: str, *, now: datetime | None = None) -> dict | None:
         "scope": scope.key,
         "kind": "board" if scope.country else "tiles",
         "country": scope.country.lower(),
-        "title": f"باربری {names.country(scope.country)}" if scope.country else "چمدون باربری",
+        "title": f"باربری {names.country(scope.country)}" if scope.country else "چمدونِ باربری",
         "day": {"main": gregorian(today), "sub": jalali(today)},
         "total": len(items),
         "total_fa": fa(len(items)),

@@ -265,7 +265,7 @@ class NonListingPosts(TestCase):
 
     def test_the_pinned_post_lists_the_bands_of_the_country(self) -> None:
         canada, germany = plain(channel_format.pinned_text(toronto())), plain(channel_format.pinned_text(berlin()))
-        self.assertIn("📌 <b>چمدون خانه · تورنتو</b>", canada)
+        self.assertIn("📌 <b>چمدونِ خانه · تورنتو</b>", canada)
         self.assertIn("#زیر_۸۰۰ #زیر_۱۰۰۰ #زیر_۱۵۰۰ #زیر_۲۰۰۰ #زیر_۳۰۰۰ #بالای_۳۰۰۰", canada)
         self.assertIn("گرم یا سرد همیشه نوشته می‌شود", germany)
         self.assertIn("#زیر_۵۰۰ #زیر_۷۰۰ #زیر_۹۰۰ #زیر_۱۲۰۰ #بالای_۱۲۰۰", germany)

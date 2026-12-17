@@ -275,7 +275,7 @@ def closed_text(listing: HomeListing) -> str:
 
 
 def _title(channel: HomeChannel) -> str:
-    return f"چمدون خانه · {city_fa(channel.city)}" if channel.city else "چمدون خانه"
+    return f"چمدونِ خانه · {city_fa(channel.city)}" if channel.city else "چمدونِ خانه"
 
 
 def _currency(channel: HomeChannel) -> str:

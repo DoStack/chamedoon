@@ -144,7 +144,7 @@ class StartAndStepsTests(CourierCase):
     def test_start_is_one_welcome_with_inline_buttons_and_no_persistent_keyboard(self) -> None:
         actions = flow.handle_update(message("/start"))
         (hello,) = screens(actions)
-        self.assertIn("چمدون باربری", hello["text"])
+        self.assertIn("چمدونِ باربری", hello["text"])
         self.assertIn("رایگان، بدون کمیسیون", hello["text"])
         self.assertIn("بسته دارید یا مسافرید؟", hello["text"])
         self.assertNotIn("keyboard", hello["reply_markup"])
