@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.db import models
+from django.utils import timezone
 
 
 class OutreachStatus(models.TextChoices):
@@ -299,6 +300,19 @@ class OutreachSettings(models.Model):
         db_default=50,
         help_text="Percent of new conversations that get the card (the rest get the plain link). Decided once per conversation.",
     )
+    # Group agent (autopilot brief, 2026-12-17). db_default: code deployed before these columns keeps inserting rows.
+    groups_enabled = models.BooleanField(
+        default=True,
+        db_default=True,
+        help_text="Group agent master switch. Off: no group search, read, join or post from any account.",
+    )
+    groups_paused_until = models.DateTimeField(
+        null=True, blank=True, help_text="Set by the rule «3 deleted posts in 7 days»: no group posting until then. Then one trial post restarts it."
+    )
+    groups_restart_at = models.DateTimeField(
+        null=True, blank=True, help_text="When the last pause ended: until one post made after it survives 24 hours, only one trial post is allowed."
+    )
+    groups_search_at = models.DateTimeField(null=True, blank=True, help_text="Last daily search for new groups.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -501,6 +515,123 @@ class OutreachTurn(models.Model):
 
     def __str__(self) -> str:
         return f"{self.conversation_id} {self.direction} {self.text[:40]}"
+
+
+class GroupState(models.TextChoices):
+    FOUND = "found", "Found"
+    CHECKING = "checking", "Checking"
+    JOINED = "joined", "Joined"
+    TRIAL = "trial", "Trial post"
+    ACTIVE = "active", "Active"
+    RESTING = "resting", "Resting"
+    ASKED_ADMIN = "asked_admin", "Asked the admin"
+    DROPPED = "dropped", "Dropped"
+
+
+class OutreachGroup(models.Model):
+    """An outside Telegram group the group agent looks at. Every state change is an OutreachGroupEvent with its reason."""
+
+    username = models.CharField(max_length=64, blank=True, db_index=True, help_text="Public username without @.")
+    tg_id = models.BigIntegerField(null=True, blank=True, unique=True)
+    title = models.CharField(max_length=200, blank=True)
+    city = models.CharField(max_length=64, blank=True, help_text="Which of our cities it belongs to, e.g. Toronto.")
+    members = models.PositiveIntegerField(default=0)
+    about = models.TextField(blank=True, help_text="Description, pinned message and rules as the agent read them.")
+    verdict = models.TextField(blank=True, help_text="What the agent understood from them (kind of group, may we post).")
+    score = models.PositiveSmallIntegerField(default=0)
+    state = models.CharField(max_length=16, choices=GroupState.choices, default=GroupState.FOUND, db_index=True)
+    reason = models.CharField(max_length=300, blank=True, help_text="Why it is in this state, in words.")
+    found_via = models.CharField(max_length=80, blank=True)
+    account = models.ForeignKey(OutreachAccount, null=True, blank=True, on_delete=models.SET_NULL, related_name="groups")
+    joined_at = models.DateTimeField(null=True, blank=True)
+    last_post_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    variant = models.PositiveSmallIntegerField(default=1, help_text="Text version. Changed once when posts get no opens.")
+    variant_changed = models.BooleanField(default=False)
+    conditions = models.TextField(blank=True, help_text="What the group's admin allowed, in the admin's words.")
+    admin_username = models.CharField(max_length=64, blank=True)
+    admin_user_id = models.BigIntegerField(null=True, blank=True)
+    asked_admin_at = models.DateTimeField(null=True, blank=True)
+    stopped = models.BooleanField(default=False, help_text="A person stopped this group. The agent does nothing here until it is allowed again.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    state_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-score", "-created_at"]
+        verbose_name = "outreach group"
+
+    def __str__(self) -> str:
+        return self.title or self.username or str(self.pk)
+
+
+class OutreachGroupEvent(models.Model):
+    """One decision about a group: from where to where, why, and what the agent saw when it decided."""
+
+    group = models.ForeignKey(OutreachGroup, on_delete=models.CASCADE, related_name="events")
+    from_state = models.CharField(max_length=16, blank=True)
+    to_state = models.CharField(max_length=16, blank=True)
+    reason = models.CharField(max_length=300)
+    seen = models.TextField(blank=True)
+    actor = models.CharField(max_length=64, blank=True, help_text="`rule:<name>` or an admin's username.")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.group_id} {self.from_state}>{self.to_state}"
+
+
+class GroupActionKind(models.TextChoices):
+    SEARCH = "search", "Search"
+    READ = "read", "Read"
+    SCAN = "scan", "Look for questions"
+    JOIN = "join", "Join"
+    REPLY = "reply", "Reply"
+    POST = "post", "Post"
+    ASK_ADMIN = "ask_admin", "Ask admin"
+    ADMIN_CHECK = "admin_check", "Read admin answer"
+    CHECK = "check", "Check post"
+
+
+class GroupActionStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    CLAIMED = "claimed", "Handed to the worker"
+    DONE = "done", "Done"
+    FAILED = "failed", "Failed"
+    CANCELLED = "cancelled", "Cancelled"
+
+
+class OutreachGroupAction(models.Model):
+    """One thing the worker is asked to do in or about a group, and what came of it."""
+
+    group = models.ForeignKey(OutreachGroup, null=True, blank=True, on_delete=models.CASCADE, related_name="actions")
+    account = models.ForeignKey(OutreachAccount, on_delete=models.CASCADE, related_name="group_actions")
+    kind = models.CharField(max_length=12, choices=GroupActionKind.choices, db_index=True)
+    status = models.CharField(max_length=10, choices=GroupActionStatus.choices, default=GroupActionStatus.PENDING, db_index=True)
+    text = models.TextField(blank=True)
+    start_param = models.CharField(max_length=64, blank=True, db_index=True, help_text="The Mini App link of this one post: its opens are counted by it.")
+    post_kind = models.CharField(max_length=8, blank=True, help_text="reply (answers a question) or share (one home post).")
+    target_user_id = models.BigIntegerField(null=True, blank=True, help_text="The person a reply answers: one reply per person.")
+    reply_to_id = models.BigIntegerField(null=True, blank=True)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="checks")
+    stage = models.PositiveSmallIntegerField(default=0, help_text="For a check: 1 = 10 minutes, 2 = 24 hours, 3 = 48 hours.")
+    due_at = models.DateTimeField(default=timezone.now, db_index=True)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    tg_message_id = models.BigIntegerField(null=True, blank=True)
+    alive = models.BooleanField(null=True, blank=True, help_text="For a check: the message was still there.")
+    opens = models.PositiveIntegerField(default=0, help_text="Mini App opens by this post's own link when the check ran.")
+    error = models.CharField(max_length=200, blank=True)
+    seen = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["account", "kind", "status", "due_at"], name="outreach_gact_claim_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.status} {self.group_id}"
 
 
 class OutreachFunnel(OutreachMessage):

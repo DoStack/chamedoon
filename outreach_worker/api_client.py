@@ -129,3 +129,12 @@ def _request(method: str, path: str, payload: dict | None = None, *, timeout: in
         raise OutreachApiError(detail or f"Backend {exc.code} for {path}") from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
         raise OutreachApiError(f"Backend unavailable for {path}: {exc}") from exc
+
+
+def group_next(account: str) -> dict:
+    """Next task of the group agent for this account (the backend plans and checks every limit)."""
+    return _request("POST", "/api/outreach/group/next/", {"account": account})
+
+
+def group_result(task_id: int, *, ok: bool, data: dict | None = None, error: str = "") -> dict:
+    return _request("POST", f"/api/outreach/group/{task_id}/result/", {"ok": ok, "data": data or {}, "error": error})

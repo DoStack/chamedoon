@@ -17,6 +17,7 @@ from api.cron_views import (
 )
 from api.explore_views import ExploreViewSet
 from api.match_views import MatchViewSet
+from api.outreach_group_views import outreach_group_next, outreach_group_result
 from api.outreach_inline_views import outreach_inline_next, outreach_inline_result
 from api.outreach_views import (
     outreach_build,
@@ -84,6 +85,8 @@ urlpatterns = [
     path("outreach/outbound/", outreach_outbound, name="outreach-outbound"),
     path("outreach/chats/", outreach_chats, name="outreach-chats"),
     path("outreach/agent/next/", outreach_agent_next, name="outreach-agent-next"),
+    path("outreach/group/next/", outreach_group_next, name="outreach-group-next"),
+    path("outreach/group/<int:pk>/result/", outreach_group_result, name="outreach-group-result"),
     path("outreach/inline/next/", outreach_inline_next, name="outreach-inline-next"),
     path("outreach/inline/<int:pk>/result/", outreach_inline_result, name="outreach-inline-result"),
     path("outreach/turn/<int:pk>/sent/", outreach_turn_sent, name="outreach-turn-sent"),
