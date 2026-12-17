@@ -502,6 +502,14 @@ def card_result(card_id: int, *, ok: bool, telegram_message_id: int | None = Non
         card.telegram_message_id = telegram_message_id
         card.error = ""
         card.save(update_fields=["status", "sent_at", "telegram_message_id", "error"])
+        if telegram_message_id:
+            # The worker's outgoing event can reach us first and store the card as a hand-written line, which wrongly
+            # hands the chat to a person (chat 203, 2026-12-16): it is ours.
+            from outreach.models import OutreachTurn, TurnDirection
+
+            OutreachTurn.objects.filter(
+                conversation_id=card.conversation_id, direction=TurnDirection.OUT, telegram_message_id=telegram_message_id, action="by_person"
+            ).update(action="inline_card")
         capture(
             "outreach_inline_sent",
             telegram_id=card.conversation.telegram_user_id,

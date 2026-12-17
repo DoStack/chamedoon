@@ -103,7 +103,7 @@ class RepliesRulesTests(V2Case):
     def test_r3_city_channel_on_the_second_reply(self) -> None:
         self.reply("بله موجوده", intent="available")
         second = self.reply("مرسی، میشه ویرایشش کرد؟", intent="other")
-        self.assertIsNone(second)  # an unknown question goes to a person, never a generic line
+        self.assertIn(v2.UNKNOWN_POSTER, second)  # an unknown question gets an honest short line, never silence (2026-12-17)
         third = self.reply("باشه", intent="available")
         self.assertIn("@chamedoon_berlin_khane", third)
         self.assertEqual(len(URL.findall(third)), 0)

@@ -238,7 +238,7 @@ def outreach_outbound(request: Request) -> Response:
     message_id = _int_or_none(data.get("message_id"))
     if not telegram_id or message_id is None:
         return Response({"detail": "telegram_user_id and message_id are required"}, status=status.HTTP_400_BAD_REQUEST)
-    turn = record_outbound(str(data.get("account") or ""), telegram_id, message_id, str(data.get("text") or ""), sent_at=str(data.get("sent_at") or ""))
+    turn = record_outbound(str(data.get("account") or ""), telegram_id, message_id, str(data.get("text") or ""), sent_at=str(data.get("sent_at") or ""), via_bot=bool(data.get("via_bot")))
     return Response({"turn_id": turn.pk if turn else None})
 
 
