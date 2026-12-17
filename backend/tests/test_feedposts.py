@@ -614,3 +614,12 @@ class SeedCommandTests(Cases):
             with patch("home.feedposts.first.pick.seekers", return_value=40):
                 demand = first.seed(NOW)
             self.assertEqual([p.kind for p in demand], [FeedPostKind.DEMAND])
+
+
+class CheckPromptTests(TestCase):
+    def test_running_costs_are_not_a_problem_but_one_off_payments_are(self):
+        assert "Monthly running costs are never a problem" in check.SYSTEM
+        assert "share of utilities" in check.SYSTEM
+        assert "key money" in check.SYSTEM
+        assert "only when the ad text clearly shows" in check.SYSTEM
+        assert "count it as broken" not in check.SYSTEM
