@@ -784,8 +784,15 @@ def resolve_start(value: str) -> dict:
     return result
 
 
+def _feed_post_listing(value: str) -> int | None:
+    """`hp_<city>_<post>_<version>` of a one-home post opens that home; a three-home or demand post opens the city feed."""
+    from home.feedposts.start import single_listing_of
+
+    return single_listing_of(value)
+
+
 def _content_start(result: dict, value: str, start) -> dict:
-    """Links of the channel digests (dg_, deal_, wk_, mo_, cc_): the city's newest listings, its alert setup, the post flow or the listing.
+    """Links of the channel digests (dg_, deal_, wk_, mo_, cc_, hp_): the city's newest listings, its alert setup, the post flow or the listing.
     Each open is written to `home_entry` at sign-in; the `src` tag is the source and city (`dg-toronto`)."""
     result["src"] = f"{start.source}-{start.city}"[:24]
     channel = next((c for c in city_channels() if deeplink.slug(c.city) == start.city and c.enabled), None)
@@ -793,11 +800,11 @@ def _content_start(result: dict, value: str, start) -> dict:
         result.update(kind="page", path=deeplink.PAGES["home_alerts"])
     elif start.action == "post":
         result.update(kind="page", path=deeplink.PAGES["home_post"])
-    elif start.listing:
+    elif (listing_id := start.listing or _feed_post_listing(value)):
         result.update(kind="listing")
-        listing, state = visible_listing(start.listing)
+        listing, state = visible_listing(listing_id)
         result["listing_state"] = state
-        result["listing_id"] = listing.pk if listing is not None and state != GONE else start.listing
+        result["listing_id"] = listing.pk if listing is not None and state != GONE else listing_id
     elif channel is not None:
         result.update(kind="city", city=channel.city, city_slug=start.city, city_known=True, country=channel.country)
         result["path"] = deeplink.list_path(start.city, {}) + "&sort=new"

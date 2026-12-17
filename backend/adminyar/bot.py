@@ -11,7 +11,7 @@ import urllib.request
 
 from django.utils import timezone
 
-from adminyar import attribution, conf, forwards, listings, posts, report, tasks
+from adminyar import attribution, conf, forwards, homeposts, listings, posts, report, tasks
 from adminyar.models import AdminRole, AdminUser, AuditLog, TargetGroup
 from home.models import HomeChannel
 from home.bot import BotError, call
@@ -269,6 +269,9 @@ class Bot:
         if data.startswith("fg:") or data.startswith("fc:"):
             self.on_fwd(admin, chat, data)
             return
+        if data.startswith("hp:"):
+            homeposts.on_callback(self, admin, chat, data)
+            return
         if not data.startswith("ph:"):
             return
         pk = int(data[3:]) if data[3:].isdigit() else 0
@@ -484,8 +487,12 @@ class Bot:
         self.send(chat, T_MY_DAY.format(**counts))
 
     def remind(self) -> int:
-        """Ask each admin to report their open claims. Only whitelisted admins of that account get it."""
+        """Ask each admin to report their open claims. Only whitelisted admins of that account get it. Also hands new home-post drafts to the owner."""
         sent = 0
+        try:
+            sent += homeposts.ask(self)
+        except Exception:  # noqa: BLE001 - drafts never block the claim reminders
+            logger.exception("home post drafts failed")
         for message in tasks.due_reminders():
             admins = AdminUser.objects.filter(team_account=message.account.name if message.account else "", active=True)
             for admin in admins:

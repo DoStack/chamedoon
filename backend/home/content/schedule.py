@@ -262,13 +262,22 @@ def count_members(now: datetime) -> int:
     return stored
 
 
+def feed_posts_live() -> bool:
+    """The daily digest is replaced by the home posts as soon as the first one has been sent."""
+    from home.feedposts import plan as feed_plan
+
+    return feed_plan.live()
+
+
 def tick(now: datetime | None = None, *, kinds: set[str] | None = None) -> dict:
     now = now or timezone.now()
+    explicit_kinds = kinds
     kinds = kinds or {ContentKind.DAILY, ContentKind.WEEKLY, ContentKind.MONTHLY, ContentKind.COUNTRY}
     report: dict = {"at": now.isoformat(), "sent": [], "skipped": [], "failed": []}
     channels = city_channels()
+    digest = not feed_posts_live()
     for channel in channels:
-        if ContentKind.DAILY in kinds and (period := daily_due(channel, now)):
+        if digest and ContentKind.DAILY in kinds and (period := daily_due(channel, now)):
             row = _attempt(report, ContentKind.DAILY, channel, period, now, lambda row, c=channel: run_daily(c, row, now, channels=channels))
             if row is not None and row.sent_at and switch_off_single_posts():
                 report["publish_enabled"] = False
@@ -291,4 +300,12 @@ def tick(now: datetime | None = None, *, kinds: set[str] | None = None) -> dict:
         report["member_counts"] = count_members(now)
     except Exception as exc:  # noqa: BLE001
         report["member_counts"] = f"failed: {exc}"
+    if explicit_kinds is None:
+        try:
+            from home.feedposts import plan as feed_plan
+
+            report["feed_posts"] = feed_plan.tick(now)
+        except Exception as exc:  # noqa: BLE001 - home posts never stop the weekly, monthly and country posts
+            logger.exception("feedposts tick failed")
+            report["feed_posts"] = f"failed: {exc}"
     return report

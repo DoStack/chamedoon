@@ -92,6 +92,16 @@ def record_forward(group: TargetGroup, message_id: int, admin: AdminUser | None,
     )
 
 
+def record_scanned(*, username: str, chat_id: int | None, title: str, message_id: int, posted_at, channel, channel_post: int | None) -> bool:
+    """A forward of our channel post found in a group the reader account is already in. True when it is new.
+    The group row is made on the first forward found there; the same message twice is one forward."""
+    group = (TargetGroup.objects.filter(username__iexact=username).first() if username else None) or (TargetGroup.objects.filter(chat_id=chat_id).first() if chat_id else None)
+    if group is None:
+        group = TargetGroup.objects.create(username=username, chat_id=chat_id, title=title[:128], channel=channel)
+    _, created = record_forward(group, message_id, None, source="agent", account="scan", posted_at=posted_at, channel=channel, channel_message_id=channel_post)
+    return created
+
+
 def recent_forward(channel, now: datetime | None = None) -> ForwardLog | None:
     """The newest forward of this channel's posts inside SPACING, if any: a new one now would blur both estimates."""
     now = now or timezone.now()
