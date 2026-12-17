@@ -374,15 +374,21 @@ def _number(value) -> Decimal | None:
 
 def classify(conversation: OutreachConversation, turn: OutreachTurn, listings: list[HomeListing]) -> Decision | None:
     """None when the model could not answer: the turn waits."""
-    from ai.openrouter import complete
+    from outreach.model import ask
 
     normal = templates_normalize(turn.text)
     if normal in STOP_WORDS:
         return Decision("stop")
     if (turn.has_photo or _is_video(turn)) and not turn.text.strip():
         return Decision("photo", listing=listings[0] if len(listings) == 1 else None)
-    model = conf.row().agent_model.strip() or None
-    result = complete(_prompt(conversation, turn, listings), system=SYSTEM_PROMPT, model=model, temperature=0, max_tokens=200)
+    result = ask(
+        _prompt(conversation, turn, listings),
+        system=SYSTEM_PROMPT,
+        temperature=0,
+        max_tokens=200,
+        usable=lambda text: _parse(text) is not None,
+        first_try=conversation.model_down_since is None,
+    )
     data = _parse(result.text) if result.ok else None
     if data is None:
         logger.warning("outreach_agent_model_failed conversation=%s error=%s", conversation.pk, result.error[:200])

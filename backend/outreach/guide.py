@@ -99,11 +99,10 @@ def reveals(text: str) -> str:
     return ""
 
 
-def _complete(prompt: str, system: str, max_tokens: int):
-    from ai.openrouter import complete
+def _complete(prompt: str, system: str, max_tokens: int, *, first_try: bool = True):
+    from outreach.model import ask
 
-    model = conf.row().agent_model.strip() or None
-    return complete(prompt, system=system, model=model, temperature=0.7 if system is not ASK_PROMPT else 0, max_tokens=max_tokens)
+    return ask(prompt, system=system, temperature=0.7 if system is not ASK_PROMPT else 0, max_tokens=max_tokens, first_try=first_try)
 
 
 def is_question(text: str) -> bool | None:
@@ -280,7 +279,7 @@ def answer(conversation: OutreachConversation, turn: OutreachTurn) -> str | None
         f"Our first message:\n{first.text[:800]}\n\nHistory:\n" + "\n".join(lines) + f"\n\nTheir last message:\n{turn.text[:800]}\n\n"
         f"Ad facts:\n{facts(first.listing) if first.listing_id else 'the ad is gone'}"
     )
-    result = _complete(prompt, REPLY_PROMPT, 350)
+    result = _complete(prompt, REPLY_PROMPT, 350, first_try=conversation.model_down_since is None)
     if not result.ok:
         return None
     text = (result.text or "").strip()
