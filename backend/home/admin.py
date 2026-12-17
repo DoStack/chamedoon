@@ -563,3 +563,4 @@ class HomeAlertSentAdmin(ModelAdmin):
 
 
 from home import admin_v3  # noqa: E402,F401 - registers the Admin3 pages
+from home import admin_feedposts  # noqa: E402,F401 - registers the automatic home posts

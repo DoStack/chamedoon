@@ -1,0 +1,21 @@
+{% extends "pulse/base.html" %}{% load humanize %}
+{% block content %}
+<div class="card"><header><h2>A/B: which text works</h2><span class="sp"></span>
+  <span class="pill {% if ab.known %}ok{% else %}n{% endif %}">{{ ab.verdict }}</span></header>
+  <div class="tw"><table><thead><tr><th>Text</th><th class="r">Posts</th><th class="r">Views</th><th class="r">Opens</th><th class="r">Opens per 100 views</th><th class="r">First opens</th><th class="r">Contacts</th><th class="r">Forwards</th><th>Data</th></tr></thead><tbody>
+  {% for v in ab.items %}<tr><td>Text {{ v.version }}</td><td class="r">{{ v.posts|intcomma }}</td><td class="r">{{ v.views|intcomma }}</td><td class="r">{{ v.opens|intcomma }}</td><td class="r">{{ v.per100 }}</td><td class="r">{{ v.first_opens|intcomma }}</td><td class="r">{{ v.contacts|intcomma }}</td><td class="r">{{ v.forwards|intcomma }}</td>
+    <td>{% if v.enough %}<span class="pill ok">enough</span>{% else %}<span class="pill n">not enough data</span> <span class="muted">{{ v.missing_views|intcomma }} more views</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <footer><span class="src">A winner shows only when both texts have {{ min_views }}+ views and p &lt; 0.05{% if ab.p is not None %} · p = {{ ab.p }}{% endif %} · sent posts, same numbers as the engine</span></footer>
+</div>
+
+<div class="chipbar"><a class="chip{% if not status %} on{% endif %}" href="?r={{ w.key }}" style="text-decoration:none">All <b>{{ total|intcomma }}</b></a>{% for key, label, n, link, on in chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ key }} <b>{{ n|intcomma }}</b></a>{% endfor %}</div>
+<div class="card"><header><h2>Home posts</h2><span class="sp"></span><span class="muted">stop, skip and send again: admin → Chamedoon Home → Home posts</span></header>
+  <div class="tw"><table><thead><tr><th>Written</th><th>Channel</th><th>Type</th><th>Text</th><th>Status</th><th>Reason</th><th>Due</th><th>Sent</th><th class="r">Views</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td class="muted">{{ r.created }}</td><td>@{{ r.channel }}</td><td>{{ r.kind }}</td><td>{{ r.version }}</td>
+    <td><span class="pill {% if r.status == 'sent' %}ok{% elif r.status == 'approved' or r.status == 'draft' %}n{% else %}warn{% endif %}">{{ r.status }}</span></td>
+    <td class="txt">{{ r.error|default:"—" }}</td><td class="muted">{{ r.due }}</td><td class="muted">{{ r.sent }}</td><td class="r">{{ r.views|default_if_none:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No home posts in this window.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">home_homefeedpost ⨝ home_homechannel · {{ rows|length }} shown</span></footer>
+</div>
+{% endblock %}

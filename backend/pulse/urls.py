@@ -1,6 +1,6 @@
 from django.urls import path
 
-from pulse import agent_page, views
+from pulse import agent_page, feedposts_page, views
 
 app_name = "pulse"
 urlpatterns = [
@@ -21,6 +21,7 @@ urlpatterns = [
     path("admin/pulse/pipeline/", views.pipeline, name="pipeline"),
     path("admin/pulse/posts/", views.posts, name="posts"),
     path("admin/pulse/posts/<int:post_id>/", views.post_detail, name="post"),
+    path("admin/pulse/home-posts/", feedposts_page.home_posts, name="home_posts"),
     path("admin/pulse/doubts/", views.doubts, name="doubts"),
     path("admin/pulse/listings/", views.listings, name="listings"),
     path("admin/pulse/health/", views.health, name="health"),

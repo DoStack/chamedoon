@@ -746,6 +746,12 @@ UNFOLD = {
                         "active": _admin_active("admin:home_homechannel_changelist"),
                     },
                     {
+                        "title": "Home posts",
+                        "icon": "dynamic_feed",
+                        "link": _admin_link("admin:home_homefeedpost_changelist"),
+                        "active": _admin_active("admin:home_homefeedpost_changelist"),
+                    },
+                    {
                         "title": "Alerts",
                         "icon": "notifications_active",
                         "link": _admin_link("admin:home_homealert_changelist"),
