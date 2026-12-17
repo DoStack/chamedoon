@@ -2,7 +2,7 @@
 
 Per week (Mon-Sun, local): Toronto 3 posts, Vancouver 2, Montreal 2, Berlin 2, Hamburg 1, Cologne 1. No good home means no post.
 Germany opens with a demand post (people looking for a room), then single homes. Canada mixes single and three-home posts.
-A draft is made one at a time per channel; Mohammad approves each one in the adminyar bot; the post goes out at its slot.
+A draft is made one at a time per channel; gate.py approves it by itself when every automatic check passes; the post goes out at its slot.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from home.content import schedule
 from home.content.text import city_slug
-from home.feedposts import ab, copy, pick, send, stats
+from home.feedposts import ab, copy, gate, pick, send, stats
 from home.models import FeedPostKind, FeedPostStatus, HomeChannel, HomeFeedPost
 
 log = logging.getLogger(__name__)
@@ -108,7 +108,11 @@ def plan(now: datetime) -> list[HomeFeedPost]:
     """Make at most one new draft per channel when it is behind its weekly quota and has nothing waiting."""
     channels = schedule.city_channels()
     made: list[HomeFeedPost] = []
+    if not gate.switch_on():
+        return made
     for channel in channels:
+        if channel.feed_stopped_at:
+            continue
         key = week_key(now, channel)
         posts = HomeFeedPost.objects.filter(channel=channel, week_key=key, status__in=COUNTED)
         have = posts.count()
@@ -127,7 +131,7 @@ def plan(now: datetime) -> list[HomeFeedPost]:
 
 
 def tidy(now: datetime) -> int:
-    """Posts nobody approved in time, or approved and missed by too long, are closed. A late approved post moves to the next hour."""
+    """Drafts that never passed the checks in time, or approved and missed by too long, are closed. A late approved post moves to the next hour."""
     closed = 0
     for post in HomeFeedPost.objects.filter(status__in=OPEN).select_related("channel"):
         due = post.send_after or post.created_at
@@ -135,23 +139,27 @@ def tidy(now: datetime) -> int:
             post.send_after = next_hour(post.channel, now, post.hour)
             post.save(update_fields=["send_after"])
         elif post.status != FeedPostStatus.APPROVED and now > due + EXPIRE_AFTER:
-            send.expire(post, "not_approved_in_time")
+            send.expire(post, post.error or "not_approved_in_time")
             closed += 1
     return closed
 
 
 def live() -> bool:
-    """True once any new home post is approved or has gone out: from then on the daily digest stays off."""
-    return HomeFeedPost.objects.filter(status__in=(FeedPostStatus.APPROVED, FeedPostStatus.SENT)).exists()
+    """True once any new home post has gone out: from then on the daily digest stays off."""
+    return HomeFeedPost.objects.filter(status=FeedPostStatus.SENT).exists()
 
 
 def tick(now: datetime | None = None) -> dict:
     now = now or timezone.now()
-    report: dict = {"drafts": [], "sent": [], "closed": 0, "views": 0}
+    report: dict = {"drafts": [], "approved": [], "rejected": [], "sent": [], "closed": 0, "views": 0}
     report["closed"] = tidy(now)
+    report.update(approved=gate.approve_pending(now)["approved"])
     for post in HomeFeedPost.objects.filter(status=FeedPostStatus.APPROVED, send_after__lte=now).select_related("channel"):
         if send.deliver(post, now):
             report["sent"].append(post.pk)
     report["drafts"] = [post.pk for post in plan(now)]
+    again = gate.approve_pending(now)
+    report["approved"] += again["approved"]
+    report["rejected"] = again["rejected"]
     report["views"] = stats.fill_views()
     return report

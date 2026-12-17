@@ -106,6 +106,7 @@ class HomeSettings(models.Model):
         help_text="Filled by the channel check. Used for the Mini App links under each post.",
     )
     publish_enabled = models.BooleanField(default=False, help_text="Post new listings to the housing channels. Off until you have checked the previews.")
+    feed_posts_on = models.BooleanField(default=True, help_text="The home posts (one home, three homes, demand) go out by themselves once every automatic check passes. Off: nothing is planned, approved or sent.")
     publish_batch = models.PositiveSmallIntegerField(default=5, help_text="Listings posted per run (1 to 10).")
     publish_window_days = models.PositiveSmallIntegerField(default=3, help_text="Only post listings seen in the last N days, so a new channel is not flooded with old ads.")
     publish_daily_cap = models.PositiveSmallIntegerField(default=40, help_text="Most posts per channel in 24 hours.")
@@ -247,6 +248,11 @@ class HomeChannel(models.Model):
         max_length=64, blank=True, help_text="Public username of the group without @. Blank: the gate never asks for the group (owner's rule: no public link, no ask)."
     )
     group_title = models.CharField(max_length=128, blank=True)
+    # Home posts stop by themselves for a channel that refuses a post or fails twice in a row. Clear feed_stopped_at to resume.
+    feed_stopped_at = models.DateTimeField(null=True, blank=True, help_text="Home posts are stopped for this channel since. Clear it to resume.")
+    feed_stop_reason = models.CharField(max_length=300, blank=True)
+    feed_stop_told_at = models.DateTimeField(null=True, blank=True, help_text="When the owner was told about this stop.")
+    feed_fail_streak = models.PositiveSmallIntegerField(default=0, help_text="Home post sends that failed in a row.")
 
     class Meta:
         ordering = ["country", "city"]
@@ -1148,11 +1154,11 @@ class FeedPostKind(models.TextChoices):
 
 
 class FeedPostStatus(models.TextChoices):
-    DRAFT = "draft", "Written, not shown to the owner yet"
-    ASKED = "asked", "Waiting for the owner's yes"
+    DRAFT = "draft", "Written, waits for the automatic checks"
+    ASKED = "asked", "Old: was waiting for the owner (no longer used)"
     APPROVED = "approved", "Approved, waits for its hour"
     SENT = "sent", "In the channel"
-    REJECTED = "rejected", "Owner said no"
+    REJECTED = "rejected", "Failed an automatic check (reason in error)"
     FAILED = "failed", "Could not be sent"
     EXPIRED = "expired", "Listing gone or too old before it went out"
 
