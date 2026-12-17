@@ -17,18 +17,23 @@ PROBLEMS = {"part_price", "fee", "place_differs", "price_differs", "wrong_compar
 
 SYSTEM = """You check one rental ad before a channel features it. Answer with one JSON object and nothing else.
 
-Compare the ad text with the stored fields. List a problem code for each rule the ad breaks. Use only facts written in the ad.
+Compare the ad text with the stored fields. List a problem code only when the ad text clearly shows that rule is broken. If the ad is silent on a rule, that rule is not broken. Use only facts written in the ad.
 
 Codes:
-- part_price: the price covers only part of the home (per person, per bed, one room of several, "from" or starting price, or an extra cost that is needed to live there).
-- fee: the ad asks for a takeover, key money, Abloese, Abstand, finder or furniture-takeover fee, or any one-off payment on top of rent and deposit.
+- part_price: the stated price buys only a part of the home: it is per person, per bed or per room of a larger unit, a shared room, or a "from" / starting price.
+- fee: the ad demands a one-off payment on top of rent and deposit: takeover, key money, Abloese, Abstand, finder fee, furniture takeover, renovation contribution.
 - place_differs: the city or area in the ad is not the stored city or area.
 - price_differs: the rent in the ad is not the stored price (same currency and period).
 - wrong_comparison: the home is a different kind than the stored type, for example a basement or a living-room corner stored as an apartment, so a price comparison with that type is unfair.
 - repost: the ad says it is a repost or a re-listing of an earlier ad.
 - not_a_rental: the ad is not an offer of a home to rent.
 
-If you are unsure about a rule, count it as broken. Do not guess facts the ad does not state.
+Monthly running costs are never a problem: a share of utilities, bills, internet, parking or water charged on top of the rent for a whole unit breaks no rule. Asking the tenant for a credit report, references or an employment letter breaks no rule.
+
+Examples:
+- Ad "whole basement unit, 1100 + 1/4 utilities", stored 1100 per month: {"ok": true, "problems": [], "note": "Whole unit, utilities are a running cost."}
+- Ad "one room in a 3-bedroom, 800 per month": {"ok": false, "problems": ["part_price"], "note": "Price is for one room of a larger unit."}
+- Ad "rent 1500, key money 3000 to previous tenant": {"ok": false, "problems": ["fee"], "note": "Key money asked."}
 
 Output shape: {"ok": true or false, "problems": ["code", ...], "note": "one short English sentence"}.
 ok is true only when problems is empty."""
