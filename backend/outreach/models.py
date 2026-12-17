@@ -300,6 +300,11 @@ class OutreachSettings(models.Model):
         db_default=50,
         help_text="Percent of new conversations that get the card (the rest get the plain link). Decided once per conversation.",
     )
+    opus_answers = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Answers to questions are written by the agent model from a fact sheet, checked, and fall back to the fixed v2 text when any check fails. Off: the fixed v2 text as before.",
+    )
     # Group agent (autopilot brief, 2026-12-17). db_default: code deployed before these columns keeps inserting rows.
     groups_enabled = models.BooleanField(
         default=True,
