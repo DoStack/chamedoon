@@ -1139,3 +1139,65 @@ class HomeChannelCount(models.Model):
 
     def __str__(self) -> str:
         return f"{self.chat_id} {self.day} {self.members}"
+
+
+class FeedPostKind(models.TextChoices):
+    SINGLE = "single", "One home"
+    THREE = "three", "Three homes under one budget"
+    DEMAND = "demand", "Home seekers counted"
+
+
+class FeedPostStatus(models.TextChoices):
+    DRAFT = "draft", "Written, not shown to the owner yet"
+    ASKED = "asked", "Waiting for the owner's yes"
+    APPROVED = "approved", "Approved, waits for its hour"
+    SENT = "sent", "In the channel"
+    REJECTED = "rejected", "Owner said no"
+    FAILED = "failed", "Could not be sent"
+    EXPIRED = "expired", "Listing gone or too old before it went out"
+
+
+class HomeFeedPost(models.Model):
+    """One home post of the A/B engine (home.feedposts): a post, its two texts, the version and hour the test gave it.
+
+    Each post carries one text. Its start param (`hp_<city>_<id>_<version>`) is the only link in it, so every
+    `home_entry` row that param writes belongs to exactly this post and version. Views come from
+    `adminyar_postviewsnapshot`, opens from `home_homeentry`, forwards from `adminyar_forwardlog`.
+    """
+
+    kind = models.CharField(max_length=8, choices=FeedPostKind.choices)
+    channel = models.ForeignKey(HomeChannel, on_delete=models.CASCADE, related_name="feed_posts")
+    week_key = models.CharField(max_length=8, db_index=True, help_text="ISO week the post was planned for, 2026W51.")
+    listing_ids = models.JSONField(default=list, blank=True, help_text="Listings shown. Empty for a demand post.")
+    texts = models.JSONField(default=dict, blank=True, help_text='{"1": ..., "2": ...} Persian bodies, without the last line.')
+    link_label = models.CharField(max_length=60, blank=True, help_text="Link text of an album post (the caption holds the link).")
+    button_label = models.CharField(max_length=40, blank=True, help_text="Inline button of a text-only post.")
+    photos = models.JSONField(default=list, blank=True, help_text="Photo URLs, 2 to 4. Empty: a text-only post.")
+    facts = models.JSONField(default=dict, blank=True, help_text="Facts each sentence came from, the model check, the demand count.")
+    version = models.PositiveSmallIntegerField(default=1, help_text="The text the test gave this post, 1 or 2.")
+    version_override = models.PositiveSmallIntegerField(null=True, blank=True, help_text="The owner chose the text by hand.")
+    hour = models.PositiveSmallIntegerField(default=12, help_text="Local hour it goes out, 12 or 20.")
+    status = models.CharField(max_length=8, choices=FeedPostStatus.choices, default=FeedPostStatus.DRAFT, db_index=True)
+    asked_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.BigIntegerField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    send_after = models.DateTimeField(null=True, blank=True, db_index=True)
+    chat_id = models.BigIntegerField(null=True, blank=True)
+    message_id = models.BigIntegerField(null=True, blank=True)
+    message_ids = models.JSONField(default=list, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=500, blank=True)
+    views = models.PositiveIntegerField(null=True, blank=True)
+    views_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["channel", "kind", "status"], name="home_feedpost_cell_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.channel_id} #{self.pk} v{self.shown_version}"
+
+    @property
+    def shown_version(self) -> int:
+        return self.version_override or self.version
