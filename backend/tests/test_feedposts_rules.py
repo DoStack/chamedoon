@@ -36,6 +36,19 @@ class BadAds(Base):
         item.country = "DE"
         self.assertIn(rules.FEE, rules.reasons(item))
 
+    def test_10976_real_persian_ad_only_the_dining_room_is_rented(self) -> None:
+        ad = ("سابلیت یک خونه یک خوابه کامل. روبه‌روی کوندیشن مال و کتابخانه. فقط داینینگ روم اجاره داده می‌شود (در عکس‌ها مشخص است). "
+              "اتاق خواب اجاره داده نمی‌شود. اجاره: ۶۵۰ دلار (همه‌چیز اینکلود)")
+        item = listing(self.source, ad, type="apartment", price=650, city="Montreal", area="Conditon Mall and Library")
+        self.assertIn(rules.ROOM_OF_HOME, rules.reasons(item))
+
+    def test_10795_real_persian_ad_renovation_amount_asked(self) -> None:
+        ad = ("منطقه Süderstr، ۵۵ متر. اجاره فعلی: ماهی ۷۵۰ یورو؛ ممکن است صاحبخانه برای قرارداد جدید کمی افزایش دهد. "
+              "مبلغ درخواستی بابت بازسازی و کارهای انجام‌شده: ۸٬۰۰۰ یورو. امکان تحویل با تمام یا بخشی از وسایل وجود دارد.")
+        item = listing(self.source, ad, type="apartment", price=750, city="Hamburg", area="Süderstr")
+        item.country = "DE"
+        self.assertIn(rules.FEE, rules.reasons(item))
+
     def test_10390_newmarket_stored_as_north_york(self) -> None:
         ad = "One bedroom basement apartment in Newmarket, $1,100 a month, parking included, utilities extra, available now"
         self.assertIn(rules.PLACE_MISMATCH, rules.reasons(self.make(ad, type="basement", price=1100)))
@@ -70,6 +83,18 @@ class Reposts(Base):
         a = listing(self.source, ad, type="apartment", price=1750, area="North York", contact_telegram="same")
         b = listing(self.source, ad + " (posted again)", type="apartment", price=1750, area="North York", contact_telegram="same")
         self.assertTrue(rules.same_home(a, b))
+
+    def test_11879_9964_same_ad_in_persian_and_english_without_contact(self) -> None:
+        fa = "در نورث ونکور سوییت یک خوابه تازه تعمیر کفپوش سنگ لاندری کامل یک دقیقه تا ایستگاه اتوبوس مبله اینکلود اینترنت و آب مصرفی No pets $1850"
+        en = "North Vancouver One bedroom furnish includes wifi and water Full repairs have just been completed One minute to the bus stop No pets $1850"
+        a = listing(self.source, fa, type="apartment", price=1850, city="North Vancouver")
+        b = listing(self.source, en, type="apartment", price=1850, city="Vancouver", area="North Vancouver")
+        self.assertTrue(rules.same_home(a, b))
+
+    def test_same_price_other_place_is_not_a_repost(self) -> None:
+        a = listing(self.source, "One bedroom furnished in North Vancouver, $1850 no pets", type="apartment", price=1850, city="Vancouver", area="North Vancouver")
+        b = listing(self.source, "One bedroom furnished in Burnaby near the station, $1850 no pets", type="apartment", price=1850, city="Vancouver", area="Burnaby")
+        self.assertFalse(rules.same_home(a, b))
 
     def test_other_home_is_not(self) -> None:
         a = listing(self.source, "Bright one bedroom apartment in North York, $1,750 per month, contact @one", type="apartment", price=1750, area="North York", contact_telegram="one")
