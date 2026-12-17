@@ -210,8 +210,15 @@ async def send_replies(client: TelegramClient, name: str) -> None:
         if not answer:
             return
         try:
-            sent = await send_answer(client, await peer(client, answer["telegram_user_id"]), answer)
-        except ValueError:
+            try:
+                entity = await peer(client, answer["telegram_user_id"])
+            except ValueError:
+                # Not in this account's cache or first dialogs: the username is the second way (chat 203, 2026-12-17).
+                if not answer.get("username"):
+                    raise
+                entity = await client.get_entity(answer["username"])
+            sent = await send_answer(client, entity, answer)
+        except (ValueError, errors.UsernameNotOccupiedError, errors.UsernameInvalidError):
             # Not in this account's chats any more: a person answers from the phone.
             await call(api_client.agent_result, answer["turn_id"], ok=False, error="PEER_UNKNOWN")
             continue

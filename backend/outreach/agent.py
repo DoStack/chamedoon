@@ -212,7 +212,7 @@ def record_inbound(
             defaults={"text": text[:4000], "has_photo": has_photo, "action_detail": {"media": "video"} if has_video else ({"media": media} if media else {})},
         )
         if not created:
-            return Inbound(turn, want_photo=has_photo and not turn.photo_key)
+            return Inbound(turn, want_photo=has_photo and not turn.photo_key and _owns_offer(telegram_id))
         try:
             # A message read back late keeps the time they sent it: the chat order and the sorry for the wait are right.
             written_at = datetime.fromisoformat(sent_at) if sent_at else None
@@ -243,8 +243,13 @@ def record_inbound(
 
         onreply.on_first_reply(conversation, opened)
     transcript(f"⬅️ #c{conversation.pk} @{username or telegram_id} ({account.name}){' 📷' if has_photo else ''}\n{text[:1500]}")
-    owns_something = has_photo and owned_listings(telegram_id).filter(status=ListingStatus.ACTIVE).exists()
-    return Inbound(turn, want_photo=owns_something)
+    return Inbound(turn, want_photo=has_photo and _owns_offer(telegram_id))
+
+
+def _owns_offer(telegram_id: int) -> bool:
+    """A photo is only taken when it can be attached: the sender has an active offer (same rule as photos.attach_chat_photo).
+    A seeker's photo used to be downloaded and then refused as `no_listing`, a warning on every restart catch-up."""
+    return owned_listings(telegram_id).filter(kind=ListingKind.OFFER, status=ListingStatus.ACTIVE).exists()
 
 
 # ---------------------------------------------------------------- answering
@@ -1652,6 +1657,35 @@ def reopen_waiting(account_name: str, now: datetime) -> int:
         OutreachTurn.objects.filter(pk=turn.pk).update(status=TurnStatus.PENDING, action="", action_detail={**detail, "retried": True}, reply_due_at=now)
         transcript(f"🤖 #c{conversation.pk}: سؤال بی‌جواب مونده بود؛ دوباره جواب داده می‌شه.")
         put_back += 1
+    # A reply that failed with PEER_UNKNOWN (the account did not know the chat by id, chat 203, 2026-12-17) goes once more:
+    # the worker now resolves the username as a second way.
+    unsent = (
+        OutreachTurn.objects.filter(
+            direction=TurnDirection.OUT,
+            status=TurnStatus.DONE,
+            telegram_message_id__isnull=True,
+            created_at__gte=now - RETRY_WINDOW,
+            conversation__account__name=name,
+            conversation__state__in=[ConversationState.OPEN, ConversationState.HUMAN],
+            action_detail__error="PEER_UNKNOWN",
+        )
+        .select_related("conversation")
+        .order_by("-created_at")
+    )
+    seen_chats: set[int] = set()
+    for turn in unsent[:20]:
+        conversation = turn.conversation
+        if conversation.pk in seen_chats or not conversation.username:
+            continue
+        seen_chats.add(conversation.pk)
+        if (turn.action_detail or {}).get("peer_retried"):
+            continue
+        if conversation.turns.filter(direction=TurnDirection.OUT, created_at__gt=turn.created_at, telegram_message_id__isnull=False).exists():
+            continue  # something reached them since
+        detail = {key: value for key, value in (turn.action_detail or {}).items() if key != "error"}
+        OutreachTurn.objects.filter(pk=turn.pk).update(status=TurnStatus.PENDING, action_detail={**detail, "peer_retried": True})
+        transcript(f"🤖 #c{conversation.pk}: جواب نرفته بود (چت پیدا نشد)؛ با username دوباره می‌فرستم.")
+        put_back += 1
     return put_back
 
 
@@ -1660,7 +1694,9 @@ def next_reply(account_name: str, now: datetime | None = None) -> dict | None:
     if handed and handed.get("turn_id"):
         turn = OutreachTurn.objects.filter(pk=handed["turn_id"]).select_related("conversation").first()
         if turn is not None:
-            return _greet_back(turn.conversation, handed)
+            handed = _greet_back(turn.conversation, handed)
+            if handed and turn.conversation.username:
+                handed = {**handed, "username": turn.conversation.username}
     return handed
 
 
