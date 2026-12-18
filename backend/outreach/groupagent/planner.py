@@ -96,6 +96,10 @@ def _plan(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None
         row.groups_search_at = now
         row.save(update_fields=["groups_search_at"])
         return _claim(OutreachGroupAction.objects.create(account=account, kind=GroupActionKind.SEARCH, text=json.dumps(search_plan(), ensure_ascii=False)), now)
+    if not limits.settings_block(now):  # a judged group waits for no read backlog: joins follow their own adaptive gate
+        join = _plan_join(account, now)
+        if join is not None:
+            return _claim(join, now)
     unread = (
         OutreachGroup.objects.filter(state=GroupState.FOUND)
         .exclude(actions__kind=GroupActionKind.READ, actions__status__in=(GroupActionStatus.PENDING, GroupActionStatus.CLAIMED))
@@ -110,9 +114,6 @@ def _plan(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None
     scout = _plan_scout(account, now)
     if scout is not None:
         return _claim(scout, now)
-    join = _plan_join(account, now)
-    if join is not None:
-        return _claim(join, now)
     if not limits.post_block(account, now):
         scan = _plan_scan(account, now)
         if scan is not None:
