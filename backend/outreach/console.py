@@ -114,6 +114,16 @@ def _get(model, target: str):
     return found
 
 
+def _get_account(target: str):
+    """An account by name (what the Pulse pages send) or by id."""
+    if not str(target).isdigit():
+        found = OutreachAccount.objects.filter(name=str(target)).first()
+        if found is None:
+            raise ConsoleError("bad_target")
+        return found
+    return _get(OutreachAccount, target)
+
+
 def _why(params: dict, *, required: bool) -> str:
     why = " ".join(str(params.get("why", "")).split())[:120]
     if required and not why:
@@ -126,7 +136,7 @@ def _why(params: dict, *, required: bool) -> str:
 
 def account_set(user, target: str, params: dict) -> Result:
     """Switch an account or one of its jobs on or off, or set a cap. Same log as the admin form: field, old, new, why."""
-    account = _get(OutreachAccount, target)
+    account = _get_account(target)
     field = str(params.get("field", ""))
     if field not in TRACKED_FIELDS:
         raise ConsoleError("bad_field")
@@ -154,7 +164,7 @@ def account_set(user, target: str, params: dict) -> Result:
 
 
 def account_pause(user, target: str, params: dict) -> Result:
-    account = _get(OutreachAccount, target)
+    account = _get_account(target)
     raw = str(params.get("hours", "")).strip()
     if not raw.isdigit() or not 1 <= int(raw) <= MAX_PAUSE_HOURS:
         raise ConsoleError("bad_value")
@@ -168,7 +178,7 @@ def account_pause(user, target: str, params: dict) -> Result:
 
 
 def account_resume(user, target: str, params: dict) -> Result:
-    account = _get(OutreachAccount, target)
+    account = _get_account(target)
     if account.paused_until is None and not account.pause_reason:
         return Result(0, "same")
     why = _why(params, required=True)
