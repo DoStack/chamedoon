@@ -69,7 +69,7 @@ class OpusAnswerTests(AnswersCase):
     def test_the_prompt_holds_facts_role_listing_history_draft_and_links(self) -> None:
         _, calls = self.ask("این بات فقط برای برلین هست؟", {"reply": GOOD, "covered": True})
         prompt = calls[0]["prompt"]
-        for part in ("<facts>", "<role>poster</role>", "<listing>", "<history>", "<draft>", "{link1}", "{link2}"):
+        for part in ("<facts>", "<role>poster</role>", "<listing>", "<history>", "<now>", "<draft>", "{link1}", "{link2}"):
             self.assertIn(part, prompt)
         self.assertIn("این بات فقط برای برلین هست؟", prompt)
         self.assertNotIn("http", prompt.split("<draft>")[1])
