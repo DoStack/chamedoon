@@ -1,0 +1,26 @@
+---
+// One card per listing: type, area, price, date. Links to the listing page (a normal crawlable link).
+import { money, dateShortFa, dateParts, typeLabel } from '../../lib/format';
+import { pdpPath, areaName, priceText, type Housing } from '../../lib/listings';
+import type { Lang } from '../../lib/site';
+interface Props { items: Housing[]; lang: Lang }
+const { items, lang } = Astro.props;
+const fa = lang === 'fa';
+---
+<ul class="lc">
+  {items.map((h) => (
+    <li>
+      <a class="card-link card" href={pdpPath(h, lang)}>
+        <div class="row"><span class="chip chip-orange">{typeLabel(h.property_type, lang)}</span>{h.furnished === 'yes' && <span class="chip">{fa ? 'مبله' : 'Furnished'}</span>}{h.state === 'closed' && <span class="chip">{fa ? 'بسته‌شده' : 'Closed'}</span>}</div>
+        <p class="area">{areaName(h, lang) || '—'}</p>
+        <div class="row"><strong class="num price">{priceText(h, lang) || '—'}</strong><time class="small muted" datetime={dateParts(h.updated_at).iso}>{fa ? dateShortFa(h.updated_at) : dateParts(h.updated_at).en}</time></div>
+      </a>
+    </li>
+  ))}
+</ul>
+<style>
+  .lc { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+  .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  .area { font-weight: 700; margin: 10px 0; }
+  .price { color: var(--orange-ink); font-size: 1.05rem; }
+</style>

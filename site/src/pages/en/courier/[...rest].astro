@@ -1,0 +1,11 @@
+---
+import CourierPdp from '../../../components/listings/CourierPdp.astro';
+import CourierPlp from '../../../components/listings/CourierPlp.astro';
+import { courier, courierRoutes, courierKind, courierSlug } from '../../../lib/listings';
+export const getStaticPaths = () => [
+  ...courierRoutes().map((r) => ({ params: { rest: r.key }, props: { plp: r } })),
+  ...courier.map((c) => ({ params: { rest: `${courierKind(c)}/${courierSlug(c)}` }, props: { c } })),
+];
+const { plp, c } = Astro.props as { plp?: { key: string; items: any[] }; c?: any };
+---
+{plp ? <CourierPlp routeKey={plp.key} items={plp.items} lang="en" /> : <CourierPdp c={c} lang="en" />}

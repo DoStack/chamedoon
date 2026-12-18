@@ -1,0 +1,94 @@
+---
+// A list of live listings for one city, one kind or one area, paginated with self-canonicals.
+import Base from '../../layouts/Base.astro';
+import HousingCards from './HousingCards.astro';
+import Icon from '../Icon.astro';
+import { cityBySlug, abs, type Lang } from '../../lib/site';
+import { botCity, alertCity } from '../../lib/links';
+import { num, money } from '../../lib/format';
+import { webPage } from '../../lib/seo';
+import { plpPath, kindLabel, kindsOf, areasOf, pdpPath, heading, type Plp } from '../../lib/listings';
+import { cityStats, safeMedian } from '../../lib/stats';
+interface Props { plp: Plp; lang: Lang }
+const { plp, lang } = Astro.props;
+const fa = lang === 'fa';
+const c = cityBySlug(plp.city);
+const label = plp.area ? (fa ? plp.area.fa : plp.area.en) : kindLabel(plp.kind, lang);
+const path = plpPath(plp.city, lang, plp.kind, plp.page, plp.area?.slug);
+const pg = plp.page > 1 ? (fa ? ` (صفحهٔ ${num(plp.page, 'fa')})` : ` (page ${plp.page})`) : '';
+const base = plp.area
+  ? fa ? `اجارهٔ خانه در ${label}، ${c.fa}` : `Rentals in ${label}, ${c.en}`
+  : plp.kind === 'all' ? (fa ? `اجارهٔ خانه در ${c.fa}` : `Rentals in ${c.en}`)
+  : fa ? `اجارهٔ ${label} در ${c.fa}` : `${label} for rent in ${c.en}`;
+const title = `${base}: ${fa ? `${num(plp.total, 'fa')} آگهی فعال` : `${plp.total} live listings`}${pg}`;
+const med = plp.kind !== 'all' && !plp.area ? safeMedian(cityStats(plp.city).medians_30d.find((m) => m.type === plp.kind)) : null;
+const description = fa
+  ? `${num(plp.total, 'fa')} آگهی فعال ${plp.area ? `در ${label}` : plp.kind === 'all' ? '' : `برای ${label}`} در ${c.fa}، از گروه‌ها و کانال‌های فارسی؛ قیمت، محله و تاریخ هر آگهی${med ? `. میانهٔ اجارهٔ ۳۰ روز اخیر ${money(med, c.currency, 'fa')}` : ''}.`
+  : `${plp.total} live ${plp.area ? `listings in ${label}` : plp.kind === 'all' ? 'rental listings' : `${label.toLowerCase()} listings`} in ${c.en} from Persian-language groups; price, area and date for each${med ? `. Median asking rent, last 30 days: ${money(med, c.currency, 'en')}` : ''}.`;
+const crumbs = [
+  { name: fa ? 'چمدون' : 'Chamedoon', path: `/${lang}/` },
+  { name: fa ? c.fa : c.en, path: `/${lang}/${c.slug}/` },
+  { name: fa ? 'آگهی‌های اجاره' : 'Rental listings', path: plpPath(c.slug, lang, 'all') },
+  ...((plp.kind !== 'all' || plp.area) ? [{ name: label, path: plpPath(c.slug, lang, plp.kind, 1, plp.area?.slug) }] : []),
+];
+const ld = [
+  webPage(path, title, description, lang, { about: { '@type': 'City', name: c.en, sameAs: `https://www.wikidata.org/wiki/${c.wikidata}` } }),
+  {
+    '@type': 'ItemList',
+    '@id': abs(path) + '#list',
+    name: base,
+    numberOfItems: plp.total,
+    itemListOrder: 'https://schema.org/ItemListOrderDescending',
+    itemListElement: plp.items.map((h, i) => ({ '@type': 'ListItem', position: (plp.page - 1) * 24 + i + 1, url: abs(pdpPath(h, lang)), name: heading(h, lang) })),
+  },
+];
+const alt = { fa: plpPath(plp.city, 'fa', plp.kind, plp.page, plp.area?.slug), en: plpPath(plp.city, 'en', plp.kind, plp.page, plp.area?.slug) };
+const kinds = kindsOf(plp.city);
+const areas = areasOf(plp.city).slice(0, 12);
+---
+<Base lang={lang} title={title} description={description} path={path} alternates={alt} crumbs={crumbs} jsonld={ld} mdTwin={plp.page === 1}>
+  <section class="page-hero">
+    <div class="wrap prose">
+      <span class="eyebrow"><Icon name="pin" size={18} />{fa ? c.fa : c.en}</span>
+      <h1>{base}</h1>
+      <div class="answer"><p>{description}</p></div>
+      <div class="btn-row" style="margin-block-start:18px">
+        <a class="btn btn-primary" href={alertCity(c)} rel="nofollow noopener"><Icon name="bell" />{fa ? 'هشدار آگهی تازه در تلگرام' : 'Get new-listing alerts on Telegram'}</a>
+        <a class="btn btn-ghost" href={botCity(c)} rel="nofollow noopener">{fa ? `همهٔ آگهی‌ها در ربات` : 'All listings in the bot'}</a>
+      </div>
+    </div>
+  </section>
+  <section class="section-tight">
+    <div class="wrap">
+      <nav class="chips" aria-label={fa ? 'نوع خانه' : 'Home type'}>
+        <a class="chip" href={plpPath(c.slug, lang, 'all')} aria-current={plp.kind === 'all' && !plp.area ? 'page' : undefined}>{fa ? 'همه' : 'All'}</a>
+        {kinds.map((k) => <a class="chip" href={plpPath(c.slug, lang, k)} aria-current={plp.kind === k && !plp.area ? 'page' : undefined}>{kindLabel(k, lang)}</a>)}
+      </nav>
+      <HousingCards items={plp.items} lang={lang} />
+      {plp.pages > 1 && (
+        <nav class="pager" aria-label={fa ? 'صفحه‌ها' : 'Pages'}>
+          {Array.from({ length: plp.pages }, (_, i) => i + 1).map((p) => <a class="chip" href={plpPath(c.slug, lang, plp.kind, p, plp.area?.slug)} aria-current={p === plp.page ? 'page' : undefined}>{num(p, lang)}</a>)}
+        </nav>
+      )}
+    </div>
+  </section>
+  {areas.length > 0 && (
+    <section class="section-tight">
+      <div class="wrap">
+        <h2>{fa ? `محله‌های ${c.fa}` : `Areas in ${c.en}`}</h2>
+        <nav class="chips">{areas.map((a) => <a class="chip" href={plpPath(c.slug, lang, 'all', 1, a.slug)}>{fa ? a.fa : a.en} ({num(a.n, lang)})</a>)}</nav>
+      </div>
+    </section>
+  )}
+  <section class="section-tight">
+    <div class="wrap">
+      <a class="btn btn-ghost" href={`/${lang}/${c.slug}/rent/`}>{fa ? `آمار اجارهٔ ${c.fa}` : `${c.en} rent statistics`}</a>
+      <a class="btn btn-ghost" href={`/${lang}/${c.slug}/`}>{fa ? `راهنمای ${c.fa}` : `${c.en} hub`}</a>
+    </div>
+  </section>
+</Base>
+<style>
+  .chips, .pager { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px; }
+  .chip[aria-current='page'] { background: var(--orange); color: #fff; }
+  .pager { justify-content: center; margin-block-start: 22px; }
+</style>
