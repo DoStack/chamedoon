@@ -282,14 +282,23 @@ class PlannerTests(Base):
         self.group(state=G.CHECKING, joined_days=None, account=None, score=30)
         self.assertIsNone(planner.next_task(self.sara, NOW))
 
-    def test_before_dec_28_the_agent_reads_but_does_not_join(self) -> None:
-        early = datetime(2026, 12, 20, 12, 0, tzinfo=dt_timezone.utc)
+    def test_before_dec_28_the_agent_reads_and_joins_but_does_not_post(self) -> None:
+        early = datetime(2026, 12, 20, 16, 0, tzinfo=dt_timezone.utc)  # 11:00 in Toronto
         OutreachSettings.objects.filter(pk=1).update(groups_search_at=early)
-        self.group(state=G.CHECKING, joined_days=None, account=None)
+        wanted = self.group(state=G.CHECKING, joined_days=None, account=None)
         found = self.group(state=G.FOUND, joined_days=None, account=None)
-        task = planner.next_task(self.sara, early)
-        self.assertEqual((task.kind, task.group_id), (K.READ, found.pk))
-        self.assertIsNone(planner.next_task(self.sara, early))
+        task = planner.next_task(self.sara, early)  # the join does not wait for the read backlog
+        self.assertEqual((task.kind, task.group_id), (K.JOIN, wanted.pk))
+        again = planner.next_task(self.sara, early)
+        self.assertEqual((again.kind, again.group_id), (K.READ, found.pk))
+        self.assertTrue(limits.post_block(self.sara, early))  # posting stays held
+        self.assertEqual(planner._gate(self.sara, self.act(wanted, K.POST), early), "blocked")
+        self.assertEqual(planner._gate(self.sara, task, early), "")  # the join itself passes
+
+    def test_joins_wait_for_city_daytime_before_dec_28(self) -> None:
+        night = datetime(2026, 12, 20, 12, 0, tzinfo=dt_timezone.utc)  # 07:00 in Toronto
+        self.group(state=G.CHECKING, joined_days=None, account=None)
+        self.assertIsNone(planner.next_task(self.sara, night))
 
     def test_scan_once_per_12_hours_and_only_own_groups(self) -> None:
         mine = self.group(account=self.sara)

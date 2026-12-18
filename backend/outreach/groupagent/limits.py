@@ -60,7 +60,7 @@ def spambot_clean(account: OutreachAccount, now: datetime) -> bool:
 
 
 def post_block(account: OutreachAccount, now: datetime) -> str:
-    """Why this account may not join or post now, or "" when it may."""
+    """Why this account may not POST now, or "" when it may. Joining is gated separately by joins.join_block."""
     if not can_read(account):
         return "not_a_group_account"
     if account.name not in GROUP_ACCOUNTS:
