@@ -1,0 +1,67 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-docs-1600.avif",
+  "ph-docs-1600.webp",
+  "ph-docs-800.avif",
+  "ph-docs-800.webp",
+  "ph-street-1600.avif",
+  "ph-street-1600.webp",
+  "ph-street-800.avif",
+  "ph-street-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "wcu",
+  "cover-800.webp": "1qeg",
+  "cover.avif": "2qrt",
+  "cover.jpg": "8ia7",
+  "og.jpg": "3x99",
+  "ph-docs-1600.avif": "1l7e",
+  "ph-docs-1600.webp": "26ge",
+  "ph-docs-800.avif": "jik",
+  "ph-docs-800.webp": "ubg",
+  "ph-street-1600.avif": "2ufj",
+  "ph-street-1600.webp": "4p4q",
+  "ph-street-800.avif": "pxh",
+  "ph-street-800.webp": "1a94",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "بلوک‌های مسکونی ساده در یکی از محله‌های برلین",
+   "author": "Singlespeedfahrer",
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Minna-Flake-Platz_Berlin-Prenzlauer_Berg_02.jpg",
+   "byRequired": false
+  },
+  "inline": {
+   "street": {
+    "alt": "نمای ساختمان مسکونی در برلین",
+    "width": 1600,
+    "height": 1040,
+    "author": "Singlespeedfahrer",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Wandmalerei_Kinderladen_Libelle_Gudvanger_Stra%C3%9Fe_Berlin-Prenzlauer_Berg.jpg",
+    "byRequired": false
+   },
+   "docs": {
+    "alt": "پوشه مدارک درخواست، خودکار و لپ‌تاپ روی میز",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}

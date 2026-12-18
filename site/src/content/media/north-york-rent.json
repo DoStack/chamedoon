@@ -1,0 +1,67 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-room-1600.avif",
+  "ph-room-1600.webp",
+  "ph-room-800.avif",
+  "ph-room-800.webp",
+  "ph-ttc-1600.avif",
+  "ph-ttc-1600.webp",
+  "ph-ttc-800.avif",
+  "ph-ttc-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "lfk",
+  "cover-800.webp": "14aw",
+  "cover.avif": "1rz3",
+  "cover.jpg": "4oz8",
+  "og.jpg": "1wfr",
+  "ph-room-1600.avif": "1dg0",
+  "ph-room-1600.webp": "1ttq",
+  "ph-room-800.avif": "e9i",
+  "ph-room-800.webp": "kt6",
+  "ph-ttc-1600.avif": "1rjz",
+  "ph-ttc-1600.webp": "2c1o",
+  "ph-ttc-800.avif": "jd7",
+  "ph-ttc-800.webp": "u16",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "چشم‌انداز ساختمان‌های بلند نورث یورک در تورنتو بالای درختان",
+   "author": "Andrei Vyktor Georgescu",
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:North_York_Skyline_July_2021.jpg",
+   "byRequired": false
+  },
+  "inline": {
+   "room": {
+    "alt": "اتاق اجاره‌ای ساده در بیسمنت با تخت و میز کوچک",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   },
+   "ttc": {
+    "alt": "قطار مترو TTC در ایستگاه، مسیر رفت‌وآمد از نورث یورک",
+    "width": 1600,
+    "height": 1200,
+    "author": "Raysonho @ Open Grid Scheduler / Grid Engine",
+    "licence": "Public domain",
+    "licenceUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Toronto_Subway_Train3.jpg",
+    "byRequired": false
+   }
+  }
+ }
+}
