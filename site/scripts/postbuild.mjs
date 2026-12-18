@@ -53,7 +53,7 @@ for await (const file of walk(dist)) {
   if (LISTING.test(rel)) {
     listingPages++;
     const text = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>/g, ' ').replace(/"@(context|type|id|graph)"/g, '""').replace(/<[^>]+>/g, ' ').replace(/\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?/g, ' ');
-    const hit = text.match(/@\w|https?:\/\/(?!(?:www\.)?(?:chamedoon\.info|wikidata\.org|schema\.org)\b)|(?<!\/\/)\bwww\.|t\.me\/|wa\.me|(?:\d[\s().-]?){10,}|[\w-]+@[\w-]+\.\w+/i);
+    const hit = text.match(/@\w|https?:\/\/(?!(?:www\.)?(?:chamedoon\.info|wikidata\.org|schema\.org)\b)(?!www\.instagram\.com\/chamedoon_ww\/)|(?<!\/\/)\bwww\.|t\.me\/|wa\.me|(?:\d[\s().-]?){10,}|[\w-]+@[\w-]+\.\w+/i);
     if (hit || /\d{3,}-\d{3,}|\d{7,}/.test(rel.replace(/-\d+\/index\.html$/, '/'))) problems.push(`contact data in listing page ${rel}: ${hit ? hit[0].slice(0, 30) : 'url'}`);
     continue; // listing pages get no Markdown twin and no llms-full.txt entry
   }
