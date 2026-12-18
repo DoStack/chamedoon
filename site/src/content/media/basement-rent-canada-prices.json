@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-docs-1600.avif",
+  "ph-docs-1600.webp",
+  "ph-docs-800.avif",
+  "ph-docs-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "hc1",
+  "cover-800.webp": "rqa",
+  "cover.avif": "1hky",
+  "cover.jpg": "4662",
+  "og.jpg": "28ww",
+  "ph-docs-1600.avif": "1kno",
+  "ph-docs-1600.webp": "242s",
+  "ph-docs-800.avif": "jiq",
+  "ph-docs-800.webp": "sgm",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "اتاق نشیمن روشن یک بیسمنت مبله با پنجره‌های کوچک بالای دیوار، کاناپه و میز کار",
+   "ai": true
+  },
+  "inline": {
+   "docs": {
+    "alt": "کلید و برگه‌های قرارداد اجاره روی میز چوبی کنار پنجره",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
