@@ -106,6 +106,17 @@ class AccountTests(ConsoleBase):
         self.account.refresh_from_db()
         self.assertTrue(self.account.enabled)
 
+    def test_account_target_by_name(self):
+        """The Pulse pages send the account name, not the id."""
+        console.run(self.boss, "account_set", self.account.name, {"field": "daily_limit", "value": "9", "why": "by name"})
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.daily_limit, 9)
+        console.run(self.boss, "account_pause", self.account.name, {"hours": "1", "why": "by name"})
+        console.run(self.boss, "account_resume", self.account.name, {"why": "by name"})
+        with self.assertRaises(console.ConsoleError) as ctx:
+            console.run(self.boss, "account_set", "nobody", {"field": "daily_limit", "value": "9", "why": "x"})
+        self.assertEqual(ctx.exception.code, "bad_target")
+
     def test_cap_can_be_set(self):
         console.run(self.boss, "account_set", str(self.account.pk), {"field": "daily_limit", "value": "7", "why": "slow down"})
         self.account.refresh_from_db()
