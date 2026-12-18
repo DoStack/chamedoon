@@ -2645,6 +2645,48 @@ class Audit1618Tests(AgentTestCase):
         turn = conversation.turns.order_by("-telegram_message_id").first()
         self.assertTrue(agent.media_ack(conversation, turn).startswith("عکس‌ها رسید"))
 
+    def test_a_photo_is_only_asked_for_when_the_sender_has_an_active_offer(self) -> None:
+        """Worker warnings `photo of turn 1201/817 was not taken: no_listing`: the backend asked for the photo of a sender who owns only a
+        seek, the worker downloaded it and attach_chat_photo refused it. Asking and attaching now use the same rule."""
+        from home.models import HomeListing, ListingKind, ListingStatus
+        from outreach import agent
+
+        telegram_id = self.message.recipient_telegram_id
+        owner = agent.record_inbound("niloofar", telegram_id, "sara_b", 701, "", True)
+        self.assertTrue(owner.want_photo)
+        from home.ownership import owned_listings
+
+        HomeListing.objects.filter(pk__in=list(owned_listings(telegram_id).values_list("pk", flat=True))).update(kind=ListingKind.WANTED)
+        seeker = agent.record_inbound("niloofar", telegram_id, "sara_b", 702, "", True)
+        self.assertFalse(seeker.want_photo)
+        again = agent.record_inbound("niloofar", telegram_id, "sara_b", 702, "", True)
+        self.assertFalse(again.want_photo)
+
+    def test_a_reply_that_failed_peer_unknown_is_queued_once_more_with_the_username(self) -> None:
+        """Chat 203 (2026-12-17): the account did not know the chat by id, the reply ended `PEER_UNKNOWN` and nobody retried."""
+        from outreach import agent
+        from outreach.models import OutreachConversation, OutreachTurn, TurnDirection, TurnStatus
+
+        found = self.say("سلام")
+        conversation = OutreachConversation.objects.get()
+        conversation.username = "sara_b"
+        conversation.save(update_fields=["username"])
+        failed = OutreachTurn.objects.create(
+            conversation=conversation, direction=TurnDirection.OUT, text="ببخشید که دیر جواب دادم", status=TurnStatus.DONE, action_detail={"v2": True, "error": "PEER_UNKNOWN"}
+        )
+        now = timezone.now()
+        self.assertGreaterEqual(agent.reopen_waiting("niloofar", now), 1)
+        failed.refresh_from_db()
+        self.assertEqual(failed.status, TurnStatus.PENDING)
+        self.assertTrue(failed.action_detail["peer_retried"])
+        self.assertNotIn("error", failed.action_detail)
+        handed = agent.next_reply("niloofar", now)
+        self.assertEqual(handed["turn_id"], failed.pk)
+        self.assertEqual(handed["username"], "sara_b")
+        # failing again does not loop: one retry only
+        agent.reply_sent(failed.pk, ok=False, error="PEER_UNKNOWN")
+        self.assertEqual(agent.reopen_waiting("niloofar", now), 0)
+
     def test_our_own_reply_is_not_an_answer_by_person(self) -> None:
         from outreach import agent
         from outreach.models import OutreachConversation, TurnStatus

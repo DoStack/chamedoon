@@ -309,6 +309,10 @@ class TakeoverTests(HumanQueueTestCase):
         tasks.report(message.pk, "sara", "sent", now=self.noon)
         OutreachSettings.objects.filter(pk=1).update(agent_enabled=True)
         found = agent.record_inbound("sara", POSTER_ID, "poster_0", 900, "سلام، هنوز هست؟", False, now=self.noon)
+        from outreach.models import OutreachTurn
+
+        # created_at is the real clock; reopen_waiting (2 h rule) compares it with `now`: before Berlin 10:00 the test noon is hours ahead of it.
+        OutreachTurn.objects.filter(pk=found.turn.pk).update(created_at=self.noon)
         return OutreachConversation.objects.get(telegram_user_id=POSTER_ID), found.turn
 
     def test_the_agent_answers_after_three_minutes_on_the_same_account(self) -> None:
