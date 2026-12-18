@@ -234,7 +234,7 @@ def report_forward(plan: AdForward, *, ok: bool, message_id: int | None = None, 
     who = plan.account
     cls = retry_class(plan.error)
     if code in HARD_STOPS:
-        stop_group(plan.group, f"{GROUP_STOPS[code]} ({now:%Y-%m-%d})", now)
+        stop_group(plan.group, f"{GROUP_STOPS[code].replace('monis', who or ACCOUNT, 1)} ({now:%Y-%m-%d})", now)
     elif cls in ("media", "account"):
         # the group (or this account in it) cannot take this post: same day, another kind / another account. Never from an account that is stopped.
         revive(plan, now, fresh=True)
