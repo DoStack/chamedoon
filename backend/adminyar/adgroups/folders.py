@@ -33,4 +33,7 @@ def plan() -> list[dict]:
             if key not in folder["_seen"] and (peer["username"] or peer["tg_id"]):
                 folder["_seen"].add(key)
                 folder["peers"].append(peer)
-    return [{"title": f["title"], "peers": f["peers"]} for _, f in sorted(folders.items())]
+    # Telegram caps folders per account (10, more with Premium): biggest cities first, country folders last.
+    countries = {PREFIX + name for name in COUNTRY.values()}
+    ordered = sorted(folders.values(), key=lambda f: (f["title"] in countries, -len(f["peers"]), f["title"]))
+    return [{"title": f["title"], "peers": f["peers"]} for f in ordered]

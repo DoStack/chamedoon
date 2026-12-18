@@ -125,7 +125,10 @@ async def sync_folders(client: TelegramClient, name: str) -> dict:
             await client(functions.messages.UpdateDialogFilterRequest(id=new.id, filter=new))
             logger.info("%s: folder %s -> %d chats", name, title, len(peers))
         except errors.RPCError as exc:
-            logger.warning("%s: folder %s not saved (%s)", name, title, type(exc).__name__)
+            reason = getattr(exc, "message", "") or type(exc).__name__
+            logger.warning("%s: folder %s not saved (%s), %d folders on the account", name, title, reason, len(filters))
+            if "TOO_MUCH" in reason or "LIMIT" in reason:
+                break  # the account is at its folder limit: stop here, the biggest cities come first in the plan
         await asyncio.sleep(random.uniform(2, 5))
     return out
 
