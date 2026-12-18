@@ -328,6 +328,20 @@ def can_work(account: str, state: AdLaneState, now: datetime) -> str:
     return account_hold(account, state, now)
 
 
+def has_due(account: str, now: datetime | None = None) -> bool:
+    """True when a group forward is due for this account and it may do it today (agent priority 2026-12-18: group
+    sends come before any first DM). Mirrors claim_next without claiming; never true for a lane that is stopped, an
+    account on hold, or a fallback account that already forwarded today, so a DM is never held for work that cannot go."""
+    now = now or timezone.now()
+    state = AdLaneState.load()
+    if can_work(account, state, now):
+        return False
+    if account != state.account and AdForward.objects.filter(account=account, status__in=[AdForwardStatus.CLAIMED, AdForwardStatus.SENT], done_at__gte=toronto_day_range(now)[0]).exists():
+        return False
+    due = AdForward.objects.filter(status=AdForwardStatus.PENDING, account=account, due_at__lte=now, group__ad_allowed=True, group__ad_status="active").select_related("group")
+    return any(window_open(row.group, row.day, now) for row in due)
+
+
 def claim_next(account: str, now: datetime | None = None) -> AdForward | None:
     """The next forward that is due, for this account. Marks it claimed. None when nothing is due or the account may not work."""
     now = now or timezone.now()

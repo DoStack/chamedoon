@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Case, Count, F, IntegerField, Q, When
 from django.utils import timezone
 
 from item_requests.models import ItemRequest, RequestStatus, RequestType
@@ -480,10 +480,20 @@ def claim_next_message(
             # A first message or P1G whose kind is switched off waits in the queue; it is not dropped.
             .exclude(kind__in=[kind for kind in (*FIRST_CONTACT_KINDS, OutreachKind.P1G) if kind not in conf.enabled_kinds()])
             .select_related("recipient", "demand_request", "listing", "listing__post", "listing__post__source", "conversation", "account")
-            .order_by(F("source_at").desc(nulls_last=True), "-pk")[:CLAIM_BATCH]
         )
-        queued = list(queued)
-        if account is not None and first_contact and not human and conf.v2("seeker_first"):
+        strict_seekers = account is not None and first_contact and not human
+        if strict_seekers:
+            # Agent priority (Mohammad 2026-12-18): among cold DMs, seekers first, posters only when no seeker is
+            # due for this account. Sorted in the query so a seeker deeper than CLAIM_BATCH is still seen.
+            queued = queued.order_by(
+                Case(When(kind__in=SEEKER_FIRST_KINDS, conversation__isnull=True, then=0), default=1, output_field=IntegerField()),
+                F("source_at").desc(nulls_last=True),
+                "-pk",
+            )
+        else:
+            queued = queued.order_by(F("source_at").desc(nulls_last=True), "-pk")
+        queued = list(queued[:CLAIM_BATCH])
+        if strict_seekers:
             queued = seeker_first(queued, account, now)
         for message in queued:
             if message.conversation_id and (account is None or message.conversation.account_id != account.pk):
@@ -647,7 +657,7 @@ def claim_next_message(
     return None, "outside_window" if outside_window else "empty"
 
 
-SEEKER_FIRST_KINDS = (OutreachKind.S1, OutreachKind.S1B)
+SEEKER_FIRST_KINDS = (OutreachKind.S1, OutreachKind.S1B, OutreachKind.S2)
 POSTER_FIRST_KINDS = (OutreachKind.P1, OutreachKind.P1Q, OutreachKind.P6)
 # Germany first among seekers: Berlin, Cologne and Hamburg hold most wanted posts and their seekers came back most
 # (review 2026-12-01 §1.3 and §7.1).
@@ -655,14 +665,9 @@ SEEKER_CITIES_FIRST = ("Berlin", "Cologne", "Hamburg")
 
 
 def seeker_first(queued: list[OutreachMessage], account, now: datetime) -> list[OutreachMessage]:
-    """At least half of this account's cold DMs of the last 24 hours go to wanted posts when any are queued: while it
-    sent no more seekers than posters, seekers go first (Germany first), else the usual newest-first order."""
-    since = now - ROLLING_DAY
-    sent = OutreachMessage.objects.filter(account=account, status__in=(OutreachStatus.SENDING, OutreachStatus.SENT), sent_at__gte=since)
-    seekers = sent.filter(kind__in=SEEKER_FIRST_KINDS).count()
-    posters = sent.filter(kind__in=POSTER_FIRST_KINDS).count()
-    if seekers > posters:
-        return queued
+    """Strict: every cold DM to a seeker (wanted post) goes before any to a poster; Germany first among seekers, the
+    rest keep the newest-first order. A seeker that is not due for this account (send window, owner, freshness) is
+    skipped by the claim loop, so the next poster goes then (agent priority 2026-12-18)."""
 
     def rank(item: tuple[int, OutreachMessage]) -> tuple:
         index, message = item

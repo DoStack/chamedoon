@@ -250,6 +250,14 @@ def _claim_for_account(name, now: datetime | None = None) -> tuple[OutreachMessa
             return None, gate
 
         cold = note_role(account, now) == "first_dm"
+        group_first = False
+        if cold:
+            from adminyar.adgroups.plan import has_due
+
+            # Agent priority (Mohammad 2026-12-18): a due group send comes before any first DM. The account still
+            # answers its own chats; cold first messages wait until no group forward is due for it.
+            group_first = has_due(account.name, now)
+            cold = not group_first
         message, reason = claim_next_message(
             now,
             account=account,
@@ -257,7 +265,7 @@ def _claim_for_account(name, now: datetime | None = None) -> tuple[OutreachMessa
             first_contact=cold,
         )
         if message is None:
-            return None, reason
+            return None, ("group_first" if group_first and reason == "empty" else reason)
         message.account = account
         message.save(update_fields=["account", "updated_at"])
         account.last_sent_at = now

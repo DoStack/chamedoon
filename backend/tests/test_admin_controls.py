@@ -490,3 +490,42 @@ class NumbersTests(OutreachTestCase):
         self.assertEqual(len(table["rows"]), 30)
         self.assertEqual(table["rows"][-1]["city"], "6 other cities")
         self.assertEqual(table["total"], 35)
+
+
+# ---------------------------------------------------------------- agent priority (Mohammad 2026-12-18): groups, then seekers, then posters
+
+
+class GroupFirstTests(OutreachTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        set_outreach(send_start_hour=0, send_end_hour=24)
+
+    def test_a_due_group_send_holds_cold_dms_but_not_replies(self) -> None:
+        OutreachAccount.objects.create(name="monis")
+        seen = {}
+
+        def fake(now, **kwargs):
+            seen.update(kwargs)
+            return None, "empty"
+
+        with patch("adminyar.adgroups.plan.has_due", return_value=True), patch("outreach.accounts.claim_next_message", side_effect=fake):
+            self.assertEqual(claim_for_account("monis", _local_noon()), (None, "group_first"))
+        self.assertFalse(seen["first_contact"])  # replies in its own chats still go
+
+    def test_no_group_due_cold_dms_go_normally(self) -> None:
+        OutreachAccount.objects.create(name="fateme")
+        seen = {}
+
+        def fake(now, **kwargs):
+            seen.update(kwargs)
+            return None, "empty"
+
+        with patch("adminyar.adgroups.plan.has_due", return_value=False), patch("outreach.accounts.claim_next_message", side_effect=fake):
+            self.assertEqual(claim_for_account("fateme", _local_noon()), (None, "empty"))
+        self.assertTrue(seen["first_contact"])
+
+    def test_an_account_without_groups_is_never_held(self) -> None:
+        # fateme has no ad forwards at all: has_due is False for a real lane with nothing planned for her
+        from adminyar.adgroups.plan import has_due
+
+        self.assertFalse(has_due("fateme", _local_noon()))
