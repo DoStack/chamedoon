@@ -198,7 +198,7 @@ class GroupTests(ConsoleBase):
     def test_ad_group_flags(self):
         from adminyar.models import AdForward, AdForwardStatus, TargetGroup
 
-        channel = HomeChannel.objects.create(country="DE", city="Hamburg", username="c_hh", chat_id=-100777)
+        channel, _ = HomeChannel.objects.update_or_create(country="DE", city="Hamburg", defaults={"username": "c_hh", "chat_id": -100777})
         group = TargetGroup.objects.create(username="adg", channel=channel, ad_allowed=True)
         due = timezone.now() + timedelta(hours=2)
         forward = AdForward.objects.create(group=group, channel=channel, kind="single", day=due.date(), due_at=due)
@@ -224,7 +224,7 @@ class GroupTests(ConsoleBase):
     def test_forward_stop_only_when_pending(self):
         from adminyar.models import AdForward, AdForwardStatus, TargetGroup
 
-        channel = HomeChannel.objects.create(country="DE", city="Hamburg", username="c_hh", chat_id=-100777)
+        channel, _ = HomeChannel.objects.update_or_create(country="DE", city="Hamburg", defaults={"username": "c_hh", "chat_id": -100777})
         group = TargetGroup.objects.create(username="adg", channel=channel, ad_allowed=True)
         due = timezone.now() + timedelta(hours=2)
         forward = AdForward.objects.create(group=group, channel=channel, kind="single", day=due.date(), due_at=due)

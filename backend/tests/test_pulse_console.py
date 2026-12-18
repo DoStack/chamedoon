@@ -52,7 +52,7 @@ class PulseConsoleTests(TestCase):
         )
         self.chat = OutreachConversation.objects.create(telegram_user_id=9, username="someone", account=self.sara)
         self.group = OutreachGroup.objects.create(username="grp", title=EVIL, state=GroupState.ACTIVE, account=self.sara)
-        channel = HomeChannel.objects.create(country="CA", city="Toronto", username="c_to", chat_id=-100999)
+        channel, _ = HomeChannel.objects.update_or_create(country="CA", city="Toronto", defaults={"username": "c_to", "chat_id": -100999})
         HomeFeedPost.objects.create(channel=channel, kind="single", week_key="2026W51", texts={"1": "a", "2": "b"}, status=FeedPostStatus.APPROVED, send_after=timezone.now() + timedelta(hours=1))
 
     def page(self, view, path, user=None):
