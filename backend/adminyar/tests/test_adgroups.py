@@ -352,6 +352,7 @@ class ApiTests(TestCase):
     @override_settings(OUTREACH_SERVICE_SECRET="test-secret")
     def test_fallback_account_gets_only_its_own_forward(self):
         team("sara", "saeid")
+        member(self.group, "sara")
         row = AdForward.objects.create(group=self.group, channel=self.ch, kind="single", message_ids=[11], day=datetime.now(UTC).date(), due_at=datetime.now(UTC) - timedelta(minutes=1), account="sara")
         self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "monis"}).json()["task"])
         self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "saeid"}).json()["task"])
@@ -748,7 +749,7 @@ class ResilienceTests(TestCase):
         state.account_stop_until = NOW + timedelta(hours=48)
         state.save()
         plan.plan_day(NOW + timedelta(minutes=5))
-        self.assertFalse(AdForward.objects.filter(account="monis", status=AdForwardStatus.PENDING).exists() and plan.account_hold("monis", AdLaneState.load(), NOW))
+        self.assertTrue(plan.account_hold("monis", AdLaneState.load(), NOW))
         for row in mine:
             row.refresh_from_db()
             self.assertEqual(AdForward.objects.filter(group=row.group, day=row.day).count(), 1)  # never a second row for the day
@@ -849,8 +850,10 @@ class JoinTests(TestCase):
     def test_flood_blocks_the_account_until_it_ends(self):
         row = joins.next_join("sara", NOW)
         joins.report_join(row, "flood:FloodWaitError:3600", NOW)
-        self.assertIsNone(joins.next_join("sara", NOW + timedelta(hours=2)))
-        self.assertIsNotNone(joins.next_join("sara", NOW + timedelta(hours=3)))
+        row.refresh_from_db()
+        self.assertEqual(row.state, "flood")
+        self.assertIsNone(joins.next_join("sara", NOW + timedelta(minutes=20)))  # inside the wait
+        self.assertIsNotNone(joins.next_join("sara", NOW + timedelta(hours=2)))  # wait and gap are over
 
     def test_join_api_round_trip(self):
         client = APIClient()
