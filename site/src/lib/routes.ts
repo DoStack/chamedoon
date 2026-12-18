@@ -2,7 +2,7 @@
 import { CITIES, VIDEOS } from './site';
 import { typesWithData, updatedDay } from './stats';
 import { housing, courier, indexable, courierIndexable, pdpPath, courierPath, plpsOf, plpPath, courierRoutes, courierPlpPath, lastmod as day } from './listings';
-import { getPosts, postPath, slugify, tagIndex, MIN_TAG_POSTS, lastModified, coverFor } from './blog';
+import { getPosts, postPath, slugify, tagIndex, INDEX_TAG_POSTS, lastModified, coverFor } from './blog';
 
 export const LISTINGS_PER_SITEMAP = 45000; // protocol limit is 50 000 URLs
 export const LAUNCH = '2026-11-20'; // static pages: content written on this date; bump when their copy changes
@@ -46,7 +46,7 @@ export async function allEntries(): Promise<Entry[]> {
     const ps = posts.filter((p) => p.data.category === cat);
     pair(`/fa/blog/category/${slugify(cat)}/`, null, ps.map(lastModified).sort().at(-1)!, 'blog');
   }
-  for (const [k, v] of await tagIndex()) if (v.posts.length >= MIN_TAG_POSTS) pair(`/fa/blog/tag/${k}/`, null, v.posts.map(lastModified).sort().at(-1)!, 'blog');
+  for (const [k, v] of await tagIndex()) if (v.posts.length >= INDEX_TAG_POSTS) pair(`/fa/blog/tag/${k}/`, null, v.posts.map(lastModified).sort().at(-1)!, 'blog');
   // Listing pages: lastmod is the listing's own update day. Chunked so no file passes LISTINGS_PER_SITEMAP URLs.
   const L: Omit<Entry, 'group'>[] = [];
   const lpair = (fa: string, en: string, lastmod: string) => { const alt = { fa, en }; L.push({ path: fa, lastmod, alt }, { path: en, lastmod, alt }); };
