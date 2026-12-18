@@ -689,7 +689,8 @@ class HasDueTests(TestCase):
         self.assertFalse(plan.has_due("monis", NOW + timedelta(minutes=1)))
 
     def test_fallback_account_that_forwarded_today_does_not(self):
-        sent = self.forward(account="sara", due=NOW - timedelta(hours=1), status=AdForwardStatus.SENT)
+        other = ad_group("grp_other", self.ch)
+        sent = AdForward.objects.create(group=other, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW - timedelta(hours=1), status=AdForwardStatus.SENT, account="sara")
         AdForward.objects.filter(pk=sent.pk).update(done_at=NOW)
         self.forward(account="sara", due=NOW + timedelta(minutes=5))
         self.assertFalse(plan.has_due("sara", NOW + timedelta(minutes=10)))
