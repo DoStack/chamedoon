@@ -7,7 +7,8 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from adminyar.adgroups import plan, report, results, sync, winner
-from adminyar.models import AdForward, AdForwardStatus, AdLaneState, ForwardLog, TargetGroup
+from adminyar.adgroups import joins
+from adminyar.models import AdForward, AdForwardStatus, AdLaneState, AdMember, ForwardLog, TargetGroup
 from home.models import FeedPostKind, FeedPostStatus, HomeChannel, HomeContentPost, HomeFeedPost
 
 UTC = dt_timezone.utc
@@ -345,7 +346,8 @@ class ApiTests(TestCase):
 
     @override_settings(OUTREACH_SERVICE_SECRET="test-secret")
     def test_other_account_gets_no_task(self):
-        self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "sara"}).json()["task"])
+        task = self.post("/api/outreach/adgroup/next/", {"account": "sara"}).json()["task"]
+        self.assertIsNone(task)  # sara has no outreach account row here: no work at all
 
     @override_settings(OUTREACH_SERVICE_SECRET="test-secret")
     def test_fallback_account_gets_only_its_own_forward(self):
@@ -402,6 +404,12 @@ class PulsePageTests(TestCase):
         self.assertIn("grp_page", body)
         self.assertIn(winner.UNKNOWN, body)
         self.assertNotIn("<script>x</script>", body)
+
+
+def member(group, *accounts, state="member"):
+    """The accounts are joined (or not) in the group: AdMember rows."""
+    for account in accounts:
+        AdMember.objects.update_or_create(group=group, account=account, defaults={"state": state, "can_write": state == "member"})
 
 
 def team(*names):
@@ -486,6 +494,7 @@ class SameDayRetryTests(TestCase):
     # --- account fallback ---------------------------------------------------
     def test_monis_cannot_write_hands_the_group_to_sara_the_same_day(self):
         team("sara", "saeid")
+        member(self.group, "sara", "saeid")
         row = self.row("single")
         out = results.report_forward(row, ok=False, error="cannot_write", now=NOW)
         self.assertEqual((out.status, out.account), (AdForwardStatus.PENDING, "sara"))
@@ -505,6 +514,7 @@ class SameDayRetryTests(TestCase):
 
     def test_blocked_monis_is_skipped_by_the_planner_next_day(self):
         team("sara", "saeid")
+        member(self.group, "sara")
         self.group.ad_blocked = {"monis": f"{NOW:%Y-%m-%d}:cannot write"}
         self.group.save()
         made = plan.plan_day(NOW + timedelta(days=1))
@@ -514,6 +524,7 @@ class SameDayRetryTests(TestCase):
         team("sara", "saeid")
         other = ad_group("grp_r2", self.ch)
         for g in (self.group, other):
+            member(g, "sara", "saeid")
             g.ad_blocked = {"monis": f"{NOW:%Y-%m-%d}:cannot write"}
             g.save()
         made = plan.plan_day(NOW)
@@ -521,6 +532,7 @@ class SameDayRetryTests(TestCase):
 
     def test_all_accounts_blocked_stops_the_group_with_the_reason(self):
         team("sara", "saeid")
+        member(self.group, "sara", "saeid")
         row = self.row("single")
         results.report_forward(row, ok=False, error="cannot_write", now=NOW)
         for name in ("sara", "saeid"):
@@ -534,7 +546,7 @@ class SameDayRetryTests(TestCase):
         self.assertIn("sara", self.group.ad_stop_reason)
         self.assertIn("saeid", self.group.ad_stop_reason)
 
-    def test_banned_has_no_fallback(self):
+    def test_banned_with_no_other_member_stops_the_group(self):
         team("sara", "saeid")
         out = results.report_forward(self.row("single"), ok=False, error="banned", now=NOW)
         self.assertEqual(out.status, AdForwardStatus.FAILED)
@@ -543,6 +555,7 @@ class SameDayRetryTests(TestCase):
 
     def test_fallback_account_on_hold_is_not_used(self):
         team("sara", "saeid")
+        member(self.group, "sara", "saeid")
         from outreach.models import OutreachAccount
 
         OutreachAccount.objects.filter(name__in=["sara", "saeid"]).update(paused_until=NOW + timedelta(days=2))
@@ -552,12 +565,12 @@ class SameDayRetryTests(TestCase):
         self.group.refresh_from_db()
         self.assertEqual(self.group.ad_status, "active")  # not every account tried: the group stays
 
-    def test_flood_on_a_fallback_account_pauses_only_that_account_and_never_retries(self):
+    def test_flood_on_a_fallback_account_pauses_only_that_account_and_the_send_moves_to_a_member(self):
         team("sara", "saeid")
         from outreach.models import OutreachAccount
 
         out = results.report_forward(self.row("single", account="sara"), ok=False, error="peer_flood", now=NOW)
-        self.assertEqual(out.status, AdForwardStatus.FAILED)
+        self.assertEqual((out.status, out.account), (AdForwardStatus.PENDING, "monis"))  # the default member takes it the same day
         self.assertGreater(OutreachAccount.objects.get(name="sara").paused_until, NOW + timedelta(hours=71))
         self.assertIsNone(OutreachAccount.objects.get(name="saeid").paused_until)
         self.assertIsNone(AdLaneState.load().account_stop_until)  # monis is not touched
@@ -700,3 +713,150 @@ class HasDueTests(TestCase):
         self.group.ad_status = "stopped"
         self.group.save()
         self.assertFalse(plan.has_due("monis", NOW + timedelta(minutes=1)))
+
+
+class ResilienceTests(TestCase):
+    """Group send resilience 2026-12-18: join, split over member accounts, failover, backups."""
+
+    def setUp(self):
+        self.ch = channel()
+        feed_post(self.ch, "single", 11)
+        feed_post(self.ch, "three", 12)
+        self.groups = [ad_group(f"grp_{i}", self.ch) for i in range(6)]
+        lane_on()
+        team("monis", "sara", "saeid", "fateme", "niloofar")
+        for g in self.groups:
+            member(g, "sara", "saeid", "fateme", "niloofar")
+
+    def accounts(self, rows):
+        return [r.account for r in rows]
+
+    def test_day_is_split_over_the_member_accounts_not_all_on_monis(self):
+        made = plan.plan_day(NOW)
+        used = self.accounts(made)
+        self.assertEqual(len(made), 6)
+        self.assertGreater(len(set(used)), 1)
+        self.assertLess(used.count("monis"), 6)
+        for account in ("sara", "saeid", "fateme", "niloofar"):
+            self.assertLessEqual(used.count(account), plan.FALLBACK_PER_DAY)
+
+    def test_held_monis_rows_move_to_a_member_the_same_day(self):
+        plan.plan_day(NOW)
+        mine = list(AdForward.objects.filter(account="monis"))
+        self.assertTrue(mine)
+        state = AdLaneState.load()
+        state.account_stop_until = NOW + timedelta(hours=48)
+        state.save()
+        plan.plan_day(NOW + timedelta(minutes=5))
+        self.assertFalse(AdForward.objects.filter(account="monis", status=AdForwardStatus.PENDING).exists() and plan.account_hold("monis", AdLaneState.load(), NOW))
+        for row in mine:
+            row.refresh_from_db()
+            self.assertEqual(AdForward.objects.filter(group=row.group, day=row.day).count(), 1)  # never a second row for the day
+            if row.status == AdForwardStatus.PENDING:
+                self.assertNotEqual(row.account, "monis")
+
+    def test_held_account_is_never_forced(self):
+        from outreach.models import OutreachAccount
+
+        OutreachAccount.objects.filter(name="sara").update(paused_until=NOW + timedelta(days=2), pause_reason="PEER_FLOOD")
+        made = plan.plan_day(NOW)
+        self.assertNotIn("sara", self.accounts(made))
+        self.assertIsNone(plan.claim_next("sara", NOW + timedelta(hours=4)))
+
+    def test_peer_flood_moves_the_send_to_the_next_member(self):
+        group = self.groups[0]
+        row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="monis")
+        out = results.report_forward(row, ok=False, error="peer_flood", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.PENDING)
+        self.assertNotEqual(out.account, "monis")
+        self.assertEqual(AdForward.objects.filter(group=group, day=NOW.date()).count(), 1)
+
+    def test_banned_account_loses_only_that_account(self):
+        group = self.groups[0]
+        row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="sara")
+        out = results.report_forward(row, ok=False, error="banned", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.PENDING)
+        self.assertNotEqual(out.account, "sara")
+        group.refresh_from_db()
+        self.assertEqual(group.ad_status, "active")
+        self.assertEqual(AdMember.objects.get(group=group, account="sara").state, "banned")
+        self.assertNotIn("sara", plan.members_of(group))
+
+    def test_banned_with_no_other_member_leaves_the_group_stopped(self):
+        group = ad_group("grp_only", self.ch)
+        member(group, "sara")
+        member(group, "monis", state="banned")
+        row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="sara")
+        results.report_forward(row, ok=False, error="banned", now=NOW)
+        group.refresh_from_db()
+        self.assertEqual(group.ad_status, "stopped")
+
+    def test_backups_list_other_members(self):
+        state = AdLaneState.load()
+        backups = plan.backups_of(self.groups[0], state, NOW, "monis")
+        self.assertEqual(backups, ["sara", "saeid", "fateme", "niloofar"])
+        rows = report.group_rows(NOW)
+        self.assertTrue(all(len(r.backups) >= 2 for r in rows))
+        self.assertTrue(all(r.primary for r in rows))
+
+
+class JoinTests(TestCase):
+    def setUp(self):
+        self.ch = channel()
+        self.groups = [ad_group(f"jg_{i}", self.ch) for i in range(6)]
+        lane_on()
+        team("monis", "sara", "saeid", "fateme", "niloofar")
+
+    def test_joins_up_to_the_daily_cap_with_a_gap(self):
+        first = joins.next_join("sara", NOW)
+        self.assertIsNotNone(first)
+        self.assertEqual(first.state, "pending")
+        self.assertIsNone(joins.next_join("sara", NOW + timedelta(minutes=10)))  # gap
+        joins.report_join(first, "joined", NOW + timedelta(minutes=1))
+        done = 1
+        at = NOW
+        for _ in range(5):
+            at += timedelta(minutes=95)
+            row = joins.next_join("sara", at)
+            if row is None:
+                break
+            joins.report_join(row, "joined", at)
+            done += 1
+        self.assertEqual(done, joins.JOIN_PER_DAY)
+
+    def test_lane_account_never_joins(self):
+        self.assertIsNone(joins.next_join("monis", NOW))
+
+    def test_no_join_when_account_on_hold(self):
+        from outreach.models import OutreachAccount
+
+        OutreachAccount.objects.filter(name="sara").update(paused_until=NOW + timedelta(days=1), pause_reason="PEER_FLOOD")
+        self.assertIsNone(joins.next_join("sara", NOW))
+
+    def test_banned_and_no_write_groups_are_skipped(self):
+        for g in self.groups[:5]:
+            member(g, "sara", state="banned")
+        member(self.groups[5], "fateme", state="no_write")
+        self.assertIsNone(joins.next_join("sara", NOW))  # 0-4 banned for sara, 5 forbids posting for everyone
+        got = joins.next_join("saeid", NOW)  # saeid may still join the groups sara was banned in, never the no-write one
+        self.assertIsNotNone(got)
+        self.assertNotEqual(got.group_id, self.groups[5].pk)
+
+    def test_quiet_hours_no_join(self):
+        night = NOW.replace(hour=5)  # 00:00 Toronto
+        self.assertIsNone(joins.next_join("sara", night))
+
+    def test_flood_blocks_the_account_until_it_ends(self):
+        row = joins.next_join("sara", NOW)
+        joins.report_join(row, "flood:FloodWaitError:3600", NOW)
+        self.assertIsNone(joins.next_join("sara", NOW + timedelta(hours=2)))
+        self.assertIsNotNone(joins.next_join("sara", NOW + timedelta(hours=3)))
+
+    def test_join_api_round_trip(self):
+        client = APIClient()
+        with override_settings(OUTREACH_SERVICE_SECRET="test-secret"):
+            member_row = AdMember.objects.create(group=self.groups[0], account="sara", state="pending")
+            res = client.post(f"/api/outreach/adgroup/{member_row.pk}/join/", {"result": "joined"}, format="json", HTTP_X_OUTREACH_SECRET="test-secret")
+        self.assertEqual(res.json(), {"ok": True, "state": "member"})
+        member_row.refresh_from_db()
+        self.assertTrue(member_row.can_write)

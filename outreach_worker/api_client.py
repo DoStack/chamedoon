@@ -152,6 +152,10 @@ def adgroup_forward_result(task_id: int, *, ok: bool, message_id: int | None = N
     return _request("POST", f"/api/outreach/adgroup/{task_id}/forward/", body)
 
 
+def adgroup_join_result(task_id: int, result: str) -> dict:
+    return _request("POST", f"/api/outreach/adgroup/{task_id}/join/", {"result": result})
+
+
 def adgroup_check_result(task_id: int, *, when: str, alive: bool, views: int | None = None, reactions: int | None = None, replies: int | None = None, error: str = "") -> dict:
     return _request("POST", f"/api/outreach/adgroup/{task_id}/check/", {"when": when, "alive": alive, "views": views, "reactions": reactions, "replies": replies, "error": error})
 
