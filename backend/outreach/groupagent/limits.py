@@ -123,11 +123,14 @@ def action_block(account: OutreachAccount, kind: str, now: datetime) -> str:
     return ""
 
 
-def group_block(group: OutreachGroup, now: datetime) -> str:
+def group_block(group: OutreachGroup, now: datetime, *, answering: bool = False) -> str:
+    """Why nothing may be written in this group now. A person who talks to us is answered: that skips the weekly wait."""
     if group.stopped:
         return "group_stopped"
     if group.state not in (GroupState.JOINED, GroupState.ACTIVE, GroupState.RESTING):
         return "group_state_" + group.state
+    if answering:
+        return ""
     if not group.joined_at or now - group.joined_at < FIRST_POST_AFTER_JOIN:
         return "first_post_after_7_days"
     last = OutreachGroupAction.objects.filter(group=group, kind__in=POSTING_KINDS, status__in=SPENT).order_by("-created_at").first()
