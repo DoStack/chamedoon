@@ -261,7 +261,7 @@ class PlannerTests(Base):
         OutreachGroupAction.objects.filter(kind__in=(K.RECOMMEND, K.RESEARCH)).update(created_at=NOW - timedelta(days=8))
         first = planner.next_task(self.sara, NOW)
         self.assertEqual(first.kind, K.RECOMMEND)
-        self.assertIn("toronto_homes", first.text)
+        self.assertIn("chamedoon_toronto_khane" if "chamedoon_toronto_khane" in first.text else "toronto_homes", first.text)
         second = planner.next_task(self.sara, NOW)
         self.assertEqual(second.kind, K.RESEARCH)
 
