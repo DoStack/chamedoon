@@ -10,7 +10,7 @@
 </div>
 
 <div class="chipbar"><a class="chip{% if not status %} on{% endif %}" href="?r={{ w.key }}" style="text-decoration:none">All <b>{{ total|intcomma }}</b></a>{% for key, label, n, link, on in chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ key }} <b>{{ n|intcomma }}</b></a>{% endfor %}</div>
-<div class="card"><header><h2>Home posts</h2><span class="sp"></span><span class="muted">stop, skip and send again: admin → Chamedoon Home → Home posts</span></header>
+<div class="card"><header><h2>Home posts</h2><span class="sp"></span><a href="/admin/pulse/console/posts/">Stop, skip, send again</a></header>
   <div class="tw"><table><thead><tr><th>Written</th><th>Channel</th><th>Type</th><th>Text</th><th>Status</th><th>Reason</th><th>Due</th><th>Sent</th><th class="r">Views</th></tr></thead><tbody>
   {% for r in rows %}<tr><td class="muted">{{ r.created }}</td><td>@{{ r.channel }}</td><td>{{ r.kind }}</td><td>{{ r.version }}</td>
     <td><span class="pill {% if r.status == 'sent' %}ok{% elif r.status == 'approved' or r.status == 'draft' %}n{% else %}warn{% endif %}">{{ r.status }}</span></td>

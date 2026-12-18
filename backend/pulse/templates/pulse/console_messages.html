@@ -1,0 +1,26 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="chipbar">{% for key, label, n, link, on in chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }}{% if n is not None %} <b>{{ n|intcomma }}</b>{% endif %}</a>{% endfor %}</div>
+<div class="chipbar"><a class="chip{% if not account %} on{% endif %}" href="{{ all_accounts_link }}" style="text-decoration:none">All accounts</a>{% for name, label, link, on in accounts %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }}</a>{% endfor %}</div>
+<div class="card"><header><h2>Messages</h2><span class="sp"></span><span class="pill n">{{ rows|length }}{% if capped %}+{% endif %}</span></header>
+  <div class="tw"><table><thead><tr><th>When</th><th>Account</th><th>To</th><th>Kind</th><th>Status</th><th>Reason</th><th>Reply</th><th>Message</th><th></th></tr></thead><tbody>
+  {% for m in rows %}<tr>
+    <td class="muted">{{ m.local }}</td><td>{{ m.label }}</td>
+    <td>{% if m.username %}<a class="tg" href="https://t.me/{{ m.username }}" target="_blank" rel="noopener">@{{ m.username }}</a>{% else %}—{% endif %}{% if m.city %} <span class="muted">{{ m.city }}</span>{% endif %}</td>
+    <td>{{ m.kind }}</td>
+    <td><span class="pill {% if m.status == 'SENT' %}ok{% elif m.status == 'QUEUED' or m.status == 'SENDING' %}n{% else %}warn{% endif %}">{{ m.status }}</span></td>
+    <td class="txt">{{ m.reason|default:"—" }}</td>
+    <td class="muted">{{ m.replied|default:"—" }}</td>
+    <td class="txt"><span dir="auto">{{ m.text }}</span></td>
+    <td class="acts">
+      {% if m.status == "QUEUED" %}{% act "message_hold" m.id "Hold" "" %}{% act "message_skip" m.id "Skip" "warn" %}{% endif %}
+      {% if m.status == "HELD" %}{% act "message_send_now" m.id "Send now" "on" %}{% act "message_skip" m.id "Skip" "warn" %}{% endif %}
+      {% if m.status == "SKIPPED" and m.can_send %}{% act "message_send_now" m.id "Send now" "on" %}{% endif %}
+      {% if m.chat_id %}<a href="/admin/pulse/outreach/chat/{{ m.chat_id }}/">chat</a>
+        {% if m.chat_state == "human" %}{% act "chat_give_back" m.chat_id "Give back" "" %}{% else %}{% act "chat_take" m.chat_id "Take chat" "" %}{% endif %}{% endif %}
+    </td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No messages here.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">Send now puts the message back in the queue; the worker runs the same checks and may skip it again. Queued, held and sending always show.{% if capped %} First {{ limit }} shown.{% endif %}</span></footer>
+</div>
+{% endblock %}

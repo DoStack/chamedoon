@@ -1,0 +1,47 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="card"><header><h2>Group agent</h2><span class="sp"></span><span class="pill {% if switch == 'on' %}ok{% else %}warn{% endif %}">{{ switch }}</span></header>
+  <div class="body">{% act "switch" "groups" "Turn on" "on" value="on" %}{% act "switch" "groups" "Turn off" "warn" value="off" %}</div></div>
+
+<div class="chipbar">{% for key, label, link, on in types %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }}</a>{% endfor %}</div>
+{% if kind != "ad" %}<div class="chipbar">{% for key, label, n, link, on in state_chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }}{% if n is not None %} <b>{{ n|intcomma }}</b>{% endif %}</a>{% endfor %}</div>{% endif %}
+
+{% if history_rows %}<div class="card"><header><h2>Decisions: {{ history_name }}</h2></header>
+  <div class="tw"><table><thead><tr><th>When</th><th>From</th><th>To</th><th>Who</th><th>Reason</th></tr></thead><tbody>
+  {% for e in history_rows %}<tr><td class="muted">{{ e.local }}</td><td>{{ e.from_state }}</td><td>{{ e.to_state }}</td><td>{{ e.actor }}</td><td class="txt">{{ e.reason }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+
+{% if kind != "ad" %}
+<div class="card"><header><h2>Outside groups</h2><span class="sp"></span><span class="pill n">{{ outside|length }}</span></header>
+  <div class="tw"><table><thead><tr><th>Group</th><th>State</th><th>Account</th><th>Last post</th><th class="r">Posts</th><th class="r">Stayed</th><th class="r">Entries</th><th>Reason</th><th></th></tr></thead><tbody>
+  {% for g in outside %}<tr>
+    <td>{% if g.link %}<a class="tg" href="{{ g.link }}" target="_blank" rel="noopener">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}{% if g.city %} <span class="muted">{{ g.city }}</span>{% endif %}</td>
+    <td><span class="pill {% if g.state == 'active' or g.state == 'trial' %}ok{% elif g.state == 'dropped' %}warn{% else %}n{% endif %}">{{ g.state }}</span>{% if g.stopped %} <span class="pill warn">stopped</span>{% endif %}</td>
+    <td>{{ g.label }}</td><td class="muted">{{ g.last_post_local }}</td><td class="r">{{ g.posts }}</td><td class="r">{{ g.stayed }}</td><td class="r">{{ g.starts|add:g.opens }}</td>
+    <td class="txt">{{ g.reason|default:"—" }}</td>
+    <td class="acts"><a href="?type=outside&history={{ g.id }}">history</a>
+      {% if g.stopped or g.state == "dropped" %}{% act "group_allow" g.id "Allow" "on" %}{% else %}{% act "group_stop" g.id "Stop" "warn" %}{% endif %}
+      {% if g.state != "dropped" %}{% act "group_drop" g.id "Forbidden" "bad" %}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No groups in this list.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">Forbidden drops the group for good. Resume also marks it allowed again. Stayed is the share still inside after 24 h.</span></footer>
+</div>
+{% endif %}
+
+{% if kind != "outside" %}
+<div class="card"><header><h2>Ad groups</h2><span class="sp"></span><span class="pill n">{{ ad|length }}</span></header>
+  <div class="tw"><table><thead><tr><th>Group</th><th>Channel</th><th>State</th><th>Last</th><th class="r">Forwards (30 d)</th><th class="r">Stayed</th><th class="r">Entries</th><th>Stop reason</th><th></th></tr></thead><tbody>
+  {% for g in ad %}<tr>
+    <td>@{{ g.group.username }}</td><td>{% if g.group.channel %}@{{ g.group.channel.username }}{% else %}—{% endif %}</td>
+    <td><span class="pill {% if g.group.ad_status == 'active' %}ok{% else %}warn{% endif %}">{{ g.group.ad_status }}</span></td>
+    <td class="muted">{{ g.last_local }}</td><td class="r">{{ g.forwards }}</td>
+    <td class="r">{% if g.stayed_pct is None %}—{% else %}{{ g.stayed_pct }}%{% endif %}</td><td class="r">{{ g.starts|add:g.opens|floatformat:1 }}</td>
+    <td class="txt">{{ g.group.ad_stop_reason|default:"—" }}</td>
+    <td class="acts">{% if g.group.ad_status == "active" %}{% act "adgroup_stop" g.group.id "Stop" "warn" %}{% else %}{% act "adgroup_resume" g.group.id "Resume" "on" %}{% endif %}
+      {% act "adgroup_allowed" g.group.id "Not for ads" "" value="off" %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No ad groups yet.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">Entries are 24 h estimates (channel minus its normal rate). Telegram gives no per-group views.</span></footer>
+</div>
+{% if ad_not_allowed %}<div class="card"><header><h2>Other known groups</h2></header>
+  <div class="tw"><table><tbody>{% for g in ad_not_allowed %}<tr><td>{% if g.username %}@{{ g.username }}{% else %}{{ g.title }}{% endif %}</td><td class="muted">{{ g.channel|default:"" }}</td><td class="acts">{% act "adgroup_allowed" g.id "Allow ads" "on" value="on" %}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% endif %}
+{% endblock %}

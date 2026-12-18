@@ -15,6 +15,12 @@
   <div class="brand"><span class="mk">C</span><div><b>Chamedoon Pulse</b><small>Admin analytics</small></div></div>
   <nav class="nav">
     <a href="/admin/pulse/" class="{% if page == 'overview' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/></svg>Overview</a>
+    <span class="grp">Outreach</span>
+    <a href="/admin/pulse/console/" class="{% if page == 'console' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4"/></svg>Console</a>
+    <a href="/admin/pulse/console/agents/" class="{% if page == 'console_agents' or page == 'console_agent' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Agents</a>
+    <a href="/admin/pulse/console/messages/" class="{% if page == 'console_messages' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Messages</a>
+    <a href="/admin/pulse/console/groups/" class="{% if page == 'console_groups' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="17" cy="9" r="3"/><path d="M2 20c0-3 3-5 6-5M22 20c0-3-3-5-6-5M9 20c0-3 2-5 3-5s3 2 3 5"/></svg>Groups</a>
+    <a href="/admin/pulse/console/posts/" class="{% if page == 'console_posts' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/></svg>Posts</a>
     <span class="grp">People</span>
     <a href="/admin/pulse/acquisition/" class="{% if page == 'acquisition' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Acquisition</a>
     <a href="/admin/pulse/users/" class="{% if page == 'users' or page == 'user' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/></svg>Users</a>
@@ -23,7 +29,7 @@
     <a href="/admin/pulse/audience/" class="{% if page == 'audience' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4zM8 9h8M8 12h5"/></svg>Bot audience</a>
     <a href="/admin/pulse/courier/" class="{% if page == 'courier' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 7h12v9H3zM15 10h4l2 3v3h-6M7 19a2 2 0 100-4 2 2 0 000 4zM18 19a2 2 0 100-4 2 2 0 000 4z"/></svg>Courier</a>
     <a href="/admin/pulse/web/" class="{% if page == 'web' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Website</a>
-    <a href="/admin/pulse/outreach/" class="{% if page == 'outreach' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Outreach{% if waiting_badge %}<span class="cnt">{{ waiting_badge }}</span>{% endif %}</a>
+    <a href="/admin/pulse/outreach/" class="{% if page == 'outreach' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Outreach stats{% if waiting_badge %}<span class="cnt">{{ waiting_badge }}</span>{% endif %}</a>
     <a href="/admin/pulse/promo/" class="{% if page == 'promo' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg>Promo &amp; admins</a>
     <span class="grp">Supply</span>
     <a href="/admin/pulse/pipeline/" class="{% if page == 'pipeline' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M4 4h16l-5 8v6l-6 2v-8z"/></svg>Crawler &amp; AI</a>

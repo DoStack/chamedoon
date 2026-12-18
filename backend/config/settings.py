@@ -470,6 +470,12 @@ UNFOLD = {
                         "active": lambda request: request.path.startswith("/admin/pulse/"),
                     },
                     {
+                        "title": "Outreach console",
+                        "icon": "tune",
+                        "link": lambda request: "/admin/pulse/console/",
+                        "active": lambda request: request.path.startswith("/admin/pulse/console/"),
+                    },
+                    {
                         "title": "Numbers by city",
                         "icon": "table_chart",
                         "link": _admin_link("admin:ops_numbers"),
