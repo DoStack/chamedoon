@@ -1,0 +1,45 @@
+{
+ "files": [
+  "cover-800.avif",
+  "cover-800.webp",
+  "cover.avif",
+  "cover.jpg",
+  "og.jpg",
+  "ph-docs-1600.avif",
+  "ph-docs-1600.webp",
+  "ph-docs-800.avif",
+  "ph-docs-800.webp",
+  "photos"
+ ],
+ "durations": {},
+ "cover": {
+  "width": 1600,
+  "height": 900
+ },
+ "versions": {
+  "cover-800.avif": "gvw",
+  "cover-800.webp": "ty6",
+  "cover.avif": "1nk8",
+  "cover.jpg": "4voe",
+  "og.jpg": "2isc",
+  "ph-docs-1600.avif": "1j4t",
+  "ph-docs-1600.webp": "289i",
+  "ph-docs-800.avif": "ihc",
+  "ph-docs-800.webp": "u2i",
+  "photos": "0"
+ },
+ "photos": {
+  "hero": {
+   "alt": "اتاق خالی یک ساختمان قدیمی با پنجره‌های بلند و کف پارکت، یک میز کوچک با لپ‌تاپ",
+   "ai": true
+  },
+  "inline": {
+   "docs": {
+    "alt": "برگه‌های قرارداد، خودکار و ماشین‌حساب روی میز کنار پنجره",
+    "width": 1536,
+    "height": 1024,
+    "ai": true
+   }
+  }
+ }
+}
