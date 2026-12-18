@@ -1,0 +1,41 @@
+{% extends "pulse/base.html" %}{% load humanize %}
+{% block content %}
+{% if d.missing %}
+<div class="card"><div class="body empty">No Instagram snapshot yet. The agent writes it after each daily run.</div></div>
+{% else %}
+<div class="kpis">
+  <div class="kpi"><span class="l">Agent</span><span class="v">{% if d.stop %}<span class="pill warn">stopped</span>{% else %}<span class="pill ok">running</span>{% endif %}</span><span class="s">{% if d.stop %}{{ d.stop.reason|default:d.stop }}{% else %}rejected {{ d.counters.rejected|default:0 }}/3 · failed {{ d.counters.failed|default:0 }}/2{% endif %}</span></div>
+  <div class="kpi"><span class="l">Posts, last 14 days</span><span class="v">{{ d.totals.sent|intcomma }} sent</span><span class="s">{{ d.totals.story }} stories · {{ d.totals.reel }} reels · {{ d.totals.carousel }} carousels · {{ d.totals.post }} feed · {{ d.totals.error }} failed</span></div>
+  <div class="kpi"><span class="l">Model spend today</span><span class="v">${{ d.spend_today.usd|default:0|floatformat:2 }}</span><span class="s">cap ${{ d.spend_cap }} · {{ d.spend_today.calls|default:0 }} calls{% if d.spend_today.free_calls %} · {{ d.spend_today.free_calls }} free{% endif %}</span></div>
+  <div class="kpi"><span class="l">Buffer requests left</span><span class="v">{{ d.buffer.24h|default:"—" }}</span><span class="s">24 h · 30 days: {{ d.buffer.30d|default:"—" }}</span></div>
+  <div class="kpi"><span class="l">Snapshot</span><span class="v" style="font-size:18px">{{ d.generated }}</span><span class="s">{% if d.stale %}<span class="pill warn">older than {{ d.age_h }} h</span>{% else %}fresh{% endif %}</span></div>
+</div>
+
+<div class="grid">
+  <div class="card c6"><header><h2>Posts per day by type</h2></header><div class="body"><div class="ch sm" id="ch-ig_days"></div></div></div>
+  <div class="card c6"><header><h2>Follows and views per day</h2></header><div class="body"><div class="ch sm" id="ch-ig_follow"></div></div></div>
+  <div class="card c6"><header><h2>Model spend per day (USD)</h2></header><div class="body"><div class="ch sm" id="ch-ig_spend"></div></div></div>
+  <div class="card c6"><header><h2>Publish result per day</h2></header>
+    <div class="tw"><table><thead><tr><th>Day</th><th class="r">Sent</th><th class="r">Queued</th><th class="r">Failed</th><th class="r">Buffer calls</th></tr></thead><tbody>
+    {% for r in d.days %}<tr><td>{{ r.day }}</td><td class="r">{{ r.sent }}</td><td class="r">{{ r.scheduled }}</td><td class="r">{% if r.error %}<span class="pill warn">{{ r.error }}</span>{% else %}0{% endif %}</td><td class="r">{{ r.calls|default_if_none:"—" }}</td></tr>{% endfor %}
+    </tbody></table></div></div>
+</div>
+
+<div class="card"><header><h2>Queued next</h2></header>
+  <div class="tw"><table><thead><tr><th></th><th>Due</th><th>Type</th><th>Text</th></tr></thead><tbody>
+  {% for r in d.next %}<tr><td>{% if r.thumb %}<img src="/admin/pulse/instagram/thumb/{{ r.id }}/" alt="" style="height:56px;border-radius:6px">{% endif %}</td><td class="muted">{{ r.when }}</td><td>{{ r.type }}</td><td class="txt">{{ r.text|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">Nothing queued.</td></tr>{% endfor %}</tbody></table></div></div>
+
+<div class="card"><header><h2>Posts and results</h2></header>
+  <div class="tw"><table><thead><tr><th></th><th>When</th><th>Type</th><th>Status</th><th>Text</th><th class="r">Views</th><th class="r">Reach</th><th class="r">Likes</th><th class="r">Comments</th><th class="r">Follows</th></tr></thead><tbody>
+  {% for r in d.posts %}<tr><td>{% if r.thumb %}<img src="/admin/pulse/instagram/thumb/{{ r.id }}/" alt="" style="height:44px;border-radius:5px">{% endif %}</td><td class="muted">{{ r.when }}</td><td>{{ r.type }}</td>
+    <td><span class="pill {% if r.status == 'sent' %}ok{% elif r.status == 'error' %}warn{% else %}n{% endif %}">{{ r.status }}</span></td>
+    <td class="txt">{% if r.link %}<a class="tg" href="{{ r.link }}">{{ r.text|default:"open" }}</a>{% else %}{{ r.text|default:"—" }}{% endif %}</td>
+    <td class="r">{{ r.views|default_if_none:"—" }}</td><td class="r">{{ r.reach|default_if_none:"—" }}</td><td class="r">{{ r.likes|default_if_none:"—" }}</td><td class="r">{{ r.comments|default_if_none:"—" }}</td><td class="r">{{ r.follows|default_if_none:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="10" class="empty">No posts yet.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">Buffer metrics appear about a day after posting; "—" means the platform has not reported it</span></footer></div>
+
+<div class="card"><header><h2>Last run log</h2></header><div class="body"><pre class="src" style="white-space:pre-wrap;margin:0">{{ d.log }}</pre></div>
+  <footer><span class="src">social agent on the mini PC · snapshot file, read only</span></footer></div>
+{% endif %}
+{% endblock %}

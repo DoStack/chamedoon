@@ -1,6 +1,6 @@
 from django.urls import path
 
-from pulse import adgroups_page, agent_page, console_pages, feedposts_page, views
+from pulse import adgroups_page, agent_page, console_pages, feedposts_page, instagram_page, views
 
 app_name = "pulse"
 urlpatterns = [
@@ -28,6 +28,8 @@ urlpatterns = [
     path("admin/pulse/posts/", views.posts, name="posts"),
     path("admin/pulse/posts/<int:post_id>/", views.post_detail, name="post"),
     path("admin/pulse/home-posts/", feedposts_page.home_posts, name="home_posts"),
+    path("admin/pulse/instagram/", instagram_page.instagram, name="instagram"),
+    path("admin/pulse/instagram/thumb/<str:post_id>/", instagram_page.thumb, name="instagram_thumb"),
     path("admin/pulse/ad-groups/", adgroups_page.ad_groups, name="ad_groups"),
     path("admin/pulse/doubts/", views.doubts, name="doubts"),
     path("admin/pulse/listings/", views.listings, name="listings"),
