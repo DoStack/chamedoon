@@ -23,6 +23,7 @@ YIELD_POLL_SECONDS = 150
 FOLDER_EVERY_SECONDS = 6 * 3600
 FOLDER_PREFIX = "CHM "
 FOLDER_PEER_LIMIT = 100
+COUNTRY_NAMES = {"Canada", "Germany"}  # same as adminyar/adgroups/folders.py COUNTRY
 _last_folders: dict[str, float] = {}
 
 
@@ -105,6 +106,7 @@ async def sync_folders(client: TelegramClient, name: str) -> dict:
     mine = {_title_text(f.title): f for f in filters if hasattr(f, "include_peers") and _title_text(f.title).startswith(FOLDER_PREFIX)}
     used_ids = {f.id for f in filters if hasattr(f, "id")}
     out = {}
+    countries = {FOLDER_PREFIX + n for n in COUNTRY_NAMES}
     for folder in plan:
         title = folder["title"]
         peers = _wanted(folder, index)
@@ -121,14 +123,28 @@ async def sync_folders(client: TelegramClient, name: str) -> dict:
             fid = next(i for i in range(2, 256) if i not in used_ids)
             used_ids.add(fid)
             new = types.DialogFilter(id=fid, title=_make_title(title), include_peers=peers, exclude_peers=[], pinned_peers=[])
-        try:
-            await client(functions.messages.UpdateDialogFilterRequest(id=new.id, filter=new))
-            logger.info("%s: folder %s -> %d chats", name, title, len(peers))
-        except errors.RPCError as exc:
-            reason = getattr(exc, "message", "") or type(exc).__name__
-            logger.warning("%s: folder %s not saved (%s), %d folders on the account", name, title, reason, len(filters))
-            if "TOO_MUCH" in reason or "LIMIT" in reason:
-                break  # the account is at its folder limit: stop here, the biggest cities come first in the plan
+        for attempt in (1, 2):
+            try:
+                await client(functions.messages.UpdateDialogFilterRequest(id=new.id, filter=new))
+                logger.info("%s: folder %s -> %d chats", name, title, len(peers))
+                mine[title] = new
+                break
+            except errors.RPCError as exc:
+                reason = getattr(exc, "message", "") or type(exc).__name__
+                logger.warning("%s: folder %s not saved (%s), %d folders on the account", name, title, reason, len(filters))
+                if not ("TOO_MUCH" in reason or "LIMIT" in reason):
+                    break
+                # At the cap: free one slot by deleting one of OUR OWN country folders (never a foreign one), then retry once.
+                victim = next((t for t in mine if t in countries and t != title and title not in countries), None) if attempt == 1 else None
+                if victim is None:
+                    return out
+                try:
+                    await client(functions.messages.UpdateDialogFilterRequest(id=mine[victim].id))
+                    logger.info("%s: folder %s removed to make room for %s", name, victim, title)
+                    used_ids.discard(mine.pop(victim).id)
+                    await asyncio.sleep(random.uniform(2, 4))
+                except errors.RPCError:
+                    return out
         await asyncio.sleep(random.uniform(2, 5))
     return out
 
