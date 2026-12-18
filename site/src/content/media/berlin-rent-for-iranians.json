@@ -22,7 +22,7 @@
  ],
  "durations": {
   "audio": 838,
-  "video": 40
+  "video": 39
  },
  "cover": {
   "width": 1600,
@@ -30,7 +30,7 @@
  },
  "versions": {
   "audio.mp3": "4zj4f",
-  "audio.vtt": "dc0",
+  "audio.vtt": "dc2",
   "cover-800.avif": "n2k",
   "cover-800.webp": "12ia",
   "cover.avif": "25dq",
@@ -45,9 +45,9 @@
   "ph-room-800.avif": "no7",
   "ph-room-800.webp": "13im",
   "photos": "0",
-  "poster.jpg": "2n9c",
-  "video.mp4": "33hok",
-  "video.vtt": "p3"
+  "poster.jpg": "2naa",
+  "video.mp4": "31du5",
+  "video.vtt": "p5"
  },
  "photos": {
   "hero": {

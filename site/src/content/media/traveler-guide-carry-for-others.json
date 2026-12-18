@@ -30,7 +30,7 @@
  },
  "versions": {
   "audio.mp3": "4p1sr",
-  "audio.vtt": "dnp",
+  "audio.vtt": "dnt",
   "cover-800.avif": "dcu",
   "cover-800.webp": "keq",
   "cover.avif": "19pn",
@@ -47,7 +47,7 @@
   "photos": "0",
   "poster.jpg": "1tqa",
   "video.mp4": "30o1p",
-  "video.vtt": "s3"
+  "video.vtt": "s5"
  },
  "photos": {
   "hero": {
