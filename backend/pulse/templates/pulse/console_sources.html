@@ -1,0 +1,36 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+{% if not ready %}<div class="card"><div class="body empty">The scout tables are not in the database yet.</div></div>{% else %}
+<div class="card"><header><h2>Source scout</h2><span class="sp"></span><span class="pill {% if scout.state == 'on' %}ok{% else %}warn{% endif %}">{{ scout.state }}</span></header>
+  <div class="body">{% act "switch" "scout" "Turn on" "on" value="on" %}{% act "switch" "scout" "Turn off" "warn" value="off" %}</div></div>
+
+<div class="card"><header><h2>Funnel</h2></header>
+  <div class="tw"><table><tbody><tr>{% for label, n in funnel %}<td><span class="muted">{{ label }}</span><br><b>{{ n|intcomma }}</b></td>{% endfor %}</tr></tbody></table></div></div>
+
+<div class="card"><header><h2>Cities</h2></header>
+  <div class="tw"><table><thead><tr><th>City</th><th class="r">Active</th><th class="r">Trial</th><th class="r">Off</th><th class="r">Waiting</th><th class="r">This week</th><th>Unique listings a week</th><th class="r">Coverage</th></tr></thead><tbody>
+  {% for c in city_rows %}<tr><td><a href="?city={{ c.city }}">{{ c.city }}</a></td><td class="r">{{ c.active }}</td><td class="r">{{ c.trial }}</td><td class="r">{{ c.off }}</td><td class="r">{{ c.waiting }}</td>
+    <td class="r">{{ c.week }}</td><td class="muted">{{ c.trend }}</td><td class="r">{% if c.coverage is None %}—{% else %}{{ c.coverage }}%{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+
+<div class="chipbar">{% for key, label, link, on in city_chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }}</a>{% endfor %}</div>
+<div class="chipbar">{% for key, label, n, link, on in state_chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }}{% if n is not None %} <b>{{ n|intcomma }}</b>{% endif %}</a>{% endfor %}</div>
+
+<div class="card"><header><h2>Sources</h2><span class="sp"></span><span class="pill n">{{ source_rows|length }}</span></header>
+  <div class="tw"><table><thead><tr><th>Source</th><th>State</th><th>City</th><th class="r">Members</th><th class="r">Week</th><th class="r">Known</th><th>Found by</th><th>Reason</th><th></th></tr></thead><tbody>
+  {% for s in source_rows %}<tr>
+    <td>{% if s.link %}<a class="tg" href="{{ s.link }}" target="_blank" rel="noopener">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</td>
+    <td><span class="pill {% if s.state == 'active' or s.state == 'trial' %}ok{% elif s.state == 'off' or s.state == 'failed' %}warn{% else %}n{% endif %}">{{ s.state }}</span>{% if s.forced_off %} <span class="pill warn">forced</span>{% endif %}</td>
+    <td>{{ s.city|default:"—" }}</td><td class="r">{{ s.members|intcomma }}</td><td class="r">{{ s.accepted }}</td><td class="r">{% if s.coverage_pct is None %}—{% else %}{{ s.coverage_pct }}%{% endif %}</td>
+    <td class="muted">{{ s.found_by }}</td><td class="txt">{{ s.reason|default:"—" }}</td>
+    <td class="acts"><a href="?history={{ s.id }}">history</a>
+      {% if s.state == "off" or s.state == "failed" or s.state == "skipped" or s.forced_off %}{% act "source_allow" s.id "Allow" "on" %}{% else %}{% act "source_stop" s.id "Stop" "warn" %}{% endif %}
+      {% if not s.forced_off %}{% act "source_off" s.id "Force off" "bad" %}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No sources in this list.</td></tr>{% endfor %}</tbody></table></div></div>
+
+<div class="card"><header><h2>Decisions</h2></header>
+  <div class="tw"><table><thead><tr><th>When</th><th>Source</th><th>From</th><th>To</th><th>Who</th><th>Reason</th></tr></thead><tbody>
+  {% for e in history_rows %}<tr><td class="muted">{{ e.local }}</td><td>{{ e.name }}</td><td>{{ e.from_state }}</td><td>{{ e.to_state|default:e.kind }}</td><td>{{ e.actor }}</td><td class="txt">{{ e.reason }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No decisions yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}

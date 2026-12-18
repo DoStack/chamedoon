@@ -31,6 +31,12 @@ class HomeSource(models.Model):
     )
     is_agency = models.BooleanField(default=False, help_text="Agent catalog; its listings are labelled agent.")
     fetch_photos = models.BooleanField(default=True, help_text="Download and store the photos of accepted posts.")
+    # Source scout: a trial source is read like any other but gets a capped share of the review calls.
+    trial = models.BooleanField(default=False, db_index=True)
+    trial_started_at = models.DateTimeField(null=True, blank=True)
+    found_by = models.CharField(max_length=40, blank=True)
+    off_reason = models.CharField(max_length=300, blank=True)
+    off_at = models.DateTimeField(null=True, blank=True)
     newest_message_id = models.BigIntegerField(null=True, blank=True)
     # Set while a time-cut walk left unread messages between newest_message_id and gap_cursor_id: the walk resumes under the cursor.
     gap_top_id = models.BigIntegerField(null=True, blank=True, editable=False)

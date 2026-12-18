@@ -74,6 +74,15 @@ class Command(BaseCommand):
                 lines.append(line)
         except Exception:  # noqa: BLE001 - the ad lane's line never stops the daily report
             pass
+        try:
+            from outreach.scout import report as scout_report
+
+            if line := scout_report.daily_line():
+                lines.append(line)
+            if now.astimezone(ZoneInfo("America/Toronto")).weekday() == 6:  # Sunday: the weekly city coverage table
+                lines.append(scout_report.weekly_table())
+        except Exception:  # noqa: BLE001 - the scout's lines never stop the daily report
+            pass
         if options["step"]:
             lines.append(self.step(sent.count(), stops, events, codes))
         self.stdout.write("\n".join(lines))
