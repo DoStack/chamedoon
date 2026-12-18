@@ -259,6 +259,13 @@ class OutreachSettingsAdmin(ModelAdmin):
                 "description": "One switch for everything the group agent does. Off: it searches, reads, joins and posts nothing. A person stops or allows one group in the Groups list.",
             },
         ),
+        (
+            "Answers to questions",
+            {
+                "fields": ("opus_answers",),
+                "description": "On: when someone asks a question, the agent model writes the answer from a fixed fact sheet. Any failed check or a model outage sends the fixed v2 text instead. Off: fixed text only.",
+            },
+        ),
         ("Agent and group", {"fields": ("agent_enabled", "followups_enabled", "agent_model", "transcript_chat_id", "alert_chat_id", "operator_ids")}),
         ("Sending window (the recipient city's clock)", {"fields": ("send_start_hour", "send_end_hour")}),
         ("Who gets a message", {"fields": ("min_score", "max_post_age_days", "cooldown_days")}),

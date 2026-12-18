@@ -117,6 +117,9 @@ def v2_parts() -> set[str]:
 
 
 def v2(part: str) -> bool:
+    if part == "opus_answers":
+        # Switched in Outreach settings (a row value, no deploy); needs replies v2 on, since it writes over its text.
+        return "replies" in v2_parts() and bool(row().opus_answers)
     return part in v2_parts()
 
 

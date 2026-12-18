@@ -26,7 +26,7 @@ from decimal import Decimal
 
 from home.alerts import city_fa
 from home.models import HomeAlert, HomeChannel, HomeListing, ListingKind, ListingStatus
-from outreach import agent, conf, guard, templates
+from outreach import agent, answers, conf, guard, templates
 from outreach.models import ConversationState, OutreachConversation, OutreachMessage, OutreachTurn, TurnDirection, TurnStatus
 from outreach.notify import tell_mohammad
 
@@ -993,10 +993,14 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
     """The v2 answer for this turn, stored and handed to the worker, or None. Replaces the v1 composer in
     `agent._next_reply` after the intent is known; the turn lock and the human takeover stay there."""
     chat = read(conversation, turn, decision, listings, now)
+    written = None
     if correction and not correction.startswith((agent.APPEND, agent.PREFIX)):
         text, action, detail = correction, "correction", {}
     else:
         text, action, detail = compose(chat)
+        written = answers.rewrite(chat, text, action)
+        if written is not None:
+            text, detail = written.text, {**{k: v for k, v in detail.items() if k != "bare"}, "opus": True, "covered": written.covered}
         if correction.startswith(agent.PREFIX):
             text = join(correction.removeprefix(agent.PREFIX), text)
         if correction.startswith(agent.APPEND) and text:
@@ -1006,7 +1010,7 @@ def reply(conversation: OutreachConversation, turn: OutreachTurn, decision: agen
     turn.action_detail = {"intent": decision.intent, "v2": True, **detail}
     turn.save(update_fields=["status", "action", "action_detail"])
     conversation.save()
-    if action == "unknown_question":
+    if (action == "unknown_question" and written is None) or (written is not None and not written.covered):
         tell_mohammad(f"FYI #c{conversation.pk}: سؤال «{chat.burst[:80]}» جواب آماده نداشت؛ جواب صادقانه‌ی کوتاه رفت. اگه جواب دقیق داری بنویس.")
     text = (text or "").strip()
     if not text:

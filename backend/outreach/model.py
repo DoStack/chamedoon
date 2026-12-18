@@ -62,13 +62,15 @@ def ask(
     max_tokens: int,
     usable: Callable[[str], bool] | None = None,
     first_try: bool = True,
+    fallback: bool = True,
 ) -> ChatResult:
     """The chosen model's answer, or the server default's when it fails, is cut off or is not `usable`.
 
     `max_tokens` is the cap for the default model. Pass `first_try=False` for a question that already failed once: it
-    goes straight to the default model.
+    goes straight to the default model. `fallback=False`: the caller has its own fallback, so a failed or missing chosen
+    model returns a failed result and the server default is never asked.
     """
-    from ai.openrouter import complete
+    from ai.openrouter import ChatResult, complete
 
     chosen = conf.row().agent_model.strip()
     if chosen and first_try and _within_budget():
@@ -78,4 +80,8 @@ def ask(
         if _complete_answer(result) and (usable is None or usable(result.text)):
             return result
         logger.warning("outreach_agent_model_fallback model=%s error=%s", chosen, (result.error or "cut off or unusable")[:200])
+        if not fallback:
+            return ChatResult(ok=False, error=(result.error or "cut off or unusable")[:200])
+    if not fallback:
+        return ChatResult(ok=False, error="no chosen model or over its budget")
     return complete(prompt, system=system, model=None, temperature=temperature, max_tokens=max_tokens)
