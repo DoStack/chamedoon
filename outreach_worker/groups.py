@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from telethon import TelegramClient, errors, functions, types
 
 import api_client
+import grouplisten
 
 logger = logging.getLogger("chamedoon.outreach.groups")
 
@@ -397,11 +398,26 @@ async def run_addlist(client: TelegramClient, task: dict) -> tuple[bool, dict, s
 
 
 async def run_react(client: TelegramClient, task: dict) -> tuple[bool, dict, str]:
-    """A normal-looking action between joins: read the group and mark it read."""
+    """A normal-looking visit between joins: read the group, mark it read, sometimes react to someone else's message."""
+    try:
+        plan = json.loads(task.get("text") or "{}")
+    except ValueError:
+        plan = {}
     try:
         entity = await _entity(client, task)
-        await client.get_messages(entity, limit=15)
+        messages = await client.get_messages(entity, limit=15)
+        await asyncio.sleep(random.uniform(2, 8))
         await client.send_read_acknowledge(entity)
+        others = [m for m in messages if not getattr(m, "out", False) and getattr(m, "raw_text", "")]
+        if plan.get("react") and others:
+            await asyncio.sleep(random.uniform(3, 12))
+            target = random.choice(others[:8])
+            try:
+                await client(functions.messages.SendReactionRequest(peer=entity, msg_id=target.id, reaction=[types.ReactionEmoji(emoticon=str(plan.get("emoji") or "👍"))]))
+            except errors.FloodWaitError:
+                raise
+            except errors.RPCError:
+                logger.info("a reaction was refused in this group; the visit still counts")
     except errors.FloodWaitError as exc:
         return False, {}, _flood(exc)
     except (errors.RPCError, ValueError):
@@ -435,6 +451,7 @@ async def run_task(client: TelegramClient, task: dict, me_id: int) -> tuple[bool
 
 async def work(client: TelegramClient, name: str, me_id: int) -> None:
     """Up to a few tasks per poll, with a pause between them like a person would."""
+    grouplisten.listen(client, name)
     for _ in range(TASKS_PER_POLL):
         task = (await asyncio.to_thread(api_client.group_next, name)).get("task")
         if not task:

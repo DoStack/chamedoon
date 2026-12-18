@@ -8,6 +8,7 @@ post itself. Every limit is checked here, at the moment the work is handed out, 
 from __future__ import annotations
 
 import json
+import random
 from datetime import datetime, timedelta
 
 from django.db import transaction
@@ -28,6 +29,11 @@ SEARCH_EVERY = timedelta(hours=24)
 ADMIN_CHECK_EVERY = timedelta(hours=6)
 SCAN_EVERY = timedelta(hours=12)
 READ_RETRY = timedelta(hours=6)  # a group the agent could not judge yet is looked at again after this long
+REACT_GAP = timedelta(minutes=35)  # a person does not open a group every minute
+REACT_PER_DAY = 8
+REACT_PER_GROUP = timedelta(hours=20)
+REACT_CHANCE = 0.3  # of the visits, one ends with a reaction to someone else's message
+REACT_EMOJI = ("👍", "❤", "🔥", "👏")
 GATED = (GroupActionKind.JOIN, GroupActionKind.POST, GroupActionKind.REPLY, GroupActionKind.ASK_ADMIN)
 
 
@@ -47,7 +53,8 @@ def _gate(account: OutreachAccount, action: OutreachGroupAction, now: datetime) 
     if limits.settings_block(now) or limits.post_block(account, now):
         return "blocked"
     if action.kind in limits.POSTING_KINDS:
-        if action.group is None or limits.group_block(action.group, now):
+        answering = action.kind == GroupActionKind.REPLY and bool(action.target_user_id) and action.post_kind == "reply"
+        if action.group is None or limits.group_block(action.group, now, answering=answering):
             return "group"
         if limits.restart_block(now):
             return "restart"
@@ -106,10 +113,12 @@ def _plan(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None
     join = _plan_join(account, now)
     if join is not None:
         return _claim(join, now)
-    if limits.post_block(account, now):
-        return None
-    scan = _plan_scan(account, now)
-    return _claim(scan, now) if scan is not None else None
+    if not limits.post_block(account, now):
+        scan = _plan_scan(account, now)
+        if scan is not None:
+            return _claim(scan, now)
+    filler = _plan_react(account, now)  # only when there is no real work: the visit is cover, not a job
+    return _claim(filler, now) if filler is not None else None
 
 
 def search_plan() -> dict:
@@ -183,6 +192,31 @@ def _plan_join(account: OutreachAccount, now: datetime) -> OutreachGroupAction |
     group.account = account
     group.save(update_fields=["account"])
     return OutreachGroupAction.objects.create(group=group, account=account, kind=GroupActionKind.JOIN)
+
+
+def _plan_react(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None:
+    """A normal-looking visit between joins: open one of our groups, read it, mark it read, sometimes react to a message.
+
+    Daytime of the group's city only, a gap between visits, a daily cap and one visit per group a day. Groups joined
+    most recently go first, because a new member who never opens the group looks like what it is.
+    """
+    if joins.work_block(account, now):
+        return None
+    done = OutreachGroupAction.objects.filter(account=account, kind=GroupActionKind.REACT, status__in=(GroupActionStatus.PENDING, GroupActionStatus.CLAIMED, GroupActionStatus.DONE))
+    if done.filter(due_at__gte=limits.day_start(now)).count() >= REACT_PER_DAY:
+        return None
+    last = done.order_by("-due_at").first()
+    if last is not None and now - last.due_at < REACT_GAP:
+        return None
+    groups = OutreachGroup.objects.filter(account=account, stopped=False, joined_at__isnull=False, state__in=limits.LIVE_STATES).order_by("-joined_at")[:20]
+    for group in groups:
+        if not joins.daytime(now, group.city):
+            continue
+        if done.filter(group=group, due_at__gte=now - REACT_PER_GROUP).exists():
+            continue
+        text = json.dumps({"react": random.random() < REACT_CHANCE, "emoji": random.choice(REACT_EMOJI)}, ensure_ascii=False)
+        return OutreachGroupAction.objects.create(group=group, account=account, kind=GroupActionKind.REACT, text=text, due_at=now)
+    return None
 
 
 def _plan_scan(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None:

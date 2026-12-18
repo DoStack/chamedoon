@@ -172,6 +172,27 @@ def outreach_groups(request: Request) -> Response:
     return Response({"groups": sorted(set(groups))})
 
 
+def _group_live(data: dict) -> Response:
+    """A reply to one of our messages, or an @mention of our account, in a group the group agent works in (Group Scout)."""
+    from outreach.groupagent import feedback
+
+    chat, message, user = _int_or_none(data.get("chat_tg_id")), _int_or_none(data.get("message_id")), _int_or_none(data.get("user_id"))
+    if not chat or not message or not user:
+        return Response({"detail": "chat_tg_id, message_id and user_id are required"}, status=status.HTTP_400_BAD_REQUEST)
+    reason = feedback.live(
+        account_name=str(data.get("account") or ""),
+        chat_tg_id=chat,
+        message_id=message,
+        user_id=user,
+        username=str(data.get("username") or "")[:64],
+        text=str(data.get("text") or "")[:1000],
+        reply_to_id=_int_or_none(data.get("reply_to_id")),
+        mention=bool(data.get("mention")),
+        is_bot=bool(data.get("is_bot")),
+    )
+    return Response({"queued": reason == "", "reason": reason})
+
+
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([IsOutreachService])
@@ -180,6 +201,8 @@ def outreach_group_question(request: Request) -> Response:
     from outreach.guide import record_question
 
     data = _payload(request)
+    if data.get("live"):
+        return _group_live(data)
     group_chat_id = _int_or_none(data.get("group_chat_id"))
     group_message_id = _int_or_none(data.get("group_message_id"))
     channel_post_id = _int_or_none(data.get("channel_post_id"))

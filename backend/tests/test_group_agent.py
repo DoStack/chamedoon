@@ -297,7 +297,8 @@ class PlannerTests(Base):
         task = planner.next_task(self.sara, NOW)
         self.assertEqual((task.kind, task.group_id), (K.SCAN, mine.pk))
         OutreachGroupAction.objects.filter(pk=task.pk).update(status=S.DONE, created_at=NOW)
-        self.assertIsNone(planner.next_task(self.sara, NOW))
+        with patch("outreach.groupagent.planner._plan_react", return_value=None):  # no filler visit here
+            self.assertIsNone(planner.next_task(self.sara, NOW))
 
     def test_stale_claimed_task_is_handed_out_again(self) -> None:
         group = self.group(state=G.FOUND, joined_days=None, account=None)
@@ -318,7 +319,8 @@ class PlannerTests(Base):
         group = self.group()
         reply = OutreachGroupAction.objects.create(group=group, account=self.sara, kind=K.REPLY, due_at=NOW - timedelta(minutes=1), text="x")
         self.event(self.sara, "PEER_FLOOD", "x", days=1)
-        self.assertIsNone(planner.next_task(self.sara, NOW))
+        with patch("outreach.groupagent.planner._plan_react", return_value=None):
+            self.assertIsNone(planner.next_task(self.sara, NOW))
         reply.refresh_from_db()
         self.assertEqual(reply.status, S.PENDING)
 
