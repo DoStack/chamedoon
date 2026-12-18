@@ -70,5 +70,7 @@ export async function tagIndex() {
 }
 /** Tag pages exist only when at least two posts share the tag (avoid thin pages). */
 export const MIN_TAG_POSTS = 2;
+/** Tag pages with fewer posts stay reachable but noindex,follow and out of the sitemap (thin content). */
+export const INDEX_TAG_POSTS = 3;
 
 export const lastModified = (p: Post) => (p.data.updated || p.data.date).toISOString().slice(0, 10);
