@@ -1,0 +1,7 @@
+---
+import ListingPdp from '../../../../components/listings/ListingPdp.astro';
+import { housing } from '../../../../lib/listings';
+export const getStaticPaths = () => housing.map((h) => ({ params: { city: h.metro, slug: h.slug }, props: { h } }));
+const { h } = Astro.props;
+---
+<ListingPdp h={h} lang="fa" />
