@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { allEntries } from '../lib/routes';
 import { abs, MEDIA_BASE } from '../lib/site';
-export const getStaticPaths = () => ['pages', 'cities', 'data', 'blog', 'video'].map((group) => ({ params: { group } }));
+export const getStaticPaths = async () => [...new Set((await allEntries()).map((x) => x.group))].map((group) => ({ params: { group } }));
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const GET: APIRoute = async ({ params }) => {
   const e = (await allEntries()).filter((x) => x.group === params.group);

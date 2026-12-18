@@ -1,0 +1,47 @@
+---
+import Base from '../../layouts/Base.astro';
+import CourierCards from './CourierCards.astro';
+import Icon from '../Icon.astro';
+import { abs, type Lang } from '../../lib/site';
+import { courierBot } from '../../lib/links';
+import { num } from '../../lib/format';
+import { webPage } from '../../lib/seo';
+import { courierPlpPath, courierPath, courierHeading, routeLabel, courierRoutes, type Courier } from '../../lib/listings';
+interface Props { routeKey: string; items: Courier[]; lang: Lang }
+const { routeKey, items, lang } = Astro.props;
+const fa = lang === 'fa';
+const rl = routeLabel(routeKey, lang);
+const path = courierPlpPath(routeKey, lang);
+const trips = items.filter((c) => c.type === 'SUPPLY');
+const parcels = items.filter((c) => c.type === 'DEMAND');
+const title = fa ? `${rl.title}: ${num(trips.length, 'fa')} مسافر، ${num(parcels.length, 'fa')} درخواست` : `${rl.title}: ${trips.length} travelers, ${parcels.length} requests`;
+const description = fa
+  ? `مسافرهای ایرانی که از ${rl.from} به ${rl.to} می‌روند و جا برای بار دارند، و درخواست‌های حمل بسته. ${num(items.length, 'fa')} مورد فعال؛ بدون نام و تلفن، ارتباط از ربات تلگرام.`
+  : `Peer-to-peer luggage space and parcel requests from ${rl.from} to ${rl.to}: ${items.length} live items, no names or phone numbers shown, contact through the Telegram bot.`;
+const crumbs = [
+  { name: fa ? 'چمدون' : 'Chamedoon', path: `/${lang}/` },
+  { name: fa ? 'چمدونِ باربری' : 'Chamedoon Courier', path: fa ? '/fa/barbari/' : '/en/courier/' },
+  { name: rl.title, path },
+];
+const ld = [
+  webPage(path, title, description, lang, {}),
+  { '@type': 'ItemList', '@id': abs(path) + '#list', name: rl.title, numberOfItems: items.length, itemListElement: items.slice(0, 50).map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(courierPath(c, lang)), name: courierHeading(c, lang) })) },
+];
+const alt = { fa: courierPlpPath(routeKey, 'fa'), en: courierPlpPath(routeKey, 'en') };
+const others = courierRoutes().filter((r) => r.key !== routeKey);
+---
+<Base lang={lang} title={title} description={description} path={path} alternates={alt} crumbs={crumbs} jsonld={ld}>
+  <section class="page-hero">
+    <div class="wrap prose">
+      <span class="eyebrow"><Icon name="plane" size={18} />{rl.from} → {rl.to}</span>
+      <h1>{rl.title}</h1>
+      <div class="answer"><p>{description}</p></div>
+      <div class="btn-row" style="margin-block-start:18px"><a class="btn btn-primary" href={`${courierBot()}?start=site`} rel="nofollow noopener"><Icon name="telegram" />{fa ? 'باز کردن چمدونِ باربری در تلگرام' : 'Open Chamedoon Courier on Telegram'}</a></div>
+    </div>
+  </section>
+  <section class="section-tight"><div class="wrap">
+    {trips.length > 0 && (<><h2>{fa ? 'مسافرهایی که جا دارند' : 'Travelers with luggage space'}</h2><CourierCards items={trips} lang={lang} /></>)}
+    {parcels.length > 0 && (<><h2 style="margin-block-start:28px">{fa ? 'درخواست حمل بسته' : 'Parcel requests'}</h2><CourierCards items={parcels} lang={lang} /></>)}
+  </div></section>
+  {others.length > 0 && <section class="section-tight"><div class="wrap"><h2>{fa ? 'مسیرهای دیگر' : 'Other routes'}</h2><div class="btn-row">{others.map((r) => <a class="btn btn-ghost" href={courierPlpPath(r.key, lang)}>{routeLabel(r.key, lang).title}</a>)}</div></div></section>}
+</Base>

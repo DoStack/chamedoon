@@ -29,12 +29,12 @@ STOP_LIMIT, STOP_WINDOW = 3, timedelta(days=7)
 TELL_AFTER = timedelta(hours=24)
 RETRY_SLOW_MODE = 3600
 MAX_TRIES = 4  # attempts in one day for one group (the row is reused, so a day never sends twice)
-ACCOUNT_FAILS = ("cannot_write", "muted", "not_member")  # this account cannot use the group: another account may
+ACCOUNT_FAILS = ("cannot_write", "muted", "not_member", "banned")  # this account cannot use the group: another member account may
 
 # worker error codes (the same words outreach_worker/groups.py uses)
 GROUP_STOPS = {"banned": "monis banned in the group", "cannot_write": "monis cannot write in the group", "muted": "monis muted or restricted in the group",
                "not_member": "monis is not in the group any more", "gone": "the forward was deleted", "not_found": "the group does not exist any more"}
-HARD_STOPS = ("banned", "gone", "not_found")  # the group is lost for every account: no fallback
+HARD_STOPS = ("gone", "not_found")  # the group is lost for every account: no fallback (a ban only loses that account, 2026-12-18)
 ACCOUNT_STOPS = ("flood", "peer_flood", "spambot")
 LOGGED_OUT = ("session_invalid", "logged_out")
 PROTECTED = ("protected_source",)
@@ -110,6 +110,8 @@ def retry_class(error: str) -> str:
         return "media"
     if code_of(text) in ACCOUNT_FAILS:
         return "account"
+    if code_of(text) in ACCOUNT_STOPS:
+        return "busy"  # the account is on hold: the same day goes to another member, or waits for one
     if text.lower().startswith(("no account", "no post")):
         return "busy"
     return ""
@@ -143,11 +145,22 @@ def absorb(plan: AdForward, now: datetime, fresh: bool = False) -> None:
         group.ad_refused = sorted(refused)
         group.save(update_fields=["ad_refused"])
     else:
-        blocked = dict(group.ad_blocked or {})
-        blocked[plan.account] = f"{now:%Y-%m-%d}:{code_of(plan.error).replace('_', ' ')}"
-        group.ad_blocked = blocked
-        group.save(update_fields=["ad_blocked"])
+        mark_account(group, plan.account, code_of(plan.error), now)
     plan.save(update_fields=["tries"])
+
+
+def mark_account(group: TargetGroup, account: str, code: str, now: datetime) -> None:
+    """This account cannot use this group: blocked for BLOCK_DAYS (banned: for good, the member row says so)."""
+    from adminyar.models import AdMember
+
+    blocked = dict(group.ad_blocked or {})
+    blocked[account] = f"{now:%Y-%m-%d}:{code.replace('_', ' ')}"
+    group.ad_blocked = blocked
+    group.save(update_fields=["ad_blocked"])
+    if code == "banned":
+        AdMember.objects.update_or_create(group=group, account=account, defaults={"state": "banned", "can_write": False, "error": "banned in the group"})
+    elif code in ("not_member", "muted", "cannot_write"):
+        AdMember.objects.filter(group=group, account=account, state="member").update(can_write=False, state="left" if code == "not_member" else "no_write", error=code)
 
 
 def place(plan: AdForward, now: datetime, taken: list | None = None, planned: dict | None = None) -> str:
@@ -240,6 +253,7 @@ def report_forward(plan: AdForward, *, ok: bool, message_id: int | None = None, 
         revive(plan, now, fresh=True)
     elif code in ACCOUNT_STOPS:
         stop_account(f"{who} hit {code} ({now:%Y-%m-%d}): ad forwards stop 72 h", now, account=who)
+        revive(plan, now)  # the same day goes to the next member account; the held one is never forced
     elif code in LOGGED_OUT:
         stop_account(f"{who} is logged out", now, timedelta(days=30), account=who)
         _tell(f"چمدونِ خانه، گروه‌های تبلیغ: {who} از حساب خارج شده، فوروارد متوقف شد.")
@@ -293,13 +307,19 @@ def report_check(row: ForwardLog, when: str, *, alive: bool, views: int | None =
 
 
 def report_check_error(row: ForwardLog, error: str, now: datetime | None = None) -> None:
-    """The worker could not read the group. Removed/banned -> the group stops; anything else is looked at again in 30 min."""
+    """The worker could not read the group. Gone for good -> the group stops. Banned / muted / not in it -> only that account is marked;
+    the group stops when no member account is left. Anything else is looked at again in 30 min."""
+    from adminyar.adgroups import plan as pl
+
     now = now or timezone.now()
     ForwardLog.objects.filter(pk=row.pk).update(checked_at=now, check_note=(error or "")[:120])
-    if row.account != ACCOUNT:
-        return  # a fallback account may simply not be in the group: that is not the group's fault
-    if code_of(error) in ("banned", "not_member", "not_found", "cannot_write", "muted"):
-        stop_group(row.group, f"{GROUP_STOPS.get(code_of(error), error)} ({now:%Y-%m-%d})", now)
+    code = code_of(error)
+    if code == "not_found":
+        stop_group(row.group, f"{GROUP_STOPS[code]} ({now:%Y-%m-%d})", now)
+    elif code in ("banned", "not_member", "cannot_write", "muted"):
+        mark_account(row.group, row.account or ACCOUNT, code, now)
+        if pl.all_blocked(row.group, AdLaneState.load(), now):
+            stop_group(row.group, f"no account can write in the group: {pl.block_note(row.group, now)} ({now:%Y-%m-%d})", now)
 
 
 def watch(now: datetime | None = None) -> str:

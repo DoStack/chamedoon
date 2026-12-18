@@ -156,6 +156,28 @@ class TargetGroup(models.Model):
         return f"@{self.username}" if self.username else (self.title or f"c/{self.chat_id}")
 
 
+class AdMember(models.Model):
+    """Which of our outreach accounts is in which ad group, and whether it can write there (2026-12-18, group send resilience).
+    One row per (group, account). The lane account (monis) counts as a member without a row until a row says otherwise."""
+
+    STATES = ("pending", "member", "banned", "no_write", "private", "request_sent", "full", "flood", "left", "error")
+
+    group = models.ForeignKey(TargetGroup, on_delete=models.CASCADE, related_name="members")
+    account = models.CharField(max_length=32)
+    state = models.CharField(max_length=16, default="pending", help_text="pending, member, banned, no_write, private, request_sent, full, flood, left, error")
+    can_write = models.BooleanField(default=False)
+    tried_at = models.DateTimeField(null=True, blank=True, help_text="Last join attempt.")
+    joined_at = models.DateTimeField(null=True, blank=True)
+    until = models.DateTimeField(null=True, blank=True, help_text="Not tried again before this.")
+    error = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["group", "account"], name="adminyar_admember_once")]
+
+    def __str__(self) -> str:
+        return f"{self.account} in {self.group_id}: {self.state}"
+
+
 class ForwardLog(models.Model):
     """One forward of a channel post into an outside group, as the admin reported it (message link) or an agent ran it.
     Views: the forwarded copy shows the channel post's own counter, so the numbers are the post's views at that time."""
@@ -285,6 +307,24 @@ class AdForward(models.Model):
 
     def __str__(self) -> str:
         return f"{self.group.label} {self.kind} {self.day}"
+
+
+class AdForwardView(models.Model):
+    """The channel post's own view counter, read by the account that forwarded it: just before (`before`), then 1, 6, 24 and 72 h later.
+    Gain of a stage = its views minus `before`. Two forwards of the same post close together share the gain (see adgroups.yieldviews)."""
+
+    ad_forward = models.ForeignKey(AdForward, on_delete=models.CASCADE, related_name="view_stages")
+    stage = models.CharField(max_length=8)
+    views = models.PositiveIntegerField(null=True, blank=True)
+    forwards = models.PositiveIntegerField(null=True, blank=True, help_text="Telegram's public forward counter of the post, when it shows one.")
+    error = models.CharField(max_length=60, blank=True)
+    taken_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["ad_forward", "stage"], name="adminyar_adforwardview_stage")]
+
+    def __str__(self) -> str:
+        return f"{self.ad_forward_id} {self.stage} {self.views}"
 
 
 class AdLaneState(models.Model):

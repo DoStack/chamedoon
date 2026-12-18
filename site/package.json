@@ -9,7 +9,7 @@
   "scripts": {
     "stats": "node scripts/fetch-stats.mjs",
     "sync": "node scripts/sync-content.mjs",
-    "prebuild": "node scripts/fetch-stats.mjs && node scripts/sync-content.mjs",
+    "prebuild": "node scripts/fetch-stats.mjs && node scripts/fetch-listings.mjs && node scripts/sync-content.mjs",
     "build": "astro build && node scripts/postbuild.mjs",
     "og": "node scripts/og.mjs",
     "dev": "astro dev",

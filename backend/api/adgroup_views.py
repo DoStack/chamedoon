@@ -49,7 +49,7 @@ def adgroup_next(request: Request) -> Response:
             "channel": {"username": channel.username, "tg_id": channel.chat_id},
             "message_ids": row.message_ids,
         }})
-    if plan.lane_open(state, timezone.now()):
+    if account == state.account and plan.lane_open(state, timezone.now()):
         return Response({"task": None})
     checks = results.due_checks(now, account)
     if checks:
@@ -61,7 +61,26 @@ def adgroup_next(request: Request) -> Response:
             "group": {"username": log.group.username, "tg_id": log.group.chat_id},
             "group_message_id": log.group_message_id,
         }})
+    from adminyar.adgroups import joins
+
+    member = joins.next_join(account, now)
+    if member is not None:
+        return Response({"task": {"type": "join", "id": member.pk, "group": {"username": member.group.username, "tg_id": member.group.chat_id}}})
     return Response({"task": None})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def adgroup_join_result(request: Request, pk: int) -> Response:
+    from adminyar.adgroups import joins
+    from adminyar.models import AdMember
+
+    row = AdMember.objects.select_related("group").filter(pk=pk).first()
+    if row is None:
+        return Response({"ok": False}, status=404)
+    row = joins.report_join(row, str(_payload(request).get("result") or "error")[:120])
+    return Response({"ok": True, "state": row.state})
 
 
 @api_view(["POST"])
@@ -76,6 +95,11 @@ def adgroup_forward_result(request: Request, pk: int) -> Response:
     if row is None:
         return Response({"ok": False}, status=404)
     row = results.report_forward(row, ok=bool(data.get("ok")), message_id=_int(data.get("message_id")), error=str(data.get("error") or "")[:160])
+    before = _int(data.get("views_before"))
+    if before is not None and row.status == "sent":
+        from adminyar.adgroups import yieldviews
+
+        yieldviews.record(row, "before", views=before, forwards=_int(data.get("forwards_before")))
     return Response({"ok": True, "status": row.status})
 
 
@@ -95,3 +119,41 @@ def adgroup_check_result(request: Request, pk: int) -> Response:
         return Response({"ok": True})
     results.report_check(log, data["when"], alive=bool(data.get("alive")), views=_int(data.get("views")), reactions=_int(data.get("reactions")), replies=_int(data.get("replies")))
     return Response({"ok": True})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def yield_next(request: Request) -> Response:
+    """The next reading of a forwarded post's view counter for this account (before / after a forward). Read only for the lane."""
+    from adminyar.adgroups import ACCOUNTS, yieldviews
+
+    account = str(_payload(request).get("account") or "")
+    task = yieldviews.next_task(account) if account in ACCOUNTS else None
+    return Response({"task": task})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def yield_result(request: Request, pk: int) -> Response:
+    from adminyar.adgroups import yieldviews
+    from adminyar.models import AdForward
+
+    data = _payload(request)
+    row = AdForward.objects.filter(pk=pk, status="sent").first()
+    stage = str(data.get("stage") or "")
+    if row is None or stage not in yieldviews.STAGES:
+        return Response({"ok": False}, status=404)
+    yieldviews.record(row, stage, views=_int(data.get("views")), forwards=_int(data.get("forwards")), error=str(data.get("error") or ""))
+    return Response({"ok": True})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def folders_plan(request: Request) -> Response:
+    """The chat folders every agent account should have (city and country). The worker builds them from chats the account is already in."""
+    from adminyar.adgroups import folders
+
+    return Response({"folders": folders.plan()})

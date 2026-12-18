@@ -36,6 +36,8 @@ td.addRule('table', {
 const pick = (html, re) => (html.match(re) || [])[1] || '';
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
+const LISTING = /^\/(fa|en)\/(?:[a-z-]+\/listings?\/|barbari\/|courier\/)(?!index\.html)/;
+let listingPages = 0;
 const twins = [];
 const english = [];
 const problems = [];
@@ -47,6 +49,14 @@ for await (const file of walk(dist)) {
   if (/koolbar/i.test(html)) problems.push(`competitor name in ${rel}`);
   if (/[يك]/.test(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<a [^>]*href="https?:[^"]*"[^>]*>[^<]*<\/a>/g, ''))) problems.push(`Arabic yeh/kaf in ${rel}`);
   if (/(\+?\d[\d\s-]{9,}\d)/.test(pick(html, /<main[^>]*>([\s\S]*?)<\/main>/).replace(/<[^>]+>/g, ' ').replace(/[\d,٬.]+\s*(دلار|یورو|CAD|EUR)/g, '')) && /\b(tel:|whatsapp\.com\/send\?phone)/.test(html)) problems.push(`phone link in ${rel}`);
+  // Listing pages: no contact data in the URL, visible text or JSON-LD (the server and src/lib/listings.ts scrub first; this is the last check).
+  if (LISTING.test(rel)) {
+    listingPages++;
+    const text = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>/g, ' ').replace(/"@(context|type|id|graph)"/g, '""').replace(/<[^>]+>/g, ' ').replace(/\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?/g, ' ');
+    const hit = text.match(/@\w|https?:\/\/(?!(?:www\.)?(?:chamedoon\.info|wikidata\.org|schema\.org)\b)(?!www\.instagram\.com\/chamedoon_ww\/)|(?<!\/\/)\bwww\.|t\.me\/|wa\.me|(?:\d[\s().-]?){10,}|[\w-]+@[\w-]+\.\w+/i);
+    if (hit || /\d{3,}-\d{3,}|\d{7,}/.test(rel.replace(/-\d+\/index\.html$/, '/'))) problems.push(`contact data in listing page ${rel}: ${hit ? hit[0].slice(0, 30) : 'url'}`);
+    continue; // listing pages get no Markdown twin and no llms-full.txt entry
+  }
   if (!rel.endsWith('/index.html') || /noindex/.test(pick(html, /<meta name="robots" content="([^"]+)"/))) continue;
   const title = decode(pick(html, /<title>([^<]*)<\/title>/));
   const desc = decode(pick(html, /<meta name="description" content="([^"]*)"/));
@@ -67,8 +77,8 @@ const full = [
   ...twins.sort(order).map((t) => t.doc),
 ].join('\n\n---\n\n');
 await writeFile(join(dist, 'llms-full.txt'), full);
-console.log(`[postbuild] ${twins.length} markdown twins, llms-full.txt ${(full.length / 1024).toFixed(0)} KB`);
+console.log(`[postbuild] ${listingPages} listing pages privacy-checked, ${twins.length} markdown twins, llms-full.txt ${(full.length / 1024).toFixed(0)} KB`);
 if (problems.length) {
   console.error('[postbuild] problems:\n  ' + problems.join('\n  '));
-  if (problems.some((p) => p.startsWith('competitor'))) process.exit(1);
+  if (problems.some((p) => p.startsWith('competitor') || p.startsWith('contact data'))) process.exit(1);
 }

@@ -15,11 +15,12 @@ import re
 from telethon import TelegramClient, errors
 
 import api_client
+import yieldwork
 
 logger = logging.getLogger("chamedoon.outreach.adgroups")
 
 ACCOUNT = "monis"
-ACCOUNTS = ("monis", "sara", "saeid")  # sara and saeid only forward into groups monis cannot write in (backend decides; they get no task otherwise)
+ACCOUNTS = ("monis", "sara", "saeid", "fateme", "niloofar")  # the backend decides who gets which task (forward, check, join)
 ADGROUP_POLL_SECONDS = 120
 
 
@@ -103,12 +104,45 @@ async def run_check(client: TelegramClient, task: dict) -> dict:
     return {"alive": True, "views": message.views, "reactions": count, "replies": replies}
 
 
+async def run_join(client: TelegramClient, task: dict) -> str:
+    """Join one public ad group with this account. Looks first: a group that forbids posting is never joined. Returns the word the backend
+    knows: joined, banned, private, request_sent, full, no_write, flood:<name>:<seconds>, or an error word."""
+    from telethon import functions
+
+    group = task.get("group") or {}
+    try:
+        entity = await _entity(client, group.get("username") or group.get("tg_id"))
+        rights = getattr(entity, "default_banned_rights", None)
+        if rights is not None and getattr(rights, "send_messages", False):
+            return "no_write"
+        if getattr(entity, "broadcast", False) and not getattr(entity, "megagroup", False):
+            return "no_write"  # a channel, not a group: nobody can post there
+        await client(functions.channels.JoinChannelRequest(entity))
+        return "joined"
+    except errors.InviteRequestSentError:
+        return "request_sent"
+    except errors.UserBannedInChannelError:
+        return "banned"
+    except errors.ChannelPrivateError:
+        return "private"
+    except errors.UsersTooMuchError:
+        return "full"
+    except errors.FloodWaitError as exc:
+        return _flood(exc)
+    except (errors.UsernameNotOccupiedError, errors.UsernameInvalidError):
+        return "private"
+    except (errors.RPCError, ValueError) as exc:
+        word = error_word(exc)
+        return word if word.startswith("flood") else f"error:{type(exc).__name__}"[:60]
+
+
 async def work(client: TelegramClient, name: str) -> None:
     """One task per poll, with a person-like pause. Auth errors go up: the worker's own session handling takes over."""
     task = (await asyncio.to_thread(api_client.adgroup_next, name)).get("task")
     if not task:
         return
     if task.get("type") == "forward":
+        views_before = await yieldwork.read_views(client, task.get("channel") or {}, (task.get("message_ids") or [None])[0])  # never blocks the forward
         try:
             ok, message_id, error = await run_forward(client, task)
         except (errors.AuthKeyUnregisteredError, errors.SessionRevokedError, errors.UserDeactivatedError, errors.UserDeactivatedBanError):
@@ -117,7 +151,7 @@ async def work(client: TelegramClient, name: str) -> None:
         except Exception as exc:  # one broken task must not stop the account
             logger.exception("%s: ad forward %s crashed", name, task.get("id"))
             ok, message_id, error = False, None, f"worker_error:{type(exc).__name__}"[:60]
-        await asyncio.to_thread(api_client.adgroup_forward_result, task["id"], ok=ok, message_id=message_id, error=error)
+        await asyncio.to_thread(api_client.adgroup_forward_result, task["id"], ok=ok, message_id=message_id, error=error, views_before=views_before)
         logger.info("%s: ad forward %s -> %s%s", name, task["id"], "ok" if ok else "failed", f" ({error})" if error else "")
     elif task.get("type") == "check":
         try:
@@ -127,4 +161,14 @@ async def work(client: TelegramClient, name: str) -> None:
         await asyncio.to_thread(api_client.adgroup_check_result, task["id"], when=task["when"], alive=bool(found.get("alive")), views=found.get("views"),
                                 reactions=found.get("reactions"), replies=found.get("replies"), error=found.get("error", ""))
         logger.info("%s: ad check %s %s -> %s", name, task["id"], task["when"], found)
+    elif task.get("type") == "join":
+        try:
+            result = await run_join(client, task)
+        except (errors.AuthKeyUnregisteredError, errors.SessionRevokedError, errors.UserDeactivatedError, errors.UserDeactivatedBanError):
+            await asyncio.to_thread(api_client.adgroup_join_result, task["id"], "error:session_invalid")
+            raise
+        except Exception as exc:  # noqa: BLE001
+            result = f"error:{type(exc).__name__}"[:60]
+        await asyncio.to_thread(api_client.adgroup_join_result, task["id"], result)
+        logger.info("%s: ad join %s -> %s", name, task["id"], result)
     await asyncio.sleep(random.uniform(5, 20))

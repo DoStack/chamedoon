@@ -145,9 +145,30 @@ def adgroup_next(account: str) -> dict:
     return _request("POST", "/api/outreach/adgroup/next/", {"account": account})
 
 
-def adgroup_forward_result(task_id: int, *, ok: bool, message_id: int | None = None, error: str = "") -> dict:
-    return _request("POST", f"/api/outreach/adgroup/{task_id}/forward/", {"ok": ok, "message_id": message_id, "error": error})
+def adgroup_forward_result(task_id: int, *, ok: bool, message_id: int | None = None, error: str = "", views_before: int | None = None) -> dict:
+    body = {"ok": ok, "message_id": message_id, "error": error}
+    if views_before is not None:
+        body["views_before"] = views_before  # the post's own counter right before the forward
+    return _request("POST", f"/api/outreach/adgroup/{task_id}/forward/", body)
+
+
+def adgroup_join_result(task_id: int, result: str) -> dict:
+    return _request("POST", f"/api/outreach/adgroup/{task_id}/join/", {"result": result})
 
 
 def adgroup_check_result(task_id: int, *, when: str, alive: bool, views: int | None = None, reactions: int | None = None, replies: int | None = None, error: str = "") -> dict:
     return _request("POST", f"/api/outreach/adgroup/{task_id}/check/", {"when": when, "alive": alive, "views": views, "reactions": reactions, "replies": replies, "error": error})
+
+
+def yield_next(account: str) -> dict:
+    """Next reading of a forwarded post's view counter (1 h, 6 h, 24 h, 72 h after the forward)."""
+    return _request("POST", "/api/outreach/yield/next/", {"account": account})
+
+
+def yield_result(task_id: int, *, stage: str, views: int | None = None, forwards: int | None = None, error: str = "") -> dict:
+    return _request("POST", f"/api/outreach/yield/{task_id}/views/", {"stage": stage, "views": views, "forwards": forwards, "error": error})
+
+
+def folders_plan(account: str) -> dict:
+    """The city and country chat folders this account should have."""
+    return _request("POST", "/api/outreach/folders/plan/", {"account": account})

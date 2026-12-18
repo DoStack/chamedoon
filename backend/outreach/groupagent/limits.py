@@ -18,8 +18,7 @@ SPAMBOT_FRESH = timedelta(days=3)
 LIMIT_EVENT_CODES = ("PEER_FLOOD", "PEER_FLOOD_FREE", "FLOOD_WAIT", "LIMITED_BY_ADMIN", "GROUP_LIMIT")
 GROUP_LIMIT = "GROUP_LIMIT"  # an account event: Telegram limited this account while it worked in groups
 
-JOINS_PER_DAY = 1
-JOINS_PER_WEEK = 3
+# Joins are per account and adaptive: see joins.py.
 FIRST_POST_AFTER_JOIN = timedelta(days=7)
 POST_PER_GROUP = timedelta(days=7)  # one reply or post per group per week
 POSTS_PER_ACCOUNT_DAY = 2
@@ -32,8 +31,9 @@ ADMIN_WAIT = timedelta(days=7)
 CLAIM_TIMEOUT = timedelta(minutes=20)
 MIN_SCORE_TO_JOIN = 50
 MAX_READ_TRIES = 3
-# Survival checks after a post: 10 minutes, 24 hours, 48 hours.
-CHECK_AFTER = {1: timedelta(minutes=10), 2: timedelta(hours=24), 3: timedelta(hours=48)}
+# Survival checks after a post: 10 minutes, 1 hour, 24 hours, 48 hours (the verdict is at stage 4).
+CHECK_AFTER = {1: timedelta(minutes=10), 2: timedelta(hours=1), 3: timedelta(hours=24), 4: timedelta(hours=48)}
+LAST_CHECK = 4
 POSTS_BEFORE_VERDICT = 2  # posts with no opens before the version is changed, or the group dropped
 
 LIVE_STATES = (GroupState.JOINED, GroupState.TRIAL, GroupState.ACTIVE, GroupState.RESTING)
@@ -60,7 +60,7 @@ def spambot_clean(account: OutreachAccount, now: datetime) -> bool:
 
 
 def post_block(account: OutreachAccount, now: datetime) -> str:
-    """Why this account may not join or post now, or "" when it may."""
+    """Why this account may not POST now, or "" when it may. Joining is gated separately by joins.join_block."""
     if not can_read(account):
         return "not_a_group_account"
     if account.name not in GROUP_ACCOUNTS:
@@ -96,7 +96,7 @@ def restart_block(now: datetime) -> str:
     first = posts.order_by("created_at").first()
     if first is None:
         return ""
-    survived = first.checks.filter(stage__gte=2, alive=True).exists()
+    survived = first.checks.filter(stage__gte=3, alive=True).exists()
     return "" if survived else "restart_trial_waits"
 
 
@@ -123,25 +123,19 @@ def action_block(account: OutreachAccount, kind: str, now: datetime) -> str:
     return ""
 
 
-def group_block(group: OutreachGroup, now: datetime) -> str:
+def group_block(group: OutreachGroup, now: datetime, *, answering: bool = False) -> str:
+    """Why nothing may be written in this group now. A person who talks to us is answered: that skips the weekly wait."""
     if group.stopped:
         return "group_stopped"
     if group.state not in (GroupState.JOINED, GroupState.ACTIVE, GroupState.RESTING):
         return "group_state_" + group.state
+    if answering:
+        return ""
     if not group.joined_at or now - group.joined_at < FIRST_POST_AFTER_JOIN:
         return "first_post_after_7_days"
     last = OutreachGroupAction.objects.filter(group=group, kind__in=POSTING_KINDS, status__in=SPENT).order_by("-created_at").first()
     if last and now - last.created_at < POST_PER_GROUP:
         return "one_per_week"
-    return ""
-
-
-def join_block(account: OutreachAccount, now: datetime) -> str:
-    joins = OutreachGroupAction.objects.filter(account=account, kind=GroupActionKind.JOIN, status__in=SPENT)
-    if joins.filter(created_at__gte=now - timedelta(hours=24)).count() >= JOINS_PER_DAY:
-        return "joins_per_day"
-    if joins.filter(created_at__gte=now - timedelta(days=7)).count() >= JOINS_PER_WEEK:
-        return "joins_per_week"
     return ""
 
 

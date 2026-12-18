@@ -20,14 +20,13 @@ from zoneinfo import ZoneInfo
 from django.db.models import Count
 from django.utils import timezone
 
-from adminyar.adgroups import ACCOUNT, FALLBACK_ACCOUNTS
 from adminyar.models import AdForward, AdForwardStatus, AdLaneState, TargetGroup
 
 KINDS = ("single", "three", "demand", "weekly", "country")
 FRESH_DAYS = 21  # a post older than this is not "the newest post of that kind" any more
 WINDOW_START, WINDOW_END = 10, 20  # local hours: forwards go out inside this
 GAP_ALL = timedelta(minutes=15)
-GAP_CHANNEL = timedelta(minutes=90)
+GAP_CHANNEL = timedelta(hours=3)  # one post reaches one group at a time: the 1 h view reading of a forward stays clean (was 90 min)
 CLAIM_GAP = timedelta(minutes=10)  # the worker never takes a second forward within this of the last one
 LOST_AFTER = timedelta(minutes=30)  # claimed, no result: counted failed, never retried (a double forward is worse)
 USED = (AdForwardStatus.PENDING, AdForwardStatus.CLAIMED, AdForwardStatus.SENT)
@@ -200,17 +199,33 @@ def fallback_used_today(account: str, due: datetime, exclude_pk: int | None = No
     return qs.count()
 
 
-def pick_account(group: TargetGroup, state: AdLaneState, now: datetime, row: AdForward | None = None) -> tuple[str, str]:
-    """(account, "") that forwards into this group today, or ("", why not). The lane account (monis) unless it cannot write in this
-    group; then sara or saeid (1 ad forward a day each, session alive, not on hold). A held account waits: nothing is moved to
-    another account because of a hold."""
-    lane = state.account
+def members_of(group: TargetGroup, state: AdLaneState | None = None) -> list[str]:
+    """Accounts that can write in this group, in ACCOUNTS order: joined (AdMember, can write), the lane account unless a row says it
+    cannot, and any account that already forwarded there. Banned or no-write members are never in it."""
+    from adminyar.adgroups import ACCOUNTS
+    from adminyar.models import AdMember
+
+    state = state or AdLaneState.load()
+    rows = {m.account: m for m in AdMember.objects.filter(group=group)}
+    found = {a for a, m in rows.items() if m.state == "member" and m.can_write}
+    if state.account not in rows:
+        found.add(state.account)
+    for account in AdForward.objects.filter(group=group, status=AdForwardStatus.SENT).values_list("account", flat=True).distinct():
+        if account not in rows or rows[account].state not in ("banned", "no_write"):
+            found.add(account)
+    return [a for a in ACCOUNTS if a in found]
+
+
+def account_load(account: str, due: datetime, exclude_pk: int | None = None) -> int:
+    return fallback_used_today(account, due, exclude_pk)
+
+
+def eligible_accounts(group: TargetGroup, state: AdLaneState, now: datetime, row: AdForward | None = None) -> tuple[list[str], list[str]]:
+    """(accounts that may send into this group now, why the others cannot)."""
     blocked = blocked_accounts(group, now)
-    if lane not in blocked:
-        hold = account_hold(lane, state, now)
-        return ("", hold) if hold else (lane, "")
-    reasons = [f"{lane}: {blocked[lane]}"]
-    for account in FALLBACK_ACCOUNTS:
+    ok: list[str] = []
+    reasons: list[str] = []
+    for account in members_of(group, state):
         if account in blocked:
             reasons.append(f"{account}: {blocked[account]}")
             continue
@@ -218,20 +233,58 @@ def pick_account(group: TargetGroup, state: AdLaneState, now: datetime, row: AdF
         if hold:
             reasons.append(hold)
             continue
-        if fallback_used_today(account, now, row.pk if row else None) >= FALLBACK_PER_DAY:
+        if account != state.account and fallback_used_today(account, now, row.pk if row else None) >= FALLBACK_PER_DAY:
             reasons.append(f"{account} already forwarded today")
             continue
-        return account, ""
-    return "", "; ".join(reasons)[:150]
+        ok.append(account)
+    return ok, reasons
+
+
+def pick_account(group: TargetGroup, state: AdLaneState, now: datetime, row: AdForward | None = None) -> tuple[str, str]:
+    """(account, "") that forwards into this group today, or ("", why not). Round robin over the member accounts that can send now:
+    least forwards planned today first, then a rotation by group and day. A held, banned or blocked account is skipped, never forced."""
+    from adminyar.adgroups import ACCOUNTS
+
+    ok, reasons = eligible_accounts(group, state, now, row)
+    if not ok:
+        if not members_of(group, state):
+            reasons.append("no member account in the group")
+        return "", "; ".join(reasons)[:150]
+    day = now.date().toordinal()
+    best = min(ok, key=lambda a: (account_load(a, now, row.pk if row else None), (ACCOUNTS.index(a) + group.pk + day) % len(ACCOUNTS)))
+    return best, ""
+
+
+def backups_of(group: TargetGroup, state: AdLaneState, now: datetime, primary: str = "") -> list[str]:
+    """Member accounts other than the primary that could take the send over (not blocked, not on hold)."""
+    blocked = blocked_accounts(group, now)
+    return [a for a in members_of(group, state) if a != primary and a not in blocked and not account_hold(a, state, now)]
 
 
 def all_blocked(group: TargetGroup, state: AdLaneState, now: datetime) -> bool:
+    """True when no member account is left that is not blocked or banned (a hold only waits; it is not a block)."""
     blocked = blocked_accounts(group, now)
-    return all(a in blocked for a in (state.account, *FALLBACK_ACCOUNTS))
+    return not [a for a in members_of(group, state) if a not in blocked]
 
 
 def block_note(group: TargetGroup, now: datetime) -> str:
     return "; ".join(f"{a}: {w}" for a, w in blocked_accounts(group, now).items())
+
+
+def rebalance(row: AdForward, group: TargetGroup, state: AdLaneState, now: datetime) -> bool:
+    """A waiting send whose account cannot send any more (hold, ban, block, left the group) goes to the next member the same day.
+    The row is the same one: a day never sends twice. A held account is never forced. True when the account changed."""
+    if row.status != AdForwardStatus.PENDING:
+        return False
+    ok, _why = eligible_accounts(group, state, now, row)
+    if row.account in ok:
+        return False
+    account, _why = pick_account(group, state, now, row)
+    if not account or account == row.account:
+        return False
+    row.account = account
+    row.save(update_fields=["account"])
+    return True
 
 
 # --- planning ---------------------------------------------------------------------------
@@ -286,6 +339,8 @@ def plan_day(now: datetime | None = None) -> list[AdForward]:
         if existing is not None:
             if _revivable(existing):
                 results.revive(existing, now, taken, planned)
+            else:
+                rebalance(existing, group, state, now)
             continue
         account, _why = pick_account(group, state, now)
         if not account:
@@ -323,7 +378,9 @@ def can_work(account: str, state: AdLaneState, now: datetime) -> str:
         return "lane off"
     if state.paused_until and state.paused_until > now:
         return state.stop_reason or "lane paused"
-    if account not in (state.account, *FALLBACK_ACCOUNTS):
+    from adminyar.adgroups import ACCOUNTS
+
+    if account not in ACCOUNTS:
         return "not an ad account"
     return account_hold(account, state, now)
 

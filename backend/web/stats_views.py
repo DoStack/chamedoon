@@ -42,3 +42,18 @@ def public_stats(request: HttpRequest) -> HttpResponse:
         logger.exception("public stats failed")
         return _private(JsonResponse({"code": "server_error", "detail": "Statistics could not be built. Safe to retry."}, status=503))
     return _private(JsonResponse(body, json_dumps_params={"ensure_ascii": False}))
+
+
+@require_GET
+def public_listings(request: HttpRequest) -> HttpResponse:
+    """GET /api/v1/public/listings/: the cleaned listing rows the site's build turns into static pages (same token lock)."""
+    from web import listings_export
+
+    if not _allowed(request):
+        return _private(JsonResponse({"code": "forbidden", "detail": "Not available."}, status=403))
+    try:
+        body = listings_export.cached()
+    except Exception:  # noqa: BLE001 - the site build falls back to its last data, never take the API down
+        logger.exception("public listings export failed")
+        return _private(JsonResponse({"code": "server_error", "detail": "Listings could not be built. Safe to retry."}, status=503))
+    return _private(JsonResponse(body, json_dumps_params={"ensure_ascii": False}))

@@ -7,6 +7,7 @@ import CityTrends from '../trends/CityTrends.astro';
 import CityActions from '../CityActions.astro';
 import Photo from '../Photo.astro';
 import ListingCards from '../ListingCards.astro';
+import { liveListings, plpPath } from '../../lib/listings';
 import PostCard from '../PostCard.astro';
 import { cityBySlug, HOME_BOT, APP_HOME, tme, type Lang } from '../../lib/site';
 import { cityStats, latest, safeMedian, updatedDay, TYPES } from '../../lib/stats';
@@ -81,6 +82,7 @@ const ld = [
       <div class="stack">
         <h2>{fa ? 'آمار کامل اجاره' : 'Full rent statistics'}</h2>
         <div class="btn-row">
+          {liveListings(slug).length >= 1 && <a class="btn btn-ghost" href={plpPath(slug, lang, 'all')}><Icon name="list" />{fa ? `آگهی‌های اجارهٔ ${c.fa}` : `${c.en} rental listings`}</a>}
           <a class="btn btn-ghost" href={`/${lang}/${slug}/rent/`}><Icon name="chart" />{fa ? `آمار اجارهٔ ${c.fa}` : `${c.en} rent statistics`}</a>
         </div>
         <p class="small muted">{fa ? 'آخرین به‌روزرسانی' : 'Updated'} <time datetime={dateParts(updatedDay).iso}>{fa ? dateFa(updatedDay) : dateParts(updatedDay).en}</time></p>
