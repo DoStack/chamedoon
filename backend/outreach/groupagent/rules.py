@@ -45,24 +45,12 @@ def search_queries(city: str) -> list[str]:
 
 
 def prefilter(title: str, about: str, *, members: int, msgs_24h: int | None, megagroup: bool = True) -> str:
-    """The reason to skip a group, in words, or "" when no keyword rule says skip."""
+    """The reason to skip a group on sight, or "". Housing, courier, ads and dead groups are the judge's call now (judge.py), not a keyword rule."""
     head = f"{title}\n{about}"
     if not megagroup:
         return "کانال است، نه گروه؛ نمی‌شود در آن نوشت."
-    if HOUSING.search(title):
-        return "گروه خانه و اجاره است؛ در گروه خانه تبلیغ نمی‌کنیم."
-    if COURIER.search(title):
-        return "گروه بار و مسافر است؛ در گروه بار تبلیغ نمی‌کنیم."
-    if len(HOUSING.findall(about)) >= 3:
-        return "توضیح گروه بیشتر درباره خانه و اجاره است."
-    if len(COURIER.findall(about)) >= 2:
-        return "توضیح گروه بیشتر درباره بار و مسافر است."
     if FORCED.search(head):
         return "عضو‌گیری اجباری دارد (اد کردن)."
-    if NO_ADS.search(head):
-        return "قانون گروه تبلیغ را ممنوع کرده."
-    if msgs_24h is not None and msgs_24h < 3:
-        return "گروه مرده است: کمتر از ۳ پیام در ۲۴ ساعت."
     if members and members < 100:
         return "کمتر از ۱۰۰ عضو دارد."
     return ""

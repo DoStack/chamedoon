@@ -379,9 +379,10 @@ def groups(request):
     state = request.GET.get("state", "")
     state = state if state in group_agent.STATES else ""
     history = request.GET.get("history", "")
+    scout = {key: request.GET.get(key, "")[:40] for key in ("city", "topic", "found_by")}
     outside, ad, history_rows, history_name = [], [], [], ""
     if kind in ("", "outside"):
-        outside = group_agent.group_rows(w.start, w.end, state)
+        outside = group_agent.group_rows(w.start, w.end, state, scout["city"], scout["topic"], scout["found_by"])
         for g in outside:
             g["stayed"] = _stayed(g)
             g["last_post_local"] = _local(g["last_post_at"]) if g["last_post_at"] else "—"
@@ -405,7 +406,7 @@ def groups(request):
         history_rows = group_agent.event_rows(w.start, w.end, int(history))
         history_name = history_rows[0]["name"] if history_rows else ""
     def link(**kw):
-        merged = {"type": kind, "state": state, **kw}
+        merged = {"type": kind, "state": state, **scout, **kw}
         return "?" + urlencode({k: v for k, v in merged.items() if v})
 
     types = [("", "All", link(type="", state="")), ("outside", "Outside groups", link(type="outside")), ("ad", "Ad groups", link(type="ad", state=""))]
@@ -415,7 +416,7 @@ def groups(request):
     return _console(
         request, "console_groups.html", "console_groups", "Groups",
         types=types, state_chips=state_chips, kind=kind, outside=outside, ad=ad, ad_not_allowed=ad_not_allowed, history_rows=history_rows, history_name=history_name,
-        switch=group_agent.switch_state(), range_default="30",
+        switch=group_agent.switch_state(), range_default="30", filters=[(key, label, [(v, v == scout[key]) for v in group_agent.filter_options()[key]]) for key, label in (('city', 'City'), ('topic', 'Topic'), ('found_by', 'Found by'))],
     )
 
 

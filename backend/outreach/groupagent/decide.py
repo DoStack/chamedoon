@@ -1,6 +1,6 @@
 """The decision table of the group agent. Every function here changes a group, and every change is an event with its reason.
 
-Checks come 10 minutes, 24 hours and 48 hours after a post:
+Checks come 10 minutes, 1 hour, 24 hours and 48 hours after a post:
   still there and it opened       -> keep the group
   still there, 0 opens, 2 posts   -> change the text version once, then drop
   deleted                         -> stop in this group, never retry from another account, re-read the rules,
@@ -69,7 +69,7 @@ def drop(group: OutreachGroup, reason: str, *, seen: str = "", actor: str = RULE
 
 
 def post_done(group: OutreachGroup, action: OutreachGroupAction, message_id: int | None, now: datetime | None = None) -> None:
-    """A reply or post went out: the checks at 10 minutes, 24 hours and 48 hours are booked at once."""
+    """A reply or post went out: the checks at 10 minutes, 1 hour, 24 hours and 48 hours are booked at once."""
     now = now or limits.now()
     action.status = GroupActionStatus.DONE
     action.done_at = now
@@ -107,7 +107,7 @@ def check_done(check: OutreachGroupAction, *, alive: bool, opens: int, now: date
         return "ignored"
     if not alive:
         return deleted(group, post, check, now=now)
-    if check.stage < 3:
+    if check.stage < limits.LAST_CHECK:
         return "waiting"  # the verdict is at 48 hours
     seen = f"post {post.id} still there after 48 h, {opens} opens by its own link"
     if opens > 0:
@@ -136,7 +136,7 @@ def check_done(check: OutreachGroupAction, *, alive: bool, opens: int, now: date
 
 
 def _opened(post: OutreachGroupAction) -> bool:
-    last = post.checks.filter(stage=3, status=GroupActionStatus.DONE).first()
+    last = post.checks.filter(stage=limits.LAST_CHECK, status=GroupActionStatus.DONE).first()
     return bool(last and last.opens > 0)
 
 
@@ -147,11 +147,14 @@ def deleted(group: OutreachGroup, post: OutreachGroupAction, check: OutreachGrou
         group,
         GroupState.CHECKING,
         "our post was deleted: stopped posting here, reading the rules again before anything else",
-        seen=f"post {post.id} was gone at check {check.stage} of 3",
+        seen=f"post {post.id} was gone at check {check.stage} of 4",
         now=now,
     )
     OutreachGroupAction.objects.filter(group=group, kind__in=(GroupActionKind.READ, GroupActionKind.ASK_ADMIN), status=GroupActionStatus.PENDING).update(status=GroupActionStatus.CANCELLED)
     OutreachGroupAction.objects.create(group=group, account=post.account, kind=GroupActionKind.READ, due_at=now, text=REREAD)
+    from outreach.groupagent import feedback
+
+    feedback.learn(group, why=f"post {post.id} was deleted", now=now)
     stop_all_if_needed(now)
     return "deleted"
 

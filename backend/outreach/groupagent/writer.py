@@ -25,6 +25,18 @@ MAX_LEN = 420
 BANNED = ("تضمینی", "فوری بگیرید", "فرصت محدود", "حتما بخرید", "!!")
 
 
+REPLY_ONLY_TOPICS = {"jobs", "business"}
+# What a share is about, by the topic of the group (CONTENT-SPEC 2.6). Only what the material holds may be said.
+TOPIC_ANGLE = {
+    "students": "Say it for students: pick the cheapest room or shared home in the material, near a campus only if the text says so.",
+    "newcomers": "Say it for people who just arrived: this is a first-rental home, and the free feed means they need not scan 20 groups.",
+    "families": "Say it for families: use a home with 2 or 3 bedrooms and its budget, only if the material is one.",
+    "buy-sell": "This group trades things. Say that چمدونِ باربری matches people who need to send something with travelers on the way. No prices, no promises.",
+    "city-chat": "Say it as one real home of the day, or a market number from the material.",
+    "news": "Say it as one real home of the day, or a market number from the material.",
+}
+
+
 def prompt(group: OutreachGroup, *, mode: str, source: str, variant: int) -> str:
     rules = (group.conditions or group.about or "")[:1200]
     if mode == "reply":
@@ -40,6 +52,9 @@ def prompt(group: OutreachGroup, *, mode: str, source: str, variant: int) -> str
             "Chamedoon team. Say what the home is and what it costs, using only the numbers in the text. The link follows."
         )
         material = f"<home>\n{source[:900]}\n</home>"
+    angle = TOPIC_ANGLE.get(group.topic or "", "") if mode == "share" else ""
+    if angle:
+        job = f"{job}\n{angle}"
     shape = (
         "Write it as a short plain statement." if variant == 1 else "Write it as one friendly sentence of context and then one clear line with the offer."
     )
