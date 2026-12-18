@@ -10,7 +10,7 @@
   <footer><span class="src">A kind wins only when each kind has {{ min_forwards }}+ forwards per country and {{ min_days }} days passed; until then «هنوز معلوم نیست».</span></footer>
 </div>
 
-<div class="card"><header><h2>Groups</h2><span class="sp"></span><span class="muted">stop / resume: admin → Target groups</span></header>
+<div class="card"><header><h2>Groups</h2><span class="sp"></span><a href="/admin/pulse/console/groups/?type=ad">Stop, resume</a></header>
   <div class="tw"><table><thead><tr><th>Group</th><th>Channel</th><th class="r">Forwards (30 d)</th><th class="r">Stayed</th><th class="r">Extra views</th><th class="r">Joins</th><th class="r">Bot entries</th><th>Last kind</th><th>Last</th><th>Next</th><th>Status</th></tr></thead><tbody>
   {% for g in groups %}<tr><td>@{{ g.group.username }}</td><td>{% if g.group.channel %}@{{ g.group.channel.username }}{% else %}—{% endif %}</td><td class="r">{{ g.forwards }}</td>
     <td class="r">{% if g.stayed_pct is None %}—{% else %}{{ g.stayed_pct }}%{% endif %}</td><td class="r">{{ g.views|floatformat:0|intcomma }}</td><td class="r">{{ g.joins|floatformat:1 }}</td><td class="r">{{ g.starts|add:g.opens|floatformat:1 }}</td>

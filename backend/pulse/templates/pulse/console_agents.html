@@ -1,0 +1,16 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="card"><header><h2>Agents</h2></header>
+  <div class="tw"><table><thead><tr><th>Account</th><th>Status</th><th>Jobs</th><th class="r">Sent today</th><th class="r">First messages</th><th>Last event</th><th></th></tr></thead><tbody>
+  {% for a in accounts %}<tr>
+    <td><a href="/admin/pulse/console/agents/{{ a.name }}/">{{ a.label }}</a></td>
+    <td><span class="pill {{ a.tone }}">{{ a.status }}</span></td>
+    <td>{{ a.jobs }}</td>
+    <td class="r">{{ a.sent_today }} / {{ a.daily_limit }}</td>
+    <td class="r">{{ a.first_today }} / {{ a.first_daily_cap }}</td>
+    <td class="txt">{{ a.event }}{% if a.event_local %} <span class="muted">{{ a.event_local }}</span>{% endif %}</td>
+    <td class="acts">{% if a.enabled %}{% act "account_set" a.name "Off" "warn" field="enabled" value="off" why="from agents list" %}{% else %}{% act "account_set" a.name "On" "" field="enabled" value="on" why="from agents list" %}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">No accounts.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

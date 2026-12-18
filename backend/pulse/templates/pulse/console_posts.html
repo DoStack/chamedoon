@@ -1,0 +1,37 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="card"><header><h2>A/B: which text works</h2><span class="sp"></span><span class="pill {% if ab.known %}ok{% else %}n{% endif %}">{{ ab.verdict }}</span></header>
+  <div class="tw"><table><thead><tr><th>Text</th><th class="r">Posts</th><th class="r">Views</th><th class="r">Opens per 100 views</th><th>Data</th></tr></thead><tbody>
+  {% for v in ab.items %}<tr><td>Text {{ v.version }}</td><td class="r">{{ v.posts|intcomma }}</td><td class="r">{{ v.views|intcomma }}</td><td class="r">{{ v.per100 }}</td>
+    <td>{% if v.enough %}<span class="pill ok">enough</span>{% else %}<span class="pill n">not enough data</span> <span class="muted">{{ v.missing_views|intcomma }} more views</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">A winner shows only when both texts have {{ min_views }}+ views and p &lt; 0.05{% if ab.p is not None %} · p = {{ ab.p }}{% endif %}</span></footer>
+</div>
+
+<div class="chipbar">{% for key, label, n, link, on in chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }} <b>{{ n|intcomma }}</b></a>{% endfor %}</div>
+<div class="card"><header><h2>Home posts</h2><span class="sp"></span><span class="pill n">{{ home|length }}{% if capped %}+{% endif %}</span></header>
+  <div class="tw"><table><thead><tr><th>Written</th><th>Channel</th><th>Kind</th><th>Text</th><th>Status</th><th>Reason</th><th>Due</th><th>Sent</th><th class="r">Views</th><th></th></tr></thead><tbody>
+  {% for p in home %}<tr><td class="muted">{{ p.created }}</td><td>@{{ p.channel }}</td><td>{{ p.kind }}</td><td>{{ p.version }}</td>
+    <td><span class="pill {% if p.status == 'sent' %}ok{% elif p.open %}n{% else %}warn{% endif %}">{{ p.status }}</span></td>
+    <td class="txt">{{ p.error|default:"—" }}</td><td class="muted">{{ p.due }}</td><td class="muted">{{ p.sent }}</td><td class="r">{{ p.views|default_if_none:"—" }}</td>
+    <td class="acts">{% if p.status == "approved" %}{% act "post_skip" p.id "Skip" "" %}{% endif %}{% if p.status == "draft" or p.status == "asked" or p.status == "approved" %}{% act "post_stop" p.id "Stop" "warn" %}{% endif %}{% if p.closed %}{% act "post_again" p.id "Send again" "on" %}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="10" class="empty">No home posts in this window.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">Send again runs the same checks as the old admin button; if they refuse, the reason shows above.</span></footer>
+</div>
+
+<div class="card"><header><h2>Ad group forwards</h2><span class="sp"></span><span class="pill n">{{ decision }}</span></header>
+  <div class="tw"><table><thead><tr><th>Due</th><th>Group</th><th>Channel</th><th>Kind</th><th>Status</th><th>Reason</th><th class="r">Views 24 h</th><th></th></tr></thead><tbody>
+  {% for f in forwards %}<tr><td class="muted">{{ f.due }}</td><td>{{ f.name }}</td><td>@{{ f.channel }}</td><td>{{ f.kind }}</td>
+    <td><span class="pill {% if f.status == 'sent' %}ok{% elif f.live or f.status == 'claimed' %}n{% else %}warn{% endif %}">{{ f.status }}</span></td>
+    <td class="txt">{{ f.error|default:"—" }}</td><td class="r">{{ f.views_24h|default_if_none:"—" }}</td>
+    <td class="acts">{% if f.live %}{% act "forward_stop" f.id "Stop" "warn" %}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">Nothing planned.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+
+<div class="card"><header><h2>Post kind ranking</h2></header>
+  <div class="tw"><table><thead><tr><th>Country</th><th>Kind</th><th class="r">Forwards</th><th class="r">Stayed</th><th class="r">Extra views</th><th class="r">Entries</th><th class="r">Yield per forward</th></tr></thead><tbody>
+  {% for scope, items in ranking %}{% for label, k in items %}<tr><td>{{ scope }}</td><td>{{ label }}</td><td class="r">{{ k.forwards }}</td><td class="r">{{ k.stayed }}</td><td class="r">{{ k.views|floatformat:0 }}</td><td class="r">{{ k.starts|add:k.opens|floatformat:1 }}</td><td class="r">{{ k.per_forward|floatformat:1 }}</td></tr>{% endfor %}
+  {% empty %}<tr><td colspan="7" class="empty">No finished forwards yet.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">A kind wins only after {{ min_forwards }}+ forwards per country and {{ min_days }} days.</span></footer>
+</div>
+{% endblock %}

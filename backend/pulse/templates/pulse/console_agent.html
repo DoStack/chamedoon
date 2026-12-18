@@ -1,0 +1,47 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="kpis">
+  <span class="kpi"><span class="l">Status</span><span class="v" style="font-size:18px">{{ a.status }}</span><span class="s">{% if a.pause_reason %}{{ a.pause_reason }}{% endif %}</span></span>
+  <span class="kpi"><span class="l">Sent today</span><span class="v">{{ a.sent_today }}</span><span class="s">limit {{ a.daily_limit }}</span></span>
+  <span class="kpi"><span class="l">First messages</span><span class="v">{{ a.first_today }}</span><span class="s">cap {{ a.first_daily_cap }}</span></span>
+  <span class="kpi"><span class="l">Jobs</span><span class="v" style="font-size:18px">{{ a.jobs }}</span></span>
+</div>
+
+<div class="card"><header><h2>Controls</h2></header><div class="body">
+  <div>{% for field, label, on in toggles %}{% if on %}{% act "account_set" a.name label|add:": on" "on" field=field value="off" why="from agent page" %}{% else %}{% act "account_set" a.name label|add:": off" "" field=field value="on" why="from agent page" %}{% endif %}{% endfor %}</div>
+  {% can "account_pause" a.name as ok_pause %}{% if ok_pause %}
+  <form method="post" action="{{ act_url }}" class="cform">{% console_fields "account_pause" a.name %}
+    <input type="number" name="hours" min="1" max="336" value="24" aria-label="Hours"><input type="text" name="why" placeholder="Reason" required><button class="btn" type="submit">Pause</button></form>
+  <form method="post" action="{{ act_url }}" class="cform">{% console_fields "account_resume" a.name %}
+    <input type="text" name="why" placeholder="Reason" required><button class="btn" type="submit">Resume</button></form>{% endif %}
+  {% can "account_set" a.name as ok_set %}{% if ok_set %}
+  <form method="post" action="{{ act_url }}" class="cform">{% console_fields "account_set" a.name %}
+    <select name="field" aria-label="Cap">{% for field, label, current in caps %}<option value="{{ field }}">{{ label }} (now {{ current|default_if_none:"-" }})</option>{% endfor %}</select>
+    <input type="number" name="value" min="0" max="10000" aria-label="New value" required><input type="text" name="why" placeholder="Reason" required><button class="btn" type="submit">Change</button></form>{% endif %}
+</div></div>
+
+<div class="card"><header><h2>Last 14 days</h2></header><div class="body"><div class="ch" id="ch-daily"></div></div></div>
+
+<div class="card"><header><h2>Events</h2></header>
+  <div class="tw"><table><thead><tr><th>When</th><th>Code</th><th>Who</th><th>Detail</th></tr></thead><tbody>
+  {% for e in events %}<tr><td class="muted">{{ e.local }}</td><td>{{ e.code }}</td><td>{{ e.actor }}</td><td class="txt">{{ e.detail }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">No events.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+
+<div class="card"><header><h2>Messages</h2><span class="sp"></span><a href="/admin/pulse/console/messages/?account={{ a.name }}">All</a></header>
+  <div class="tw"><table><thead><tr><th>When</th><th>To</th><th>Status</th><th>Message</th><th></th></tr></thead><tbody>
+  {% for m in messages %}<tr><td class="muted">{{ m.local }}</td><td>{% if m.username %}<a class="tg" href="https://t.me/{{ m.username }}" target="_blank" rel="noopener">@{{ m.username }}</a>{% endif %}</td>
+    <td>{{ m.status }}{% if m.error_code %} · {{ m.error_code }}{% endif %}{% if m.replied %} · replied{% endif %}</td><td class="txt"><span dir="auto">{{ m.text }}</span></td>
+    <td>{% if m.chat_id %}<a href="/admin/pulse/outreach/chat/{{ m.chat_id }}/">chat</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No messages.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+
+<div class="card"><header><h2>Chats</h2></header>
+  <div class="tw"><table><thead><tr><th>Last reply</th><th>Who</th><th>Mode</th><th></th></tr></thead><tbody>
+  {% for c in chats %}<tr><td class="muted">{{ c.local }}</td><td>{% if c.username %}<a class="tg" href="https://t.me/{{ c.username }}" target="_blank" rel="noopener">@{{ c.username }}</a>{% else %}chat {{ c.id }}{% endif %}</td>
+    <td><span class="pill {% if c.state == 'human' %}warn{% else %}n{% endif %}">{{ c.state }}</span>{% if c.waiting %} <span class="pill warn">waiting</span>{% endif %}</td>
+    <td class="acts"><a href="/admin/pulse/outreach/chat/{{ c.id }}/">open</a> {% if c.state == 'human' %}{% act "chat_give_back" c.id "Give back" "" %}{% else %}{% act "chat_take" c.id "Take chat" "" %}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">No open chats.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

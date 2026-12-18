@@ -1,0 +1,22 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="sw">
+  {% for s in switches %}<div class="card"><header><h2>{{ s.label }}</h2><span class="sp"></span>
+    <span class="pill {% if s.on %}ok{% else %}warn{% endif %}">{% if s.default %}default{% elif s.on %}on{% else %}off{% endif %}</span></header>
+    <div class="body">{% if s.note %}<span class="muted">{{ s.note }}</span>{% endif %}
+      <div>{% act "switch" s.key "Turn on" "on" value="on" %}{% act "switch" s.key "Turn off" "warn" value="off" %}</div></div></div>{% endfor %}
+</div>
+
+<div class="card"><header><h2>Today and 7 days</h2></header>
+  <div class="tw"><table><thead><tr><th></th><th class="r">Today</th><th class="r">7 days</th></tr></thead><tbody>
+  {% for label, today, week, link in tiles %}<tr><td><a href="{{ link }}">{{ label }}</a></td><td class="r">{{ today|intcomma }}</td><td class="r">{{ week|intcomma }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="card"><header><h2>Needs attention</h2><span class="sp"></span><span class="pill {% if attention %}warn{% else %}ok{% endif %}">{{ attention|length }}</span></header>
+  <div class="tw"><table><tbody>
+  {% for a in attention %}<tr><td><a href="{{ a.link }}">{{ a.label }}</a></td><td class="muted">{{ a.detail }}</td></tr>
+  {% empty %}<tr><td class="empty">Nothing needs attention.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}
