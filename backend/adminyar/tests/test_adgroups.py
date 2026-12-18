@@ -354,8 +354,10 @@ class ApiTests(TestCase):
         team("sara", "saeid")
         member(self.group, "sara")
         row = AdForward.objects.create(group=self.group, channel=self.ch, kind="single", message_ids=[11], day=datetime.now(UTC).date(), due_at=datetime.now(UTC) - timedelta(minutes=1), account="sara")
-        self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "monis"}).json()["task"])
-        self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "saeid"}).json()["task"])
+        mon = self.post("/api/outreach/adgroup/next/", {"account": "monis"}).json()["task"]
+        self.assertTrue(mon is None or mon["type"] != "forward")
+        other = self.post("/api/outreach/adgroup/next/", {"account": "saeid"}).json()["task"]
+        self.assertTrue(other is None or other["type"] != "forward")  # saeid may be asked to join, never to send sara's forward
         task = self.post("/api/outreach/adgroup/next/", {"account": "sara"}).json()["task"]
         self.assertEqual((task["type"], task["id"]), ("forward", row.pk))
 
@@ -742,19 +744,16 @@ class ResilienceTests(TestCase):
             self.assertLessEqual(used.count(account), plan.FALLBACK_PER_DAY)
 
     def test_held_monis_rows_move_to_a_member_the_same_day(self):
-        plan.plan_day(NOW)
-        mine = list(AdForward.objects.filter(account="monis"))
-        self.assertTrue(mine)
+        group = self.groups[0]
+        row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW + timedelta(hours=1), account="monis")
         state = AdLaneState.load()
         state.account_stop_until = NOW + timedelta(hours=48)
         state.save()
-        plan.plan_day(NOW + timedelta(minutes=5))
         self.assertTrue(plan.account_hold("monis", AdLaneState.load(), NOW))
-        for row in mine:
-            row.refresh_from_db()
-            self.assertEqual(AdForward.objects.filter(group=row.group, day=row.day).count(), 1)  # never a second row for the day
-            if row.status == AdForwardStatus.PENDING:
-                self.assertNotEqual(row.account, "monis")
+        plan.plan_day(NOW + timedelta(minutes=5))
+        row.refresh_from_db()
+        self.assertNotEqual(row.account, "monis")
+        self.assertEqual(AdForward.objects.filter(group=group, day=row.day).count(), 1)  # never a second row for the day
 
     def test_held_account_is_never_forced(self):
         from outreach.models import OutreachAccount
