@@ -15,6 +15,7 @@ import re
 from telethon import TelegramClient, errors
 
 import api_client
+import yieldwork
 
 logger = logging.getLogger("chamedoon.outreach.adgroups")
 
@@ -109,6 +110,7 @@ async def work(client: TelegramClient, name: str) -> None:
     if not task:
         return
     if task.get("type") == "forward":
+        views_before = await yieldwork.read_views(client, task.get("channel") or {}, (task.get("message_ids") or [None])[0])  # never blocks the forward
         try:
             ok, message_id, error = await run_forward(client, task)
         except (errors.AuthKeyUnregisteredError, errors.SessionRevokedError, errors.UserDeactivatedError, errors.UserDeactivatedBanError):
@@ -117,7 +119,7 @@ async def work(client: TelegramClient, name: str) -> None:
         except Exception as exc:  # one broken task must not stop the account
             logger.exception("%s: ad forward %s crashed", name, task.get("id"))
             ok, message_id, error = False, None, f"worker_error:{type(exc).__name__}"[:60]
-        await asyncio.to_thread(api_client.adgroup_forward_result, task["id"], ok=ok, message_id=message_id, error=error)
+        await asyncio.to_thread(api_client.adgroup_forward_result, task["id"], ok=ok, message_id=message_id, error=error, views_before=views_before)
         logger.info("%s: ad forward %s -> %s%s", name, task["id"], "ok" if ok else "failed", f" ({error})" if error else "")
     elif task.get("type") == "check":
         try:

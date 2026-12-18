@@ -21,6 +21,7 @@ from telethon.tl.types import User
 
 import api_client
 import adgroups
+import yieldwork
 import groups
 from config import (
     ACCOUNTS,
@@ -512,6 +513,7 @@ async def account_loop(name: str) -> None:
     next_beat = 0.0
     next_groups = loop.time() + 120
     next_adgroups = loop.time() + 150
+    next_yield = loop.time() + 200
     next_scan = loop.time() + DIALOG_SCAN_SECONDS
     while True:
         now = loop.time()
@@ -534,6 +536,10 @@ async def account_loop(name: str) -> None:
                 # The ad-groups lane: the backend plans every forward and every stop, this only forwards and looks.
                 next_adgroups = now + adgroups.ADGROUP_POLL_SECONDS
                 await adgroups.work(client, name)
+            if now >= next_yield:
+                # Views of forwarded posts and the city folders (read only, never blocks the lane).
+                next_yield = now + yieldwork.YIELD_POLL_SECONDS
+                await yieldwork.work(client, name)
             if now >= next_beat:
                 # Alive every minute, whatever the claim waits for (sara went 31 min silent while paused).
                 beat = await call(api_client.heartbeat, name, telegram_user_id=me.id)

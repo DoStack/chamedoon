@@ -29,17 +29,19 @@
 
 {% if kind != "outside" %}
 <div class="card"><header><h2>Ad groups</h2><span class="sp"></span><span class="pill n">{{ ad|length }}</span></header>
-  <div class="tw"><table><thead><tr><th>Group</th><th>Channel</th><th>State</th><th>Last</th><th class="r">Forwards (30 d)</th><th class="r">Stayed</th><th class="r">Entries</th><th>Stop reason</th><th></th></tr></thead><tbody>
+  <div class="tw"><table><thead><tr><th>Group</th><th>Channel</th><th>State</th><th>Last</th><th class="r">Forwards (30 d)</th><th class="r">Stayed</th><th class="r">Entries</th><th class="r">Views / forward 7 d</th><th class="r">30 d</th><th>Stop reason</th><th></th></tr></thead><tbody>
   {% for g in ad %}<tr>
     <td>@{{ g.group.username }}</td><td>{% if g.group.channel %}@{{ g.group.channel.username }}{% else %}—{% endif %}</td>
     <td><span class="pill {% if g.group.ad_status == 'active' %}ok{% else %}warn{% endif %}">{{ g.group.ad_status }}</span></td>
     <td class="muted">{{ g.last_local }}</td><td class="r">{{ g.forwards }}</td>
     <td class="r">{% if g.stayed_pct is None %}—{% else %}{{ g.stayed_pct }}%{% endif %}</td><td class="r">{{ g.starts|add:g.opens|floatformat:1 }}</td>
+    <td class="r">{% if g.yield_row and g.yield_row.avg_7 is not None %}{{ g.yield_row.avg_7|floatformat:0 }}{% if g.yield_row.trend == "up" %} ↑{% elif g.yield_row.trend == "down" %} ↓{% endif %}{% else %}—{% endif %}</td>
+    <td class="r">{% if g.yield_row and g.yield_row.avg_30 is not None %}{{ g.yield_row.avg_30|floatformat:0 }}{% else %}—{% endif %}</td>
     <td class="txt">{{ g.group.ad_stop_reason|default:"—" }}</td>
     <td class="acts">{% if g.group.ad_status == "active" %}{% act "adgroup_stop" g.group.id "Stop" "warn" %}{% else %}{% act "adgroup_resume" g.group.id "Resume" "on" %}{% endif %}
       {% act "adgroup_allowed" g.group.id "Not for ads" "" value="off" %}</td></tr>
-  {% empty %}<tr><td colspan="9" class="empty">No ad groups yet.</td></tr>{% endfor %}</tbody></table></div>
-  <footer><span class="src">Entries are 24 h estimates (channel minus its normal rate). Telegram gives no per-group views.</span></footer>
+  {% empty %}<tr><td colspan="11" class="empty">No ad groups yet.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">Entries are 24 h estimates (channel minus its normal rate). Views / forward: the post counter at 24 h after minus before the forward, shared when another forward of the same post overlapped. Telegram gives no per-group views.</span></footer>
 </div>
 {% if ad_not_allowed %}<div class="card"><header><h2>Other known groups</h2></header>
   <div class="tw"><table><tbody>{% for g in ad_not_allowed %}<tr><td>{% if g.username %}@{{ g.username }}{% else %}{{ g.title }}{% endif %}</td><td class="muted">{{ g.channel|default:"" }}</td><td class="acts">{% act "adgroup_allowed" g.id "Allow ads" "on" value="on" %}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}

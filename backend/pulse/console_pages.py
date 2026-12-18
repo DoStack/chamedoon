@@ -16,7 +16,7 @@ from django.db import connection, transaction
 from django.http import Http404
 from django.utils import timezone
 
-from adminyar.adgroups import report, winner
+from adminyar.adgroups import report, winner, yieldviews
 from home.feedposts import stats
 from home.models import FeedPostStatus
 from outreach.accounts import JOB_FIELDS
@@ -390,11 +390,14 @@ def groups(request):
     if kind in ("", "ad"):
         cm = _readonly_orm()
         try:
-            ad = report.group_rows(timezone.now())
+            now = timezone.now()
+            ad = report.group_rows(now)
+            yields = yieldviews.group_yield(now)
         finally:
             cm.__exit__(None, None, None)
         for g in ad:
             g.last_local = _local(g.last_at) if g.last_at else "—"
+            g.yield_row = yields.get(g.group.pk)
         ad_not_allowed = rows(
             """
             select g.id, g.username, g.title, c.username channel from adminyar_targetgroup g left join home_homechannel c on c.id = g.channel_id
@@ -428,9 +431,13 @@ where p.created_at >= %(since)s and p.created_at < %(until)s and (%(status)s = '
 order by p.created_at desc, p.id desc limit %(limit)s
 """
 FORWARD_SQL = """
-select f.id, g.username group_username, g.title group_title, c.username channel, f.kind, f.status, f.error, f.due_at, f.done_at, l.views_24h, l.alive
+select f.id, g.username group_username, g.title group_title, c.username channel, f.kind, f.status, f.error, f.due_at, f.done_at, l.views_24h, l.alive,
+  v.vb, v.v1, v.v6, v.v24, v.v72
 from adminyar_adforward f join adminyar_targetgroup g on g.id = f.group_id join home_homechannel c on c.id = f.channel_id
 left join adminyar_forwardlog l on l.id = f.forward_id
+left join (select ad_forward_id, max(views) filter (where stage = 'before') vb, max(views) filter (where stage = '1h') v1, max(views) filter (where stage = '6h') v6,
+                  max(views) filter (where stage = '24h') v24, max(views) filter (where stage = '72h') v72
+           from adminyar_adforwardview group by 1) v on v.ad_forward_id = f.id
 order by f.due_at desc, f.id desc limit 40
 """
 
@@ -456,6 +463,7 @@ def posts(request):
         f["due"], f["done"] = _local(f["due_at"]), _local(f["done_at"]) if f["done_at"] else ""
         f["name"] = f["group_title"] or f["group_username"]
         f["live"] = f["status"] == "pending"
+        f["g1"], f["g24"], f["g72"] = (None if f["vb"] is None or f[k] is None else max(f[k] - f["vb"], 0) for k in ("v1", "v24", "v72"))
     cm = _readonly_orm()
     try:
         state = report.state_or_default()
