@@ -95,14 +95,17 @@ def build(chat, draft: str) -> tuple[str, dict[str, tuple[str, str]]]:
     links = _links(chat, draft)
     for token, (_, url) in links.items():
         draft = draft.replace(url, "{" + token + "}")
-    history = list(chat.conversation.turns.exclude(text="").order_by("-created_at", "-pk")[:HISTORY_TURNS])[::-1]
+    earlier = chat.conversation.turns.exclude(text="")
+    if chat.turn is not None:
+        earlier = earlier.filter(pk__lte=chat.turn.pk) | earlier.filter(direction="out", created_at__lte=chat.turn.created_at)
+    history = list(earlier.order_by("-created_at", "-pk")[:HISTORY_TURNS])[::-1]
     lines = "\n".join(f"{'them' if item.direction == 'in' else 'us'}: {(item.text or '')[:400]}" for item in history)
     first = (chat.first.text or "")[:600] if chat.first is not None else ""
     shown = "\n".join(f"{{{token}}}: {what}" for token, (what, _) in links.items()) or "none (do not mention a link)"
     prompt = (
         f"{facts.FACTS}\n<role>{'seeker' if chat.seeker else 'poster'}</role>\n<listing>\n{_listing_facts(chat)}\n</listing>\n{_stats(chat)}"
-        f"<first_message>\n{first}\n</first_message>\n<history>\n{lines}\n</history>\n<draft>\n{draft}\n</draft>\n<links>\n{shown}\n</links>\n"
-        "Write our reply to their last message."
+        f"<first_message>\n{first}\n</first_message>\n<history>\n{lines}\n</history>\n<now>\n{(chat.burst or '')[:800]}\n</now>\n<draft>\n{draft}\n</draft>\n<links>\n{shown}\n</links>\n"
+        "Write our reply to what they say in <now>; the history is only background."
     )
     return prompt, links
 
@@ -164,7 +167,7 @@ def rewrite(chat, draft: str, action: str) -> Written | None:
             return None
         text = verify(data.get("reply"), data.get("covered"), prompt, links)
         if text is None:
-            logger.warning("outreach_answers_check_failed")
+            logger.warning("outreach_answers_check_failed reply=%s", str(data.get("reply"))[:300])
             return None
         try:
             text = guard.check(text, earlier=agent._sent_texts(chat.conversation))
