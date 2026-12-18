@@ -140,6 +140,10 @@ class TargetGroup(models.Model):
     ad_tz = models.CharField(max_length=40, blank=True, help_text="Clock of the group's city (quiet hours); blank: the channel's city.")
     ad_source = models.CharField(max_length=16, blank=True, help_text="sheet when the row came from the tracker sheet.")
     ad_synced_at = models.DateTimeField(null=True, blank=True)
+    # Same-day retry and account fallback (Mohammad 2026-12-18): what this group refuses, and which accounts cannot write in it.
+    ad_account = models.CharField(max_length=32, blank=True, help_text="Account that last forwarded into this group; blank: the lane account.")
+    ad_blocked = models.JSONField(default=dict, blank=True, help_text='{"monis": "2026-12-18"}: accounts that cannot write here (given another chance after 14 days).')
+    ad_refused = models.JSONField(default=list, blank=True, help_text='Media the group refuses: ["video"], ["photo"], ["text"]. Posts with it are not planned.')
 
     class Meta:
         ordering = ["username"]
@@ -272,6 +276,7 @@ class AdForward(models.Model):
     group_message_id = models.BigIntegerField(null=True, blank=True)
     error = models.CharField(max_length=160, blank=True)
     forward = models.OneToOneField(ForwardLog, null=True, blank=True, on_delete=models.SET_NULL, related_name="ad_plan")
+    tries = models.JSONField(default=list, blank=True, help_text="Every attempt of this day: [{account, kind, at, error}]. A retry reuses this row, so a day never sends twice.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

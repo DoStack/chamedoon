@@ -27,10 +27,11 @@ def ad_groups(request):
         kinds = report.kind_rows(now)
         recent = list(AdForward.objects.select_related("group", "channel").order_by("-due_at", "-id")[:40])
         planned = AdForward.objects.filter(status=AdForwardStatus.PENDING).count()
+        missed = report.missed_today(now)
     for g in groups:
         g.last_local, g.next_local = _local(g.last_at), _local(g.next_due)
     for r in recent:
         r.due_local, r.done_local = _local(r.due_at), _local(r.done_at)
     ranking = [(sc, [(KIND_LABEL.get(k.kind, k.kind), k) for k in rows]) for sc, rows in kinds.items()]
     return _render(request, "ad_groups.html", "ad_groups", "Ad groups", state=state, lane=report.lane_status(state, now), decision=report.decision_text(state),
-                   groups=groups, ranking=ranking, recent=recent, planned=planned, min_forwards=winner.MIN_FORWARDS, min_days=winner.MIN_DAYS)
+                   groups=groups, ranking=ranking, recent=recent, planned=planned, missed=missed, min_forwards=winner.MIN_FORWARDS, min_days=winner.MIN_DAYS)

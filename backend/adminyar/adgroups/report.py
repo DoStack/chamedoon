@@ -59,6 +59,59 @@ def group_rows(now: datetime | None = None, days: int = 30) -> list[GroupRow]:
     return sorted(groups.values(), key=lambda r: (r.group.ad_status != "active", r.group.channel.username if r.group.channel_id else "", r.group.label))
 
 
+@dataclass
+class Missed:
+    group: TargetGroup
+    day: object
+    reason: str
+
+
+def _why_missing(group: TargetGroup, day, state: AdLaneState, now: datetime) -> str:
+    from adminyar.adgroups import plan
+
+    row = AdForward.objects.filter(group=group, day=day).first()
+    if row is not None:
+        if row.status == AdForwardStatus.SENT:
+            return ""
+        tail = (row.tries or [{}])[-1].get("error") if row.tries else ""
+        if row.status == AdForwardStatus.PENDING:
+            return f"waiting, not sent ({row.account}, due {row.due_at:%H:%M} UTC)"
+        if row.status == AdForwardStatus.CLAIMED:
+            return "sent to the worker, no result"
+        return (row.error or tail or row.status)[:120]
+    _account, why = plan.pick_account(group, state, now)
+    if why:
+        return why[:120]
+    if not plan.available(group.channel, now):
+        return "no post available in the channel"
+    return "not planned"
+
+
+def missed_today(now: datetime | None = None) -> list[Missed]:
+    """Groups without a sent forward on their last closed local day: today once the group's clock passed 20:00, else yesterday (only when
+    a forward was planned or the group stopped that day). Read only."""
+    from adminyar.adgroups import plan
+
+    now = now or timezone.now()
+    state = state_or_default()
+    out: list[Missed] = []
+    for group in TargetGroup.objects.filter(ad_allowed=True).select_related("channel").order_by("pk"):
+        local, today, _start, end = plan.day_window(group, now)
+        day = today if local >= end else today - timedelta(days=1)
+        if AdForward.objects.filter(group=group, day=day, status=AdForwardStatus.SENT).exists():
+            continue
+        if group.ad_status != "active":
+            stopped = group.ad_stopped_at.astimezone(plan.group_tz(group)).date() if group.ad_stopped_at else None
+            if stopped != day:
+                continue  # stopped on an earlier day: it has its own status, not a daily miss
+            out.append(Missed(group, day, f"stopped: {group.ad_stop_reason}"[:120]))
+            continue
+        if day != today and not AdForward.objects.filter(group=group, day=day).exists():
+            continue  # yesterday and never planned: the lane was not running for it
+        out.append(Missed(group, day, _why_missing(group, day, state, now)))
+    return out
+
+
 def kind_rows(now: datetime | None = None, days: int = 60) -> dict[str, list[winner.KindRow]]:
     """scope -> kinds, best first, from finished forwards only."""
     now = now or timezone.now()
@@ -99,5 +152,10 @@ def daily_line(now: datetime | None = None) -> str:
     stopped = TargetGroup.objects.filter(ad_allowed=True).exclude(ad_status="active").count()
     total = TargetGroup.objects.filter(ad_allowed=True).count()
     status = lane_status(state, now)
-    return (f"گروه‌های تبلیغ: {sent} فوروارد در ۲۴ ساعت، {failed} ناموفق، {stopped} از {total} گروه متوقف؛ "
+    line = (f"گروه‌های تبلیغ: {sent} فوروارد در ۲۴ ساعت، {failed} ناموفق، {stopped} از {total} گروه متوقف؛ "
             f"وضعیت: {status}؛ برنده: {decision_text(state)}")
+    missed = missed_today(now)
+    if missed:  # every active group should get one a day: the ones that did not, with the reason (Mohammad 2026-12-18)
+        shown = "، ".join(f"{m.group.username or m.group.label}: {m.reason}" for m in missed[:8])
+        line += f"؛ امروز نرسید ({len(missed)}): {shown}"
+    return line

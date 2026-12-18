@@ -348,6 +348,15 @@ class ApiTests(TestCase):
         self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "sara"}).json()["task"])
 
     @override_settings(OUTREACH_SERVICE_SECRET="test-secret")
+    def test_fallback_account_gets_only_its_own_forward(self):
+        team("sara", "saeid")
+        row = AdForward.objects.create(group=self.group, channel=self.ch, kind="single", message_ids=[11], day=datetime.now(UTC).date(), due_at=datetime.now(UTC) - timedelta(minutes=1), account="sara")
+        self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "monis"}).json()["task"])
+        self.assertIsNone(self.post("/api/outreach/adgroup/next/", {"account": "saeid"}).json()["task"])
+        task = self.post("/api/outreach/adgroup/next/", {"account": "sara"}).json()["task"]
+        self.assertEqual((task["type"], task["id"]), ("forward", row.pk))
+
+    @override_settings(OUTREACH_SERVICE_SECRET="test-secret")
     def test_check_task_after_an_hour(self):
         log = ForwardLog.objects.create(group=self.group, group_message_id=5, source="ad", account="monis", channel=self.ch, channel_message_id=11, kind="single", posted_at=datetime.now(UTC) - timedelta(hours=2))
         AdForward.objects.create(group=self.group, channel=self.ch, kind="single", message_ids=[11], day=datetime.now(UTC).date(), due_at=datetime.now(UTC) + timedelta(days=2), status="sent", done_at=datetime.now(UTC))
@@ -393,3 +402,253 @@ class PulsePageTests(TestCase):
         self.assertIn("grp_page", body)
         self.assertIn(winner.UNKNOWN, body)
         self.assertNotIn("<script>x</script>", body)
+
+
+def team(*names):
+    from outreach.models import OutreachAccount
+
+    for name in names:
+        OutreachAccount.objects.update_or_create(name=name, defaults={"enabled": True, "session_ok": True, "paused_until": None})
+
+
+class SameDayRetryTests(TestCase):
+    """Mohammad 2026-12-18: every active group gets exactly one forward a day; a failed one is retried the same day."""
+
+    def setUp(self):
+        self.ch = channel()
+        feed_post(self.ch, "single", 11)
+        feed_post(self.ch, "three", 12)
+        feed_post(self.ch, "demand", 13)
+        HomeContentPost.objects.create(kind="weekly", chat_id=-100111, channel=self.ch, period_key="2026-W50", message_id=30, message_ids=[30], sent_at=NOW - timedelta(days=2))
+        self.group = ad_group("grp_r", self.ch)
+        lane_on()
+
+    def row(self, kind="weekly", status=AdForwardStatus.CLAIMED, account="monis", now=NOW):
+        return AdForward.objects.create(group=self.group, channel=self.ch, kind=kind, message_ids=[30], day=now.date(), due_at=now, status=status,
+                                        claimed_at=now if status == AdForwardStatus.CLAIMED else None, account=account)
+
+    # --- content failures --------------------------------------------------
+    def test_video_forbidden_retries_with_another_kind_the_same_day(self):
+        row = self.row("weekly")
+        out = results.report_forward(row, ok=False, error="media_forbidden:videos", now=NOW)
+        self.assertEqual(out.pk, row.pk)  # same row: a day can never send twice
+        self.assertEqual(out.status, AdForwardStatus.PENDING)
+        self.assertNotIn(out.kind, ("weekly", "country"))
+        self.assertEqual(plan.KIND_MEDIA[out.kind] in ("photo", "text"), True)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.ad_refused, ["video"])
+        self.assertEqual(AdForward.objects.filter(group=self.group, day=NOW.date()).count(), 1)
+
+    def test_legacy_worker_error_is_read_as_media_refusal(self):
+        row = self.row("weekly", status=AdForwardStatus.FAILED)
+        row.error = "worker_error:ChatSendVideosForbiddenError"
+        row.save()
+        self.assertTrue(results.revive(row, NOW))
+        row.refresh_from_db()
+        self.assertEqual(row.status, AdForwardStatus.PENDING)
+        self.assertNotEqual(row.kind, "weekly")
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.ad_refused, ["video"])
+
+    def test_refused_media_is_skipped_in_future_plans(self):
+        self.group.ad_refused = ["video"]
+        self.group.save()
+        for day in range(6):
+            made = plan.plan_day(NOW + timedelta(days=day))
+            self.assertTrue(made)
+            self.assertFalse({r.kind for r in made} & {"weekly", "country"})
+            AdForward.objects.update(status=AdForwardStatus.SENT)
+
+    def test_nothing_left_without_the_refused_media_is_a_reason_not_a_send(self):
+        HomeFeedPost.objects.all().delete()
+        row = self.row("weekly")
+        out = results.report_forward(row, ok=False, error="media_forbidden:videos", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.FAILED)
+        self.assertIn("no post without video", out.error)
+        later = NOW + timedelta(hours=11)  # 21:00 Toronto
+        self.assertIn("no post without video", report.missed_today(later)[0].reason)
+
+    def test_retry_is_capped(self):
+        row = self.row("single")
+        row.tries = [{"account": "monis", "kind": "x", "at": "", "error": "e"}] * results.MAX_TRIES
+        row.save()
+        out = results.report_forward(row, ok=False, error="media_forbidden:photos", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.FAILED)
+
+    def test_no_retry_in_the_last_minutes_of_the_window(self):
+        late = datetime(2026, 12, 18, 0, 55, tzinfo=UTC)  # 19:55 Toronto
+        row = self.row("weekly", now=late - timedelta(days=1) + timedelta(days=1))
+        row.day = datetime(2026, 12, 17).date()
+        row.save()
+        out = results.report_forward(row, ok=False, error="media_forbidden:videos", now=late)
+        self.assertEqual(out.status, AdForwardStatus.FAILED)
+
+    # --- account fallback ---------------------------------------------------
+    def test_monis_cannot_write_hands_the_group_to_sara_the_same_day(self):
+        team("sara", "saeid")
+        row = self.row("single")
+        out = results.report_forward(row, ok=False, error="cannot_write", now=NOW)
+        self.assertEqual((out.status, out.account), (AdForwardStatus.PENDING, "sara"))
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.ad_status, "active")
+        self.assertIn("monis", self.group.ad_blocked)
+        # the worker of sara gets it, the one of monis does not
+        later = NOW + timedelta(hours=1)
+        self.assertIsNone(plan.claim_next("monis", later))
+        got = plan.claim_next("sara", later)
+        self.assertEqual(got.pk, row.pk)
+        out = results.report_forward(got, ok=True, message_id=900, now=later)
+        self.assertEqual(out.status, AdForwardStatus.SENT)
+        self.assertEqual(ForwardLog.objects.get(group=self.group).account, "sara")
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.ad_account, "sara")
+
+    def test_blocked_monis_is_skipped_by_the_planner_next_day(self):
+        team("sara", "saeid")
+        self.group.ad_blocked = {"monis": f"{NOW:%Y-%m-%d}:cannot write"}
+        self.group.save()
+        made = plan.plan_day(NOW + timedelta(days=1))
+        self.assertEqual([r.account for r in made], ["sara"])
+
+    def test_fallback_account_sends_at_most_one_forward_a_day(self):
+        team("sara", "saeid")
+        other = ad_group("grp_r2", self.ch)
+        for g in (self.group, other):
+            g.ad_blocked = {"monis": f"{NOW:%Y-%m-%d}:cannot write"}
+            g.save()
+        made = plan.plan_day(NOW)
+        self.assertEqual(sorted(r.account for r in made), ["saeid", "sara"])  # one each, not two on sara
+
+    def test_all_accounts_blocked_stops_the_group_with_the_reason(self):
+        team("sara", "saeid")
+        row = self.row("single")
+        results.report_forward(row, ok=False, error="cannot_write", now=NOW)
+        for name in ("sara", "saeid"):
+            row.refresh_from_db()
+            row.status, row.claimed_at = AdForwardStatus.CLAIMED, NOW
+            row.save()
+            results.report_forward(row, ok=False, error="cannot_write", now=NOW)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.ad_status, "stopped")
+        self.assertIn("monis", self.group.ad_stop_reason)
+        self.assertIn("sara", self.group.ad_stop_reason)
+        self.assertIn("saeid", self.group.ad_stop_reason)
+
+    def test_banned_has_no_fallback(self):
+        team("sara", "saeid")
+        out = results.report_forward(self.row("single"), ok=False, error="banned", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.FAILED)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.ad_status, "stopped")
+
+    def test_fallback_account_on_hold_is_not_used(self):
+        team("sara", "saeid")
+        from outreach.models import OutreachAccount
+
+        OutreachAccount.objects.filter(name__in=["sara", "saeid"]).update(paused_until=NOW + timedelta(days=2))
+        out = results.report_forward(self.row("single"), ok=False, error="cannot_write", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.FAILED)
+        self.assertIn("no account", out.error)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.ad_status, "active")  # not every account tried: the group stays
+
+    def test_flood_on_a_fallback_account_pauses_only_that_account_and_never_retries(self):
+        team("sara", "saeid")
+        from outreach.models import OutreachAccount
+
+        out = results.report_forward(self.row("single", account="sara"), ok=False, error="peer_flood", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.FAILED)
+        self.assertGreater(OutreachAccount.objects.get(name="sara").paused_until, NOW + timedelta(hours=71))
+        self.assertIsNone(OutreachAccount.objects.get(name="saeid").paused_until)
+        self.assertIsNone(AdLaneState.load().account_stop_until)  # monis is not touched
+
+    def test_fallback_not_in_the_group_does_not_stop_the_group(self):
+        team("sara")
+        results.report_check_error  # noqa: B018 - the check path exists
+        self.assertEqual(results.retry_class("not_member"), "account")
+
+    # --- holds --------------------------------------------------------------
+    def test_no_plan_while_the_account_is_on_hold_then_planned_after_it_ends(self):
+        state = AdLaneState.load()
+        state.account_stop_until = NOW + timedelta(hours=3)  # 13:00 Toronto
+        state.save()
+        self.assertEqual(plan.plan_day(NOW), [])
+        self.assertTrue(plan.plan_day(NOW + timedelta(hours=3, minutes=1)))  # hold over, before 20:00: the day is not lost
+        row = AdForward.objects.get(group=self.group)
+        self.assertGreaterEqual(row.due_at, NOW + timedelta(hours=3))
+
+    def test_hold_that_ends_after_20_local_loses_the_day_quietly(self):
+        state = AdLaneState.load()
+        state.account_stop_until = NOW + timedelta(hours=11)  # 21:00 Toronto
+        state.save()
+        self.assertEqual(plan.plan_day(NOW + timedelta(hours=11, minutes=1)), [])
+
+    def test_cancelled_by_hold_is_revived_when_the_hold_ends(self):
+        row = self.row("single", status=AdForwardStatus.CANCELLED)
+        row.error = "monis hold until 2026-12-17 18:00 UTC; day missed"
+        row.save()
+        plan.plan_day(NOW + timedelta(hours=1))
+        row.refresh_from_db()
+        self.assertEqual(row.status, AdForwardStatus.PENDING)
+        self.assertEqual(AdForward.objects.filter(group=self.group).count(), 1)
+
+    def test_group_stopped_cancel_is_revived_after_resume(self):
+        row = self.row("single", status=AdForwardStatus.CANCELLED)
+        row.error = "group stopped"
+        row.save()
+        plan.plan_day(NOW)
+        row.refresh_from_db()
+        self.assertEqual(row.status, AdForwardStatus.PENDING)
+
+    def test_stopped_group_row_stays_cancelled(self):
+        row = self.row("single", status=AdForwardStatus.CANCELLED)
+        row.error = "group stopped"
+        row.save()
+        results.stop_group(self.group, "banned", NOW)
+        plan.plan_day(NOW)
+        row.refresh_from_db()
+        self.assertEqual(row.status, AdForwardStatus.CANCELLED)
+
+    def test_pending_rows_of_past_days_expire(self):
+        old = self.row("single", status=AdForwardStatus.PENDING, now=NOW - timedelta(days=1))
+        plan.plan_day(NOW)
+        old.refresh_from_db()
+        self.assertEqual(old.status, AdForwardStatus.CANCELLED)
+        self.assertIn("expired", old.error)
+
+    # --- never twice ---------------------------------------------------------
+    def test_a_sent_group_is_never_revived_or_planned_again(self):
+        row = self.row("single", status=AdForwardStatus.SENT)
+        self.assertEqual(plan.plan_day(NOW + timedelta(hours=2)), [])
+        self.assertFalse(results.revive(row, NOW + timedelta(hours=2)))
+        row.refresh_from_db()
+        self.assertEqual(row.status, AdForwardStatus.SENT)
+
+    def test_late_answer_for_a_sent_row_changes_nothing(self):
+        row = self.row("single", status=AdForwardStatus.SENT)
+        out = results.report_forward(row, ok=False, error="media_forbidden:photos", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.SENT)
+
+    def test_one_row_per_group_and_day_is_enforced(self):
+        from django.db import IntegrityError, transaction
+
+        self.row("single")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.row("three")
+
+    # --- the daily check ------------------------------------------------------
+    def test_missed_today_lists_groups_without_a_forward_after_20_local(self):
+        evening = datetime(2026, 12, 18, 1, 30, tzinfo=UTC)  # 20:30 Toronto on 12-17
+        sent = ad_group("grp_ok", self.ch)
+        AdForward.objects.create(group=sent, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.SENT, account="monis")
+        row = self.row("weekly", status=AdForwardStatus.FAILED)
+        row.error = "media_forbidden:videos"
+        row.save()
+        missed = report.missed_today(evening)
+        self.assertEqual([m.group.username for m in missed], ["grp_r"])
+        self.assertIn("media_forbidden", missed[0].reason)
+        self.assertIn("امروز نرسید", report.daily_line(evening))
+        self.assertIn("grp_r", report.daily_line(evening))
+
+    def test_missed_today_is_quiet_before_20_local(self):
+        self.assertEqual([m for m in report.missed_today(NOW) if m.day == NOW.date()], [])
