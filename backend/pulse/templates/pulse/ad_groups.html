@@ -1,0 +1,34 @@
+{% extends "pulse/base.html" %}{% load humanize %}
+{% block content %}
+<div class="card"><header><h2>Ad groups lane</h2><span class="sp"></span>
+  <span class="pill {% if lane == 'on' %}ok{% else %}warn{% endif %}">{{ lane }}</span></header>
+  <div class="tw"><table><tbody>
+    <tr><td>Best post kind</td><td>{{ decision }}</td></tr>
+    <tr><td>Forwards planned, not yet sent</td><td>{{ planned }}</td></tr>
+    <tr><td>Sheet last read</td><td class="muted">{{ state.sheet_synced_at|default:"—" }} {{ state.sheet_note }}</td></tr>
+  </tbody></table></div>
+  <footer><span class="src">A kind wins only when each kind has {{ min_forwards }}+ forwards per country and {{ min_days }} days passed; until then «هنوز معلوم نیست».</span></footer>
+</div>
+
+<div class="card"><header><h2>Groups</h2><span class="sp"></span><span class="muted">stop / resume: admin → Target groups</span></header>
+  <div class="tw"><table><thead><tr><th>Group</th><th>Channel</th><th class="r">Forwards (30 d)</th><th class="r">Stayed</th><th class="r">Extra views</th><th class="r">Joins</th><th class="r">Bot entries</th><th>Last kind</th><th>Last</th><th>Next</th><th>Status</th></tr></thead><tbody>
+  {% for g in groups %}<tr><td>@{{ g.group.username }}</td><td>{% if g.group.channel %}@{{ g.group.channel.username }}{% else %}—{% endif %}</td><td class="r">{{ g.forwards }}</td>
+    <td class="r">{% if g.stayed_pct is None %}—{% else %}{{ g.stayed_pct }}%{% endif %}</td><td class="r">{{ g.views|floatformat:0|intcomma }}</td><td class="r">{{ g.joins|floatformat:1 }}</td><td class="r">{{ g.starts|add:g.opens|floatformat:1 }}</td>
+    <td>{{ g.last_kind|default:"—" }}</td><td class="muted">{{ g.last_local|default:"—" }}</td><td class="muted">{{ g.next_local|default:"—" }}</td>
+    <td><span class="pill {% if g.group.ad_status == 'active' %}ok{% else %}warn{% endif %}">{{ g.group.ad_status }}</span>{% if g.group.ad_stop_reason %} <span class="muted">{{ g.group.ad_stop_reason }}</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="11" class="empty">No ad groups yet.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="src">Views, joins and entries are 24 h estimates (channel minus its normal rate, split between overlapping forwards). Telegram gives no per-group views or joins.</span></footer>
+</div>
+
+<div class="card"><header><h2>Post kind ranking</h2></header>
+  <div class="tw"><table><thead><tr><th>Country</th><th>Kind</th><th class="r">Forwards</th><th class="r">Stayed</th><th class="r">Deleted</th><th class="r">Extra views</th><th class="r">Joins</th><th class="r">Entries</th><th class="r">Yield per forward</th></tr></thead><tbody>
+  {% for scope, items in ranking %}{% for label, k in items %}<tr><td>{{ scope }}</td><td>{{ label }}</td><td class="r">{{ k.forwards }}</td><td class="r">{{ k.stayed }}</td><td class="r">{{ k.gone }}</td><td class="r">{{ k.views|floatformat:0 }}</td><td class="r">{{ k.joins|floatformat:1 }}</td><td class="r">{{ k.starts|add:k.opens|floatformat:1 }}</td><td class="r">{{ k.per_forward|floatformat:1 }}</td></tr>{% endfor %}
+  {% empty %}<tr><td colspan="9" class="empty">No finished forwards yet (a forward counts after its 24 h window).</td></tr>{% endfor %}</tbody></table></div>
+</div>
+
+<div class="card"><header><h2>Latest plan</h2></header>
+  <div class="tw"><table><thead><tr><th>Due</th><th>Group</th><th>Channel</th><th>Kind</th><th>Status</th><th>Note</th></tr></thead><tbody>
+  {% for r in recent %}<tr><td class="muted">{{ r.due_local }}</td><td>@{{ r.group.username }}</td><td>@{{ r.channel.username }}</td><td>{{ r.kind }}</td><td><span class="pill {% if r.status == 'sent' %}ok{% elif r.status == 'pending' or r.status == 'claimed' %}n{% else %}warn{% endif %}">{{ r.status }}</span></td><td class="txt">{{ r.error|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">Nothing planned.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

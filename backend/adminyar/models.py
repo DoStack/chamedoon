@@ -131,6 +131,15 @@ class TargetGroup(models.Model):
     channel = models.ForeignKey("home.HomeChannel", on_delete=models.PROTECT, related_name="+", help_text="Our channel whose posts go there (its city).")
     created_by = models.ForeignKey(AdminUser, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    # Ad-groups lane (brief 2026-12-17): groups Mohammad marked «قابل تبلیغ» in the tracker sheet. monis forwards one real
+    # post a day into each of them (adminyar.adgroups). `ad_allowed` follows the sheet; `ad_status` is the lane's own switch.
+    ad_allowed = models.BooleanField(default=False, db_index=True, help_text="Marked «قابل تبلیغ» in the sheet: the ad lane forwards into it.")
+    ad_status = models.CharField(max_length=8, default="active", help_text="active or stopped. Stopped groups get no forward until someone resumes them.")
+    ad_stop_reason = models.CharField(max_length=160, blank=True)
+    ad_stopped_at = models.DateTimeField(null=True, blank=True)
+    ad_tz = models.CharField(max_length=40, blank=True, help_text="Clock of the group's city (quiet hours); blank: the channel's city.")
+    ad_source = models.CharField(max_length=16, blank=True, help_text="sheet when the row came from the tracker sheet.")
+    ad_synced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["username"]
@@ -164,6 +173,11 @@ class ForwardLog(models.Model):
     check_note = models.CharField(max_length=120, blank=True)
     reported_at = models.DateTimeField(null=True, blank=True, help_text="When the admin got the 24 h result.")
     created_at = models.DateTimeField(auto_now_add=True)
+    # Ad lane (source "ad"): the kind of post, whether it stayed 1 h after, and what the group did with it.
+    kind = models.CharField(max_length=8, blank=True, db_index=True, help_text="Post kind (single, three, demand, weekly, country) for ad-lane forwards.")
+    stay_1h = models.BooleanField(null=True, blank=True, help_text="Still in the group 1 h after the forward; None: not checked.")
+    reactions = models.PositiveIntegerField(null=True, blank=True, help_text="Reactions on the forwarded copy, when readable.")
+    replies = models.PositiveIntegerField(null=True, blank=True, help_text="Replies under the forwarded copy, when readable.")
 
     class Meta:
         ordering = ["-posted_at"]
@@ -231,3 +245,64 @@ class PostViewSnapshot(models.Model):
     class Meta:
         ordering = ["-at"]
         indexes = [models.Index(fields=["channel", "message_id", "at"], name="adminyar_snap_post_at")]
+
+
+# --- ad-groups lane ------------------------------------------------------------------------------------------------
+class AdForwardStatus(models.TextChoices):
+    PENDING = "pending", "Waits for its hour"
+    CLAIMED = "claimed", "Handed to the worker"
+    SENT = "sent", "Forwarded"
+    FAILED = "failed", "Could not be forwarded"
+    CANCELLED = "cancelled", "Cancelled"
+
+
+class AdForward(models.Model):
+    """One planned forward of the ad lane: this group, this post kind, this day. The backend plans it, monis' worker runs it."""
+
+    group = models.ForeignKey(TargetGroup, on_delete=models.CASCADE, related_name="ad_forwards")
+    channel = models.ForeignKey("home.HomeChannel", on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=8)
+    message_ids = models.JSONField(default=list, help_text="Post message ids in the channel (an album has several).")
+    day = models.DateField(db_index=True, help_text="Day it was planned for (UTC).")
+    due_at = models.DateTimeField(db_index=True)
+    status = models.CharField(max_length=10, choices=AdForwardStatus.choices, default=AdForwardStatus.PENDING, db_index=True)
+    account = models.CharField(max_length=32, default="monis")
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    group_message_id = models.BigIntegerField(null=True, blank=True)
+    error = models.CharField(max_length=160, blank=True)
+    forward = models.OneToOneField(ForwardLog, null=True, blank=True, on_delete=models.SET_NULL, related_name="ad_plan")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-due_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["group", "day"], name="adminyar_adforward_group_day")]
+
+    def __str__(self) -> str:
+        return f"{self.group.label} {self.kind} {self.day}"
+
+
+class AdLaneState(models.Model):
+    """One row (pk 1): the lane's switches, stop timers and the winner decision."""
+
+    enabled = models.BooleanField(default=False, help_text="Master switch of the ad-groups lane.")
+    account = models.CharField(max_length=32, default="monis")
+    paused_until = models.DateTimeField(null=True, blank=True, help_text="3 groups stopped in 7 days: the whole lane waits until this.")
+    account_stop_until = models.DateTimeField(null=True, blank=True, help_text="monis hit a Telegram limit: no ad forwards until this (72 h).")
+    stop_reason = models.CharField(max_length=160, blank=True)
+    stopped_since = models.DateTimeField(null=True, blank=True, help_text="Since when the lane has sent nothing because of a stop.")
+    told_at = models.DateTimeField(null=True, blank=True, help_text="When Mohammad was last told about a stop.")
+    winner = models.JSONField(default=dict, blank=True, help_text='{"CA": "single", "DE": "weekly"} or {"ALL": ...}; empty: every kind rotates.')
+    retest_until = models.DateTimeField(null=True, blank=True, help_text="All kinds rotate again until this (winner yield dropped).")
+    winner_yield = models.JSONField(default=dict, blank=True, help_text="Yield per forward the winner had when it was chosen, per scope.")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    sheet_synced_at = models.DateTimeField(null=True, blank=True)
+    sheet_note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = "ad lane"
+
+    @classmethod
+    def load(cls) -> "AdLaneState":
+        row, _ = cls.objects.get_or_create(pk=1)
+        return row

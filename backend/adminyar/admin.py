@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from django import forms
 
-from adminyar.models import AdminInvite, AdminTouch, AdminUser, AuditLog, ChannelAdminEvent, ChannelDayStats, ForwardLog, ReadyPost, TargetGroup
+from adminyar.models import AdForward, AdLaneState, AdminInvite, AdminTouch, AdminUser, AuditLog, ChannelAdminEvent, ChannelDayStats, ForwardLog, ReadyPost, TargetGroup
 from adminyar.posts import blocked
 
 
@@ -73,9 +73,55 @@ class AdminInviteAdmin(admin.ModelAdmin):
 
 @admin.register(TargetGroup)
 class TargetGroupAdmin(admin.ModelAdmin):
-    list_display = ("username", "chat_id", "title", "channel", "created_by", "created_at")
+    list_display = ("username", "chat_id", "title", "channel", "ad_allowed", "ad_status", "ad_stop_reason", "created_by", "created_at")
+    list_filter = ("ad_allowed", "ad_status", "channel")
     search_fields = ("username", "title")
-    readonly_fields = ("created_by", "created_at")
+    readonly_fields = ("created_by", "created_at", "ad_source", "ad_synced_at", "ad_stopped_at")
+    actions = ("stop_ad_forwards", "resume_ad_forwards")
+
+    @admin.action(description="Ad lane: stop forwards into the selected groups")
+    def stop_ad_forwards(self, request, queryset):
+        from adminyar.adgroups import results
+
+        for group in queryset.filter(ad_allowed=True):
+            results.stop_group(group, f"stopped by {request.user.get_username()}")
+
+    @admin.action(description="Ad lane: resume forwards into the selected groups")
+    def resume_ad_forwards(self, request, queryset):
+        from adminyar.adgroups import results
+
+        for group in queryset.filter(ad_allowed=True):
+            results.resume_group(group)
+
+
+@admin.register(AdForward)
+class AdForwardAdmin(admin.ModelAdmin):
+    list_display = ("due_at", "group", "channel", "kind", "status", "error", "done_at")
+    list_filter = ("status", "kind", "channel")
+    search_fields = ("group__username",)
+    readonly_fields = [f.name for f in AdForward._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(AdLaneState)
+class AdLaneStateAdmin(admin.ModelAdmin):
+    list_display = ("enabled", "account", "paused_until", "account_stop_until", "stop_reason", "winner", "sheet_synced_at")
+    readonly_fields = ("paused_until", "account_stop_until", "stop_reason", "stopped_since", "told_at", "winner", "winner_yield", "retest_until", "decided_at", "sheet_synced_at", "sheet_note")
+    actions = ("resume_lane",)
+
+    def has_add_permission(self, request):
+        return not AdLaneState.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description="Resume the lane now (clears pause and account stop)")
+    def resume_lane(self, request, queryset):
+        from adminyar.adgroups import results
+
+        results.resume_lane()
 
 
 @admin.register(ForwardLog)
