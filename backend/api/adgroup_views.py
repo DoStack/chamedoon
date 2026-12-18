@@ -49,7 +49,7 @@ def adgroup_next(request: Request) -> Response:
             "channel": {"username": channel.username, "tg_id": channel.chat_id},
             "message_ids": row.message_ids,
         }})
-    if plan.lane_open(state, timezone.now()):
+    if account == state.account and plan.lane_open(state, timezone.now()):
         return Response({"task": None})
     checks = results.due_checks(now, account)
     if checks:
@@ -61,7 +61,26 @@ def adgroup_next(request: Request) -> Response:
             "group": {"username": log.group.username, "tg_id": log.group.chat_id},
             "group_message_id": log.group_message_id,
         }})
+    from adminyar.adgroups import joins
+
+    member = joins.next_join(account, now)
+    if member is not None:
+        return Response({"task": {"type": "join", "id": member.pk, "group": {"username": member.group.username, "tg_id": member.group.chat_id}}})
     return Response({"task": None})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def adgroup_join_result(request: Request, pk: int) -> Response:
+    from adminyar.adgroups import joins
+    from adminyar.models import AdMember
+
+    row = AdMember.objects.select_related("group").filter(pk=pk).first()
+    if row is None:
+        return Response({"ok": False}, status=404)
+    row = joins.report_join(row, str(_payload(request).get("result") or "error")[:120])
+    return Response({"ok": True, "state": row.state})
 
 
 @api_view(["POST"])

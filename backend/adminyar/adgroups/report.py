@@ -25,6 +25,8 @@ class GroupRow:
     last_kind: str = ""
     last_at: datetime | None = None
     next_due: datetime | None = None
+    primary: str = ""
+    backups: list[str] | None = None
 
     @property
     def stayed_pct(self) -> int | None:
@@ -56,6 +58,14 @@ def group_rows(now: datetime | None = None, days: int = 30) -> list[GroupRow]:
             out.opens += est["opens"]
     for plan in AdForward.objects.filter(status=AdForwardStatus.PENDING, group_id__in=list(groups)).order_by("due_at"):
         groups[plan.group_id].next_due = groups[plan.group_id].next_due or plan.due_at
+    from adminyar.adgroups import plan as pl
+
+    state = state_or_default()
+    today = {r.group_id: r for r in AdForward.objects.filter(group_id__in=list(groups), day__gte=(now - timedelta(days=1)).date()).order_by("day", "id")}
+    for pk, out in groups.items():
+        planned = today.get(pk)
+        out.primary = (planned.account if planned else "") or out.group.ad_account or state.account
+        out.backups = pl.backups_of(out.group, state, now, out.primary)  # read only: state is never saved here
     return sorted(groups.values(), key=lambda r: (r.group.ad_status != "active", r.group.channel.username if r.group.channel_id else "", r.group.label))
 
 
