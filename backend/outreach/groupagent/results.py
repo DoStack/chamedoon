@@ -53,6 +53,10 @@ def apply(action: OutreachGroupAction, ok: bool, data: dict | None = None, now: 
         decide.account_limited(group, action, error, now)
         return "account_limited"
     handler = HANDLERS.get(action.kind)
+    if handler is None and action.kind.startswith("scout_"):
+        from outreach.scout import results as scout_results
+
+        handler = scout_results.HANDLERS.get(action.kind)
     if handler is None:
         return "ignored"
     return handler(action, group, ok, data, error, now)
@@ -67,6 +71,19 @@ def _done(action: OutreachGroupAction, now: datetime, *, ok: bool = True, error:
 
 def _failures(group: OutreachGroup, kind: str) -> int:
     return OutreachGroupAction.objects.filter(group=group, kind=kind, status=GroupActionStatus.FAILED).count()
+
+
+def _to_source_lane(group: OutreachGroup, *, housing: bool) -> None:
+    """A housing group is no place to promote in, but it may be a listing source: hand it to the source scout instead of forgetting it.
+    Never lets the scout break the group lane."""
+    if not housing:
+        return
+    try:
+        from outreach.scout import find
+
+        find.handoff(username=group.username, title=group.title, about=group.about, members=group.members, city=group.city, reason="housing group dropped by the group agent")
+    except Exception:  # noqa: BLE001 - the group lane goes on whatever happens here
+        pass
 
 
 # ---- search and read ---------------------------------------------------------------------------------------------
@@ -118,6 +135,7 @@ def search_done(action: OutreachGroupAction, group, ok: bool, data: dict, error:
         )
         if reason:
             decide.drop(found, reason, seen=f"{found.title} / {found.members} members", now=now)
+            _to_source_lane(found, housing=bool(rules.HOUSING.search(found.title)) or len(rules.HOUSING.findall(found.about)) >= 3)
             skipped += 1
     _done(action, now)
     decide.health("groups_search", f"search by {action.account.name}: {new} new groups, {skipped} skipped on sight")
@@ -171,6 +189,7 @@ def read_done(action: OutreachGroupAction, group: OutreachGroup, ok: bool, data:
         return step
     if skip:
         decide.drop(group, skip, seen=f"{group.title}; {group.members} members", now=now)
+        _to_source_lane(group, housing=bool(rules.HOUSING.search(group.title)) or len(rules.HOUSING.findall(group.about)) >= 3)
         judge.schedule_recheck(group, dropped=True, now=now)
         return "dropped"
     result = judge.judge(group, {**data, "sample": sample}, msgs_24h=msgs, now=now)
@@ -181,6 +200,7 @@ def read_done(action: OutreachGroupAction, group: OutreachGroup, ok: bool, data:
     why = judge.gate(result)
     if why:
         decide.drop(group, why, seen=group.verdict, now=now)
+        _to_source_lane(group, housing=bool(rules.HOUSING.search(group.title)) or len(rules.HOUSING.findall(group.about)) >= 3)
         judge.schedule_recheck(group, dropped=True, now=now)
         return "dropped"
     judge.schedule_recheck(group, dropped=False, now=now)

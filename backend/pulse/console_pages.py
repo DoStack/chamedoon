@@ -20,7 +20,7 @@ from adminyar.adgroups import report, winner, yieldviews
 from home.feedposts import stats
 from home.models import FeedPostStatus
 from outreach.accounts import JOB_FIELDS
-from pulse import group_agent, people
+from pulse import group_agent, people, sources_page
 from pulse.adgroups_page import KIND_LABEL
 from pulse.agent_page import _clip, mask
 from pulse.db import one, rows, value
@@ -29,7 +29,7 @@ from pulse.views import TZ, Window, _local, _proxy_user, _render, staff_only
 
 CONSOLE = "/admin/pulse/console/"
 ACT_PATH = "/admin/outreach-console/act/"
-PAGES = {"console", "console_agents", "console_agent", "console_messages", "console_groups", "console_posts"}
+PAGES = {"console", "console_agents", "console_agent", "console_messages", "console_groups", "console_sources", "console_posts"}
 LIMIT = 100
 
 SAID = {"ok": "Done", "noop": "Nothing changed", "err": "Refused"}
@@ -53,6 +53,10 @@ WHAT = {
     "post_again": "Send again",
     "forward_stop": "Stop forward",
     "switch": "Switch",
+    "source_stop": "Stop source",
+    "source_allow": "Allow source",
+    "source_off": "Force source off",
+    "scout_set": "Scout setting",
 }
 CODES = {
     "expired": "the form is older than 2 hours, reload the page",
@@ -256,7 +260,30 @@ def _accounts(name: str = "") -> list[dict]:
 
 @staff_only
 def agents(request):
-    return _console(request, "console_agents.html", "console_agents", "Agents", accounts=_accounts())
+    scout = sources_page.scout_state() if sources_page.has_tables() else None
+    return _console(request, "console_agents.html", "console_agents", "Agents", accounts=_accounts(), scout=scout, scout_settings=_scout_settings(scout))
+
+
+SCOUT_LABELS = {
+    "scout_trials_per_day": "New trials a day",
+    "scout_max_trials": "Trials at once",
+    "scout_trial_review_pct": "Trial share of review calls %",
+    "scout_joins_per_day": "Joins a day per reader",
+    "scout_judge_tokens_per_day": "Judge tokens a day",
+    "scout_trial_days": "Trial days",
+    "scout_keep_per_week": "Keep at listings a week",
+    "scout_max_reject_pct": "Keep below reject %",
+    "scout_dead_days": "Off after days without posts",
+    "scout_recheck_days": "Recheck off after days",
+}
+
+
+def _scout_settings(scout):
+    if not scout:
+        return []
+    from outreach.console import SCOUT_SETTINGS
+
+    return [(key, SCOUT_LABELS[key], scout["row"].get(key), low, high) for key, (low, high) in SCOUT_SETTINGS.items()]
 
 
 @staff_only
@@ -420,6 +447,36 @@ def groups(request):
         request, "console_groups.html", "console_groups", "Groups",
         types=types, state_chips=state_chips, kind=kind, outside=outside, ad=ad, ad_not_allowed=ad_not_allowed, history_rows=history_rows, history_name=history_name,
         switch=group_agent.switch_state(), range_default="30", filters=[(key, label, [(v, v == scout[key]) for v in group_agent.filter_options()[key]]) for key, label in (('city', 'City'), ('topic', 'Topic'), ('found_by', 'Found by'))],
+    )
+
+
+# ---------------------------------------------------------------- sources
+
+
+@staff_only
+def sources(request):
+    city = request.GET.get("city", "")
+    state = request.GET.get("state", "")
+    history = request.GET.get("history", "")
+    ready = sources_page.has_tables()
+    if not ready:
+        return _console(request, "console_sources.html", "console_sources", "Sources", ready=False)
+    scout = sources_page.scout_state()
+    counts = sources_page.state_counts()
+
+    def link(**kw):
+        merged = {"city": city, "state": state, **kw}
+        return "?" + urlencode({k: v for k, v in merged.items() if v})
+
+    from outreach.scout import cities
+
+    city_chips = [("", "All cities", link(city=""), city == "")] + [(c, c, link(city=c), city == c) for c in cities.CITIES]
+    state_chips = [("", "Any state", None, link(state=""), state == "")] + [(st, st.title(), counts.get(st, 0), link(state=st), state == st) for st in sources_page.STATES]
+    return _console(
+        request, "console_sources.html", "console_sources", "Sources",
+        ready=True, scout=scout, city_rows=sources_page.city_rows(), funnel=sources_page.funnel(), source_rows=sources_page.source_rows(city, state),
+        city_chips=city_chips, state_chips=state_chips, history_rows=sources_page.event_rows(int(history)) if history.isdigit() else sources_page.event_rows(0),
+        history_id=int(history) if history.isdigit() else 0,
     )
 
 
