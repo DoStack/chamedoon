@@ -1,7 +1,10 @@
 """What the worker reports -> ForwardLog and the stop rules of the ad lane.
 
 Stop rules (brief 2026-12-17, automatic, no one asked):
-- forward deleted, or monis removed/banned/muted in the group -> that group stops, reason stored, no retry from another account
+- forward deleted, or monis banned in the group -> that group stops, reason stored, no retry from another account
+- monis cannot write / is muted / is not in the group -> that account is marked blocked for the group; sara or saeid forward there
+  the same day (1 a day each); the group stops only when every account is blocked (2026-12-18)
+- the group refuses a media kind (videos, photos, text) -> the same day another post kind without it; the group remembers
 - monis hits PEER_FLOOD / FLOOD_WAIT / SpamBot -> every ad forward stops for 72 h (DM work keeps its own rules; the ad lane
   never uses the first-message cap)
 - 3 groups stopped inside 7 days -> the whole lane pauses 7 days
@@ -11,12 +14,13 @@ Stop rules (brief 2026-12-17, automatic, no one asked):
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 
 from django.utils import timezone
 
 from adminyar import forwards
-from adminyar.adgroups import ACCOUNT
+from adminyar.adgroups import ACCOUNT, FALLBACK_ACCOUNTS
 from adminyar.models import AdForward, AdForwardStatus, AdLaneState, ForwardLog, TargetGroup
 
 ACCOUNT_STOP = timedelta(hours=72)
@@ -24,10 +28,13 @@ LANE_PAUSE = timedelta(days=7)
 STOP_LIMIT, STOP_WINDOW = 3, timedelta(days=7)
 TELL_AFTER = timedelta(hours=24)
 RETRY_SLOW_MODE = 3600
+MAX_TRIES = 4  # attempts in one day for one group (the row is reused, so a day never sends twice)
+ACCOUNT_FAILS = ("cannot_write", "muted", "not_member")  # this account cannot use the group: another account may
 
 # worker error codes (the same words outreach_worker/groups.py uses)
 GROUP_STOPS = {"banned": "monis banned in the group", "cannot_write": "monis cannot write in the group", "muted": "monis muted or restricted in the group",
                "not_member": "monis is not in the group any more", "gone": "the forward was deleted", "not_found": "the group does not exist any more"}
+HARD_STOPS = ("banned", "gone", "not_found")  # the group is lost for every account: no fallback
 ACCOUNT_STOPS = ("flood", "peer_flood", "spambot")
 LOGGED_OUT = ("session_invalid", "logged_out")
 PROTECTED = ("protected_source",)
@@ -55,7 +62,8 @@ def stop_group(group: TargetGroup, reason: str, now: datetime | None = None) -> 
 
 def resume_group(group: TargetGroup) -> None:
     group.ad_status, group.ad_stop_reason, group.ad_stopped_at = "active", "", None
-    group.save(update_fields=["ad_status", "ad_stop_reason", "ad_stopped_at"])
+    group.ad_blocked = {}  # a person looked at it: every account may try again
+    group.save(update_fields=["ad_status", "ad_stop_reason", "ad_stopped_at", "ad_blocked"])
 
 
 def pause_lane(reason: str, now: datetime, length: timedelta) -> None:
@@ -65,7 +73,17 @@ def pause_lane(reason: str, now: datetime, length: timedelta) -> None:
     state.save(update_fields=["paused_until", "stop_reason", "stopped_since"])
 
 
-def stop_account(reason: str, now: datetime, length: timedelta = ACCOUNT_STOP) -> None:
+def stop_account(reason: str, now: datetime, length: timedelta = ACCOUNT_STOP, account: str = ACCOUNT) -> None:
+    """The lane account stops in the lane state; sara / saeid (fallback) stop in their outreach account, so every other lane of theirs
+    sees the same pause."""
+    if account in FALLBACK_ACCOUNTS:
+        from outreach.models import OutreachAccount
+
+        row = OutreachAccount.objects.filter(name=account).first()
+        if row is not None:
+            row.paused_until, row.pause_reason = max(row.paused_until or now, now + length), "ad_lane_stop"
+            row.save(update_fields=["paused_until", "pause_reason"])
+        return
     state = AdLaneState.load()
     state.account_stop_until, state.stop_reason = now + length, reason[:160]
     state.stopped_since = state.stopped_since or now
@@ -84,6 +102,107 @@ def code_of(error: str) -> str:
     return (error or "").split(":", 1)[0].strip().lower()
 
 
+def retry_class(error: str) -> str:
+    """"media" (the group refuses a media kind), "account" (this account cannot write there), "busy" (waiting for a free account or post;
+    tried again every tick while the day lasts), "" (final)."""
+    text = (error or "").strip()
+    if code_of(text) in ("media_forbidden", "source_gone") or re.fullmatch(r"worker_error:ChatSend\w+?ForbiddenError", text):
+        return "media"
+    if code_of(text) in ACCOUNT_FAILS:
+        return "account"
+    if text.lower().startswith(("no account", "no post")):
+        return "busy"
+    return ""
+
+
+def media_of(error: str) -> set[str]:
+    from adminyar.adgroups import plan
+
+    text = (error or "").strip()
+    found = re.fullmatch(r"worker_error:ChatSend(\w+?)ForbiddenError", text)
+    word = found.group(1).lower() if found else text.split(":", 1)[1].strip().lower() if ":" in text else ""
+    return set(plan.MEDIA_WORDS.get(word, set()))
+
+
+def _note_try(plan: AdForward, now: datetime, error: str) -> None:
+    plan.tries = [*(plan.tries or []), {"account": plan.account, "kind": plan.kind, "at": f"{now:%Y-%m-%d %H:%M}", "error": (error or "")[:80]}]
+
+
+def absorb(plan: AdForward, now: datetime, fresh: bool = False) -> None:
+    """Learn from a failed attempt: the media the group refuses, the account that cannot write there. `fresh`: the worker has just
+    reported it. Otherwise it is an older failure (reported before this rule existed) and is read only once."""
+    if not fresh and plan.tries and plan.tries[-1].get("error") == (plan.error or "")[:80]:
+        return
+    cls = retry_class(plan.error)
+    if cls not in ("media", "account"):
+        return
+    _note_try(plan, now, plan.error)
+    group = plan.group
+    if cls == "media":
+        refused = set(group.ad_refused or []) | media_of(plan.error)
+        group.ad_refused = sorted(refused)
+        group.save(update_fields=["ad_refused"])
+    else:
+        blocked = dict(group.ad_blocked or {})
+        blocked[plan.account] = f"{now:%Y-%m-%d}:{code_of(plan.error).replace('_', ' ')}"
+        group.ad_blocked = blocked
+        group.save(update_fields=["ad_blocked"])
+    plan.save(update_fields=["tries"])
+
+
+def place(plan: AdForward, now: datetime, taken: list | None = None, planned: dict | None = None) -> str:
+    """Put this group's day row back to PENDING with the next kind / account that can still send today. "" when done, else why not.
+    The row is reused (one per group and day), so this can never make a second forward."""
+    from adminyar.adgroups import plan as pl
+
+    group, state = plan.group, AdLaneState.load()
+    if plan.status in (AdForwardStatus.SENT, AdForwardStatus.CLAIMED, AdForwardStatus.PENDING):
+        return "already " + plan.status  # never a second forward for the same group and day
+    if not group.ad_allowed or group.ad_status != "active":
+        return "group not active"
+    local, day, _start, end = pl.day_window(group, now)
+    if plan.day != day or local >= end - pl.LATE_PLAN:
+        return "day over"
+    if len(plan.tries or []) >= MAX_TRIES:
+        return "too many tries today"
+    account, why = pl.pick_account(group, state, now, plan)
+    if not account:
+        if pl.all_blocked(group, state, now):
+            stop_group(group, f"no account can write in the group: {pl.block_note(group, now)}", now)
+            return "all accounts blocked"
+        return f"no account: {why}"[:160]
+    tried = {t.get("kind") for t in plan.tries or [] if retry_class(str(t.get("error", ""))) == "media" or str(t.get("error", "")).startswith("source_gone")}
+    kind, ids = pl._kind_for(group, state, now, day, (planned or {}).get(day, []), frozenset(tried))
+    if not kind:
+        refused = "/".join(pl.refused_media(group)) or "the tried kinds"
+        return f"no post without {refused}"[:160]
+    if taken is None:
+        taken = [(r.due_at, r.channel_id) for r in AdForward.objects.filter(due_at__gte=now - timedelta(hours=12), due_at__lte=now + timedelta(hours=36))
+                 .exclude(status__in=[AdForwardStatus.CANCELLED, AdForwardStatus.FAILED]).exclude(pk=plan.pk)]
+    at = pl.find_slot(now + timedelta(minutes=2), group.channel_id, taken, end) or now + timedelta(minutes=2)
+    plan.kind, plan.message_ids, plan.account, plan.due_at = kind, ids, account, at
+    plan.status, plan.error, plan.claimed_at, plan.done_at = AdForwardStatus.PENDING, "", None, None
+    plan.save(update_fields=["kind", "message_ids", "account", "due_at", "status", "error", "claimed_at", "done_at"])
+    taken.append((at, group.channel_id))
+    if planned is not None:
+        planned.setdefault(day, []).append((pl.scope(group.channel), kind))
+    return ""
+
+
+def revive(plan: AdForward, now: datetime, taken: list | None = None, planned: dict | None = None, fresh: bool = False) -> bool:
+    """A lost day, back into the plan while the group's window is open: a hold that ended, a group resumed, a failure that has
+    another way (other kind, other account). Only ever the same (group, day) row. True when it is waiting again."""
+    if plan.status == AdForwardStatus.FAILED:
+        absorb(plan, now, fresh)
+    why = place(plan, now, taken, planned)
+    if why == "":
+        return True
+    if plan.status == AdForwardStatus.FAILED and why != "group not active" and plan.error != why and retry_class(plan.error) != "":
+        plan.error = why
+        plan.save(update_fields=["error"])
+    return False
+
+
 def report_forward(plan: AdForward, *, ok: bool, message_id: int | None = None, error: str = "", now: datetime | None = None) -> AdForward:
     """The worker's answer for a claimed forward."""
     now = now or timezone.now()
@@ -95,8 +214,12 @@ def report_forward(plan: AdForward, *, ok: bool, message_id: int | None = None, 
                                          channel_message_id=(plan.message_ids or [None])[0])
         log.kind = plan.kind
         log.save(update_fields=["kind"])
+        _note_try(plan, now, "")
         plan.status, plan.forward, plan.group_message_id, plan.error = AdForwardStatus.SENT, log, int(message_id), ""
-        plan.save(update_fields=["status", "forward", "group_message_id", "error", "done_at"])
+        plan.save(update_fields=["status", "forward", "group_message_id", "error", "done_at", "tries"])
+        if plan.group.ad_account != plan.account:
+            plan.group.ad_account = plan.account
+            plan.group.save(update_fields=["ad_account"])
         return plan
     code = code_of(error)
     plan.error_prev, plan.error = plan.error, (error or "unknown")[:160]
@@ -108,23 +231,28 @@ def report_forward(plan: AdForward, *, ok: bool, message_id: int | None = None, 
         return plan
     plan.status = AdForwardStatus.FAILED
     plan.save(update_fields=["status", "error", "done_at"])
-    if code in GROUP_STOPS:
+    who = plan.account
+    cls = retry_class(plan.error)
+    if code in HARD_STOPS:
         stop_group(plan.group, f"{GROUP_STOPS[code]} ({now:%Y-%m-%d})", now)
+    elif cls in ("media", "account"):
+        # the group (or this account in it) cannot take this post: same day, another kind / another account. Never from an account that is stopped.
+        revive(plan, now, fresh=True)
     elif code in ACCOUNT_STOPS:
-        stop_account(f"{ACCOUNT} hit {code} ({now:%Y-%m-%d}): ad forwards stop 72 h", now)
+        stop_account(f"{who} hit {code} ({now:%Y-%m-%d}): ad forwards stop 72 h", now, account=who)
     elif code in LOGGED_OUT:
-        stop_account(f"{ACCOUNT} is logged out", now, timedelta(days=30))
-        _tell(f"چمدونِ خانه، گروه‌های تبلیغ: {ACCOUNT} از حساب خارج شده، فوروارد متوقف شد.")
+        stop_account(f"{who} is logged out", now, timedelta(days=30), account=who)
+        _tell(f"چمدونِ خانه، گروه‌های تبلیغ: {who} از حساب خارج شده، فوروارد متوقف شد.")
     elif code in PROTECTED:
         pause_lane("Telegram blocks forwarding from our channel", now, timedelta(days=30))
     return plan
 
 
 # --- checks of forwards already sent ------------------------------------------------
-def due_checks(now: datetime | None = None) -> list[tuple[ForwardLog, str]]:
-    """(forward, "1h" | "24h") that monis' worker should look at now: sent by the lane, not yet checked at that age."""
+def due_checks(now: datetime | None = None, account: str = ACCOUNT) -> list[tuple[ForwardLog, str]]:
+    """(forward, "1h" | "24h") that this account's worker should look at now: sent by the lane from this account, not yet checked at that age."""
     now = now or timezone.now()
-    rows = ForwardLog.objects.filter(source="ad", posted_at__gte=now - timedelta(days=3)).select_related("group", "channel").order_by("posted_at")
+    rows = ForwardLog.objects.filter(source="ad", account=account, posted_at__gte=now - timedelta(days=3)).select_related("group", "channel").order_by("posted_at")
     out = []
     for row in rows:
         age = now - row.posted_at
@@ -168,6 +296,8 @@ def report_check_error(row: ForwardLog, error: str, now: datetime | None = None)
     """The worker could not read the group. Removed/banned -> the group stops; anything else is looked at again in 30 min."""
     now = now or timezone.now()
     ForwardLog.objects.filter(pk=row.pk).update(checked_at=now, check_note=(error or "")[:120])
+    if row.account != ACCOUNT:
+        return  # a fallback account may simply not be in the group: that is not the group's fault
     if code_of(error) in ("banned", "not_member", "not_found", "cannot_write", "muted"):
         stop_group(row.group, f"{GROUP_STOPS.get(code_of(error), error)} ({now:%Y-%m-%d})", now)
 

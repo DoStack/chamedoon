@@ -10,13 +10,21 @@
   <footer><span class="src">A kind wins only when each kind has {{ min_forwards }}+ forwards per country and {{ min_days }} days passed; until then «هنوز معلوم نیست».</span></footer>
 </div>
 
+<div class="card"><header><h2>Missed today</h2><span class="sp"></span><span class="pill {% if missed %}warn{% else %}ok{% endif %}">{{ missed|length }}</span></header>
+  <div class="tw"><table><thead><tr><th>Group</th><th>Day</th><th>Missed today: reason</th></tr></thead><tbody>
+  {% for m in missed %}<tr><td>{{ m.group.label }}</td><td class="muted">{{ m.day }}</td><td class="txt">{{ m.reason }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="muted">Every active group got its forward (checked after 20:00 group time).</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
 <div class="card"><header><h2>Groups</h2><span class="sp"></span><a href="/admin/pulse/console/groups/?type=ad">Stop, resume</a></header>
-  <div class="tw"><table><thead><tr><th>Group</th><th>Channel</th><th class="r">Forwards (30 d)</th><th class="r">Stayed</th><th class="r">Extra views</th><th class="r">Joins</th><th class="r">Bot entries</th><th>Last kind</th><th>Last</th><th>Next</th><th>Status</th></tr></thead><tbody>
+  <div class="tw"><table><thead><tr><th>Group</th><th>Channel</th><th class="r">Forwards (30 d)</th><th class="r">Stayed</th><th class="r">Extra views</th><th class="r">Joins</th><th class="r">Bot entries</th><th>Last kind</th><th>Last</th><th>Next</th><th>Account</th><th>Status</th></tr></thead><tbody>
   {% for g in groups %}<tr><td>@{{ g.group.username }}</td><td>{% if g.group.channel %}@{{ g.group.channel.username }}{% else %}—{% endif %}</td><td class="r">{{ g.forwards }}</td>
     <td class="r">{% if g.stayed_pct is None %}—{% else %}{{ g.stayed_pct }}%{% endif %}</td><td class="r">{{ g.views|floatformat:0|intcomma }}</td><td class="r">{{ g.joins|floatformat:1 }}</td><td class="r">{{ g.starts|add:g.opens|floatformat:1 }}</td>
     <td>{{ g.last_kind|default:"—" }}</td><td class="muted">{{ g.last_local|default:"—" }}</td><td class="muted">{{ g.next_local|default:"—" }}</td>
+    <td>{{ g.group.ad_account|default:"monis" }}{% if g.group.ad_blocked %} <span class="muted">blocked: {% for a, w in g.group.ad_blocked.items %}{{ a }} {% endfor %}</span>{% endif %}{% if g.group.ad_refused %} <span class="muted">no {{ g.group.ad_refused|join:"/" }}</span>{% endif %}</td>
     <td><span class="pill {% if g.group.ad_status == 'active' %}ok{% else %}warn{% endif %}">{{ g.group.ad_status }}</span>{% if g.group.ad_stop_reason %} <span class="muted">{{ g.group.ad_stop_reason }}</span>{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="11" class="empty">No ad groups yet.</td></tr>{% endfor %}</tbody></table></div>
+  {% empty %}<tr><td colspan="12" class="empty">No ad groups yet.</td></tr>{% endfor %}</tbody></table></div>
   <footer><span class="src">Views, joins and entries are 24 h estimates (channel minus its normal rate, split between overlapping forwards). Telegram gives no per-group views or joins.</span></footer>
 </div>
 

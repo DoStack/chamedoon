@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 
 from telethon import TelegramClient, errors
 
@@ -18,6 +19,7 @@ import api_client
 logger = logging.getLogger("chamedoon.outreach.adgroups")
 
 ACCOUNT = "monis"
+ACCOUNTS = ("monis", "sara", "saeid")  # sara and saeid only forward into groups monis cannot write in (backend decides; they get no task otherwise)
 ADGROUP_POLL_SECONDS = 120
 
 
@@ -43,6 +45,9 @@ def error_word(exc: Exception) -> str:
         return "session_invalid"
     if "FORWARDS_RESTRICTED" in text or "CHAT_FORWARDS" in text:
         return "protected_source"
+    forbidden = re.fullmatch(r"ChatSend(\w+?)ForbiddenError", type(exc).__name__)
+    if forbidden:  # the group refuses this kind of media (videos, photos, plain text, links...): the backend retries with another post
+        return f"media_forbidden:{forbidden.group(1).lower()}"[:60]
     if isinstance(exc, errors.UserBannedInChannelError):
         return "banned"
     if isinstance(exc, (errors.ChatWriteForbiddenError, errors.ChatAdminRequiredError)):

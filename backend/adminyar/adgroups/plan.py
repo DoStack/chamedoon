@@ -6,6 +6,10 @@ Rotation: a group never gets yesterday's kind again while another is available; 
 lane sent least on this weekday. Once a winner is decided (adgroups.winner) only the winner goes out.
 Timing: one forward per group per local day, between WINDOW_START and WINDOW_END on the group's clock (quiet hours outside),
 at least GAP_ALL between any two forwards and GAP_CHANNEL between two of the same channel.
+Mohammad 2026-12-18: at most ONE message per group per day, but EVERY active group gets one every day. The (group, day) row is
+unique and every retry reuses that row, so a day can never send twice. A day lost to a failure (group refuses videos, monis cannot
+write) or to a hold is retried the same day: another post kind, then another account (sara, saeid); a day lost to a hold is sent
+after the hold ends, while the group's window (until WINDOW_END local) is still open. Past the window the row expires.
 """
 
 from __future__ import annotations
@@ -16,7 +20,7 @@ from zoneinfo import ZoneInfo
 from django.db.models import Count
 from django.utils import timezone
 
-from adminyar.adgroups import ACCOUNT
+from adminyar.adgroups import ACCOUNT, FALLBACK_ACCOUNTS
 from adminyar.models import AdForward, AdForwardStatus, AdLaneState, TargetGroup
 
 KINDS = ("single", "three", "demand", "weekly", "country")
@@ -27,6 +31,14 @@ GAP_CHANNEL = timedelta(minutes=90)
 CLAIM_GAP = timedelta(minutes=10)  # the worker never takes a second forward within this of the last one
 LOST_AFTER = timedelta(minutes=30)  # claimed, no result: counted failed, never retried (a double forward is worse)
 USED = (AdForwardStatus.PENDING, AdForwardStatus.CLAIMED, AdForwardStatus.SENT)
+GAP_LOOSE = timedelta(minutes=10)  # when the day is running out the gaps shrink to this (the claim gap still keeps forwards apart)
+LATE_PLAN = timedelta(minutes=10)  # nothing is planned or retried inside the last minutes of a group's window
+BLOCK_DAYS = 14  # an account that cannot write in a group is tried there again after this
+FALLBACK_PER_DAY = 1  # sara / saeid: at most one ad forward a day each
+# the media each kind carries (CONTENT-SPEC 2.1, 2.3, 2.5): a group that refuses it never gets that kind
+KIND_MEDIA = {"single": "photo", "three": "photo", "demand": "text", "weekly": "video", "country": "video"}
+MEDIA_WORDS = {"videos": {"video"}, "video": {"video"}, "roundvideos": {"video"}, "photos": {"photo"}, "photo": {"photo"}, "plain": {"text"}, "text": {"text"},
+               "media": {"video", "photo"}}
 
 
 def group_tz(group: TargetGroup) -> ZoneInfo:
@@ -70,8 +82,16 @@ def winner_for(channel, state: AdLaneState, now: datetime) -> str:
     return won.get(scope(channel)) or won.get("ALL") or ""
 
 
-def choose_kind(group: TargetGroup, options: dict, state: AdLaneState, day, now: datetime, planned: list[tuple[str, str]] | None = None) -> str:
-    """The kind this group gets on `day`. `options` = available(). `planned` = (scope, kind) already planned for that day in this run."""
+def refused_media(group: TargetGroup) -> set[str]:
+    return {str(m) for m in (group.ad_refused or [])}
+
+
+def choose_kind(group: TargetGroup, options: dict, state: AdLaneState, day, now: datetime, planned: list[tuple[str, str]] | None = None,
+                exclude: set[str] | frozenset[str] = frozenset()) -> str:
+    """The kind this group gets on `day`. `options` = available(). `planned` = (scope, kind) already planned for that day in this run.
+    `exclude` = kinds not to use (already tried today). Kinds whose media the group refuses are never chosen."""
+    refused = refused_media(group)
+    options = {k: v for k, v in options.items() if k not in exclude and KIND_MEDIA.get(k) not in refused}
     if not options:
         return ""
     won = winner_for(group.channel, state, now)
@@ -96,47 +116,189 @@ def choose_kind(group: TargetGroup, options: dict, state: AdLaneState, day, now:
     return min(options, key=key)
 
 
-def _free(at: datetime, channel_id: int, taken: list[tuple[datetime, int]]) -> bool:
+def _free(at: datetime, channel_id: int, taken: list[tuple[datetime, int]], loose: bool = False) -> bool:
     for when, ch in taken:
-        gap = GAP_CHANNEL if ch == channel_id else GAP_ALL
+        gap = GAP_LOOSE if loose else (GAP_CHANNEL if ch == channel_id else GAP_ALL)
         if abs(when - at) < gap:
             return False
     return True
 
 
+def find_slot(at: datetime, channel_id: int, taken: list[tuple[datetime, int]], end: datetime) -> datetime | None:
+    """First free time from `at` before `end`: full gaps first, then the shorter ones when the day is running out."""
+    for loose in (False, True):
+        slot = at
+        while slot < end and not _free(slot, channel_id, taken, loose):
+            slot += timedelta(minutes=5)
+        if slot < end:
+            return slot
+    return None
+
+
+# --- the group's day ------------------------------------------------------------------
+def day_window(group: TargetGroup, now: datetime):
+    """(local now, local date, window start, window end) on the group's clock."""
+    local = now.astimezone(group_tz(group))
+    return (
+        local,
+        local.date(),
+        local.replace(hour=WINDOW_START, minute=0, second=0, microsecond=0),
+        local.replace(hour=WINDOW_END, minute=0, second=0, microsecond=0),
+    )
+
+
+def window_open(group: TargetGroup, day, now: datetime) -> bool:
+    """True when `day` is the group's local today and its window has not closed."""
+    local, today, _start, end = day_window(group, now)
+    return day == today and local < end
+
+
+# --- accounts: holds, blocks, daily cap ---------------------------------------------------
+def account_hold(account: str, state: AdLaneState, now: datetime) -> str:
+    """"" when the account may forward now, else why not (hold, disabled, logged out)."""
+    if account == state.account and state.account_stop_until and state.account_stop_until > now:
+        return f"{account} hold until {state.account_stop_until:%Y-%m-%d %H:%M} UTC"
+    from outreach.models import OutreachAccount
+
+    row = OutreachAccount.objects.filter(name=account).first()
+    if row is None:
+        return "" if account == state.account else f"{account} has no outreach account"
+    if not row.enabled:
+        return f"{account} is switched off"
+    if not row.session_ok:
+        return f"{account} is logged out"
+    if row.paused_until and row.paused_until > now:
+        return f"{account} paused until {row.paused_until:%Y-%m-%d %H:%M} UTC ({row.pause_reason or 'pause'})"
+    return ""
+
+
+def blocked_accounts(group: TargetGroup, now: datetime) -> dict[str, str]:
+    """{account: "why (date)"} of the accounts that cannot write in this group and were seen so in the last BLOCK_DAYS."""
+    out = {}
+    for account, note in (group.ad_blocked or {}).items():
+        day_text, _sep, why = str(note).partition(":")
+        try:
+            seen = datetime.fromisoformat(day_text).date()
+        except ValueError:
+            continue
+        if (now.date() - seen).days <= BLOCK_DAYS:
+            out[str(account)] = f"{why or 'cannot write'} ({day_text})"
+    return out
+
+
+def toronto_day_range(now: datetime) -> tuple[datetime, datetime]:
+    tz = ZoneInfo("America/Toronto")
+    start = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    return start, start + timedelta(days=1)
+
+
+def fallback_used_today(account: str, due: datetime, exclude_pk: int | None = None) -> int:
+    start, end = toronto_day_range(due)
+    qs = AdForward.objects.filter(account=account, status__in=USED, due_at__gte=start, due_at__lt=end)
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    return qs.count()
+
+
+def pick_account(group: TargetGroup, state: AdLaneState, now: datetime, row: AdForward | None = None) -> tuple[str, str]:
+    """(account, "") that forwards into this group today, or ("", why not). The lane account (monis) unless it cannot write in this
+    group; then sara or saeid (1 ad forward a day each, session alive, not on hold). A held account waits: nothing is moved to
+    another account because of a hold."""
+    lane = state.account
+    blocked = blocked_accounts(group, now)
+    if lane not in blocked:
+        hold = account_hold(lane, state, now)
+        return ("", hold) if hold else (lane, "")
+    reasons = [f"{lane}: {blocked[lane]}"]
+    for account in FALLBACK_ACCOUNTS:
+        if account in blocked:
+            reasons.append(f"{account}: {blocked[account]}")
+            continue
+        hold = account_hold(account, state, now)
+        if hold:
+            reasons.append(hold)
+            continue
+        if fallback_used_today(account, now, row.pk if row else None) >= FALLBACK_PER_DAY:
+            reasons.append(f"{account} already forwarded today")
+            continue
+        return account, ""
+    return "", "; ".join(reasons)[:150]
+
+
+def all_blocked(group: TargetGroup, state: AdLaneState, now: datetime) -> bool:
+    blocked = blocked_accounts(group, now)
+    return all(a in blocked for a in (state.account, *FALLBACK_ACCOUNTS))
+
+
+def block_note(group: TargetGroup, now: datetime) -> str:
+    return "; ".join(f"{a}: {w}" for a, w in blocked_accounts(group, now).items())
+
+
+# --- planning ---------------------------------------------------------------------------
+REVIVE_CANCELLED = ("group stopped", "hold", "day missed", "lane")
+
+
+def _expire(now: datetime) -> None:
+    """A waiting forward whose group-local day is over (or whose window closed) is not sent late: expired, never a double."""
+    for row in AdForward.objects.filter(status=AdForwardStatus.PENDING).select_related("group"):
+        if not window_open(row.group, row.day, now):
+            row.status, row.error = AdForwardStatus.CANCELLED, "expired: day over"
+            row.save(update_fields=["status", "error"])
+
+
+def _kind_for(group, state, now, day, planned, exclude=frozenset()):
+    options = available(group.channel, now)
+    kind = choose_kind(group, options, state, day, now, planned, exclude)
+    return (kind, options[kind][0]) if kind else ("", [])
+
+
+def _revivable(row: AdForward) -> bool:
+    from adminyar.adgroups import results
+
+    if row.status == AdForwardStatus.CANCELLED:
+        return any(word in (row.error or "") for word in REVIVE_CANCELLED)
+    if row.status == AdForwardStatus.FAILED:
+        return results.retry_class(row.error) != "" and (results.retry_class(row.error) != "media" or len(row.tries or []) < results.MAX_TRIES)
+    return False
+
+
 def plan_day(now: datetime | None = None) -> list[AdForward]:
-    """Plan today's forward (group's local day) for every active ad group that has none yet. Safe to run every few minutes."""
+    """Plan today's forward (group's local day) for every active ad group that has none yet, and put a lost day back in the plan
+    (hold ended, group no longer stopped, retryable failure). Safe to run every few minutes."""
+    from adminyar.adgroups import results
+
     now = now or timezone.now()
     state = AdLaneState.load()
     made: list[AdForward] = []
     if not state.enabled:
         return made
-    taken = [(r.due_at, r.channel_id) for r in AdForward.objects.filter(due_at__gte=now - timedelta(hours=12), due_at__lte=now + timedelta(hours=36)).exclude(status=AdForwardStatus.CANCELLED)]
+    _expire(now)
+    if state.paused_until and state.paused_until > now:
+        return made  # the whole lane is paused: nothing is planned
+    taken = [(r.due_at, r.channel_id) for r in AdForward.objects.filter(due_at__gte=now - timedelta(hours=12), due_at__lte=now + timedelta(hours=36)).exclude(status__in=[AdForwardStatus.CANCELLED, AdForwardStatus.FAILED])]
     planned: dict = {}
     groups = list(TargetGroup.objects.filter(ad_allowed=True, ad_status="active").select_related("channel").order_by("pk"))
     for index, group in enumerate(groups):
-        tz = group_tz(group)
-        local = now.astimezone(tz)
-        day = local.date()
-        if AdForward.objects.filter(group=group, day=day).exists():
-            continue
-        start = local.replace(hour=WINDOW_START, minute=0, second=0, microsecond=0)
-        end = local.replace(hour=WINDOW_END, minute=0, second=0, microsecond=0)
-        if local >= end - timedelta(minutes=30):
+        local, day, start, end = day_window(group, now)
+        if local >= end - LATE_PLAN:
             continue  # too late today: tomorrow's tick plans it
-        options = available(group.channel, now)
-        kind = choose_kind(group, options, state, day, now, planned.get(day, []))
+        existing = AdForward.objects.filter(group=group, day=day).first()
+        if existing is not None:
+            if _revivable(existing):
+                results.revive(existing, now, taken, planned)
+            continue
+        account, _why = pick_account(group, state, now)
+        if not account:
+            continue  # a hold or no free account: planned again when it ends, while the window is open
+        kind, ids = _kind_for(group, state, now, day, planned.get(day, []))
         if not kind:
             continue
         # spread the groups over the window, then slide forward until the gaps hold
         slot = start + timedelta(minutes=(index * 37) % ((WINDOW_END - WINDOW_START) * 60 - 60))
-        at = max(slot, local + timedelta(minutes=2))
-        while at < end and not _free(at, group.channel_id, taken):
-            at += timedelta(minutes=5)
-        if at >= end:
+        at = find_slot(max(slot, local + timedelta(minutes=2)), group.channel_id, taken, end)
+        if at is None:
             continue
-        ids, _sent = options[kind]
-        row = AdForward.objects.create(group=group, channel=group.channel, kind=kind, message_ids=ids, day=day, due_at=at, account=ACCOUNT)
+        row = AdForward.objects.create(group=group, channel=group.channel, kind=kind, message_ids=ids, day=day, due_at=at, account=account)
         taken.append((at, group.channel_id))
         planned.setdefault(day, []).append((scope(group.channel), kind))
         made.append(row)
@@ -155,11 +317,22 @@ def lane_open(state: AdLaneState, now: datetime) -> str:
     return ""
 
 
+def can_work(account: str, state: AdLaneState, now: datetime) -> str:
+    """"" when this account may take an ad task now, else why not. Replaces lane_open for the fallback accounts."""
+    if not state.enabled:
+        return "lane off"
+    if state.paused_until and state.paused_until > now:
+        return state.stop_reason or "lane paused"
+    if account not in (state.account, *FALLBACK_ACCOUNTS):
+        return "not an ad account"
+    return account_hold(account, state, now)
+
+
 def claim_next(account: str, now: datetime | None = None) -> AdForward | None:
-    """The next forward that is due, for this account. Marks it claimed. None when nothing is due or the lane is stopped."""
+    """The next forward that is due, for this account. Marks it claimed. None when nothing is due or the account may not work."""
     now = now or timezone.now()
     state = AdLaneState.load()
-    if account != state.account or lane_open(state, now):
+    if can_work(account, state, now):
         return None
     for row in AdForward.objects.filter(status=AdForwardStatus.CLAIMED, claimed_at__lt=now - LOST_AFTER):
         row.status, row.error, row.done_at = AdForwardStatus.FAILED, "no result from the worker", now
@@ -168,14 +341,20 @@ def claim_next(account: str, now: datetime | None = None) -> AdForward | None:
         return None
     if AdForward.objects.filter(status=AdForwardStatus.CLAIMED).exists():
         return None
-    row = (
-        AdForward.objects.filter(status=AdForwardStatus.PENDING, due_at__lte=now, due_at__gte=now - timedelta(hours=6), group__ad_allowed=True, group__ad_status="active")
+    if account != state.account and AdForward.objects.filter(account=account, status__in=[AdForwardStatus.CLAIMED, AdForwardStatus.SENT], done_at__gte=toronto_day_range(now)[0]).exists():
+        return None  # 1 ad forward a day for sara / saeid
+    due = (
+        AdForward.objects.filter(status=AdForwardStatus.PENDING, account=account, due_at__lte=now, group__ad_allowed=True, group__ad_status="active")
         .select_related("group", "channel")
         .order_by("due_at")
-        .first()
     )
-    if row is None:
+    picked = []
+    for row in due:
+        if window_open(row.group, row.day, now):  # a day that is over is never sent late
+            picked.append((day_window(row.group, now)[3], row.due_at, row.pk, row))
+    if not picked:
         return None
+    row = min(picked, key=lambda t: t[:3])[3]
     row.status, row.claimed_at = AdForwardStatus.CLAIMED, now
     row.save(update_fields=["status", "claimed_at"])
     return row

@@ -14,3 +14,7 @@ Spec: projects/chamedoon/exec/CONTENT-SPEC.md section 2.7.
 from __future__ import annotations
 
 ACCOUNT = "monis"
+FALLBACK_ACCOUNTS = ("sara", "saeid")
+"""Mohammad 2026-12-18: every active group gets one forward a day, never two. A group monis cannot write in is served by sara or saeid
+(at most one ad forward a day each, only for those groups). Nothing else changes their rules."""
+ACCOUNTS = (ACCOUNT, *FALLBACK_ACCOUNTS)

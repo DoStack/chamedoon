@@ -1,7 +1,7 @@
 """Worker endpoints of the ad-groups lane (adminyar.adgroups). Same service secret as the rest of outreach.
 
 The worker asks for one task (forward a post, or look at a forward sent earlier) and reports facts; every rule lives in
-adminyar.adgroups. Only the account the lane is set to (monis) gets tasks.
+adminyar.adgroups. The lane account (monis) and the fallback accounts (sara, saeid) get tasks; each only for forwards planned for it.
 """
 
 from __future__ import annotations
@@ -29,12 +29,13 @@ def _int(value) -> int | None:
 @authentication_classes([])
 @permission_classes([IsOutreachService])
 def adgroup_next(request: Request) -> Response:
-    from adminyar.adgroups import plan, results
+    from adminyar.adgroups import ACCOUNTS, plan, results
     from adminyar.models import AdLaneState
 
     account = str(_payload(request).get("account") or "")
     state = AdLaneState.load()
-    if account != state.account or not state.enabled:
+    now = timezone.now()
+    if account not in ACCOUNTS or not state.enabled or plan.can_work(account, state, now):
         return Response({"task": None})
     results.watch()
     plan.plan_day()
@@ -50,7 +51,7 @@ def adgroup_next(request: Request) -> Response:
         }})
     if plan.lane_open(state, timezone.now()):
         return Response({"task": None})
-    checks = results.due_checks()
+    checks = results.due_checks(now, account)
     if checks:
         log, when = checks[0]
         return Response({"task": {
