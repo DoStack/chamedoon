@@ -94,7 +94,11 @@ async def run_search(client: TelegramClient, task: dict) -> tuple[bool, dict, st
 async def _entity(client: TelegramClient, task: dict):
     group = task.get("group") or {}
     key = group.get("username") or group.get("tg_id")
-    return await client.get_entity(key)
+    entity = await client.get_entity(key)
+    if not isinstance(entity, types.Channel):
+        # a user or a small basic group: not a place we read or join (a seed name can turn out to be a person)
+        raise ValueError("not a channel or supergroup")
+    return entity
 
 
 async def run_read(client: TelegramClient, task: dict) -> tuple[bool, dict, str]:
