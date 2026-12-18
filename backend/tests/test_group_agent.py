@@ -32,6 +32,11 @@ NOW = datetime(2026, 12, 30, 15, 0, tzinfo=dt_timezone.utc)
 SECRET = "group-test-secret"
 GOOD = "سلام، ما از تیم چمدون هستیم و یک فید رایگان خانه برای ایرانی‌های تورنتو داریم؛ آگهی‌های تازه آنجا هست."
 GENERAL = json.dumps({"kind": "general", "posting_ok": "yes", "reason": "گروه عمومی ایرانیان است."})
+def judged(**kw) -> str:
+    return json.dumps({"iranian": 90, "can_post": "open", "competitor": "no", "topic": "city-chat", "reason": "گروه گفتگوی ایرانیان شهر است.", **kw})
+
+
+JUDGE_OK = judged()
 READ_OK = {
     "title": "ایرانیان تورنتو",
     "rules_text": "گروه گفتگوی ایرانیان تورنتو",
@@ -48,6 +53,12 @@ def model(text: str):
     return patch("outreach.model.ask", return_value=SimpleNamespace(text=text))
 
 
+def group_city(city):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(city=city)
+
+
 class Base(TestCase):
     def setUp(self) -> None:
         OutreachSettings.objects.update_or_create(pk=1, defaults={"groups_enabled": True, "groups_search_at": NOW})
@@ -59,6 +70,15 @@ class Base(TestCase):
         for account in (self.sara, self.saeid, self.monis):
             self.event(account, "SPAMBOT", "free of any limits", days=1)
         self.channel, _ = HomeChannel.objects.get_or_create(country="CA", city="Toronto", defaults={"username": "toronto_homes"})
+        self.quiet_scout()
+
+    def quiet_scout(self) -> None:
+        """Seed imported, keywords fresh, recommendations and web research done: planner tests see only their own work."""
+        OutreachSettings.objects.filter(pk=1).update(groups_keywords_at=NOW)
+        self.group(state=G.DROPPED, joined_days=None, account=None, found_by="seed")
+        for kind in (K.RECOMMEND, K.RESEARCH):
+            item = OutreachGroupAction.objects.create(kind=kind, status="done", account=self.sara)
+            OutreachGroupAction.objects.filter(pk=item.pk).update(created_at=NOW)
 
     def event(self, account, code, detail="", days=0.0) -> OutreachAccountEvent:
         item = OutreachAccountEvent.objects.create(account=account, code=code, detail=detail)
@@ -174,15 +194,49 @@ class LimitTests(Base):
         self.act(self.group(), K.REPLY, days=0.5)
         self.assertEqual(limits.action_block(self.sara, K.REPLY, NOW), "replies_per_day")
 
-    def test_one_join_a_day_three_a_week(self) -> None:
-        self.assertEqual(limits.join_block(self.sara, NOW), "")
-        self.act(self.group(), K.JOIN, days=0.5)
-        self.assertEqual(limits.join_block(self.sara, NOW), "joins_per_day")
-        OutreachGroupAction.objects.filter(kind=K.JOIN).update(created_at=NOW - timedelta(days=2))
-        self.assertEqual(limits.join_block(self.sara, NOW), "")
-        self.act(self.group(), K.JOIN, days=3)
-        self.act(self.group(), K.JOIN, days=4)
-        self.assertEqual(limits.join_block(self.sara, NOW), "joins_per_week")
+    def test_adaptive_join_limit(self) -> None:
+        from outreach.groupagent import joins
+
+        day = datetime(2026, 12, 30, 16, 0, tzinfo=dt_timezone.utc)  # Toronto 11:00
+        self.assertEqual(joins.join_block(self.sara, None, day), "")
+        self.assertEqual(self.sara.join_cap, 5)
+        for _ in range(5):
+            self.act(self.group(), K.JOIN, days=0.1)
+        self.assertEqual(joins.join_block(self.sara, None, day), "joins_per_day")
+        self.assertEqual(joins.join_block(self.fateme, None, day), "not_a_group_account")
+
+    def test_join_gap_and_night(self) -> None:
+        from outreach.groupagent import joins
+
+        day = datetime(2026, 12, 30, 16, 0, tzinfo=dt_timezone.utc)
+        joins.joined(self.sara, day)
+        self.assertEqual(joins.join_block(self.sara, None, day), "join_gap")
+        self.assertEqual(joins.join_block(self.sara, None, day + timedelta(minutes=91)), "")
+        self.assertEqual(joins.join_block(self.saeid, group_city("Toronto"), datetime(2026, 12, 30, 8, 0, tzinfo=dt_timezone.utc)), "night")
+
+    def test_flood_pauses_only_this_account_then_resumes(self) -> None:
+        from outreach.groupagent import joins
+
+        day = datetime(2026, 12, 30, 16, 0, tzinfo=dt_timezone.utc)
+        joins.flood(self.sara, 600, "JOIN", day)
+        self.sara.refresh_from_db()
+        self.assertEqual(joins.join_block(self.sara, None, day + timedelta(seconds=300)), "join_paused")
+        self.assertEqual(joins.join_block(self.saeid, None, day + timedelta(seconds=300)), "")
+        self.assertGreaterEqual(self.sara.join_paused_until, day + timedelta(seconds=660))
+        self.assertLessEqual(self.sara.join_paused_until, day + timedelta(seconds=1200))
+        self.assertEqual(self.sara.join_cap, 3)
+        self.assertEqual(joins.join_block(self.sara, None, day + timedelta(seconds=1300)), "")
+
+    def test_clean_days_raise_the_cap(self) -> None:
+        from outreach.groupagent import joins
+
+        for i in range(1, 4):
+            self.act(self.group(), K.JOIN, days=i - 0.5)
+            self.sara.refresh_from_db()
+            joins.roll_day(self.sara, NOW - timedelta(days=i - 1) + timedelta(days=0))
+        joins.roll_day(self.sara, NOW)
+        self.sara.refresh_from_db()
+        self.assertGreaterEqual(self.sara.join_cap, 5)
 
     def test_master_switch(self) -> None:
         self.assertEqual(limits.settings_block(NOW), "")
@@ -202,6 +256,14 @@ class PlannerTests(Base):
         self.assertIn("Toronto", task.text)
         self.assertIsNone(planner.next_task(self.saeid, NOW))  # nothing else to do, and search is not repeated
         self.assertEqual(OutreachGroupAction.objects.filter(kind=K.SEARCH).count(), 1)
+
+    def test_scout_tasks_are_planned_once_a_week(self) -> None:
+        OutreachGroupAction.objects.filter(kind__in=(K.RECOMMEND, K.RESEARCH)).update(created_at=NOW - timedelta(days=8))
+        first = planner.next_task(self.sara, NOW)
+        self.assertEqual(first.kind, K.RECOMMEND)
+        self.assertIn("chamedoon_toronto_khane" if "chamedoon_toronto_khane" in first.text else "toronto_homes", first.text)
+        second = planner.next_task(self.sara, NOW)
+        self.assertEqual(second.kind, K.RESEARCH)
 
     def test_a_found_group_is_read_first(self) -> None:
         found = self.group(state=G.FOUND, joined_days=None, account=None)
@@ -280,12 +342,13 @@ class SearchAndReadTests(Base):
             ]
         )
         self.assertEqual(outcome, "found_7")
-        for name in ("housing1", "courier1", "forced1", "dead1", "ads1", "chan1"):
+        for name in ("forced1", "chan1"):
             item = OutreachGroup.objects.get(username=name)
             self.assertEqual(item.state, G.DROPPED, name)
             self.assertTrue(item.reason, name)
             self.assertTrue(item.events.filter(to_state=G.DROPPED, reason=item.reason).exists(), name)
-        self.assertEqual(OutreachGroup.objects.get(username="ok1").state, G.FOUND)
+        for name in ("housing1", "courier1", "dead1", "ads1", "ok1"):  # the judge decides these after the read, not a keyword
+            self.assertEqual(OutreachGroup.objects.get(username=name).state, G.FOUND, name)
 
     def test_known_groups_are_not_stored_twice(self) -> None:
         self.search([{"username": "Same1", "title": "ایرانیان", "members": 500}])
@@ -304,7 +367,7 @@ class SearchAndReadTests(Base):
 
     def test_read_scores_and_moves_to_checking(self) -> None:
         group = self.group(state=G.FOUND, joined_days=None, account=None, members=0, score=0)
-        with model(GENERAL):
+        with model(JUDGE_OK):
             self.assertEqual(self.read(group), "checking")
         group.refresh_from_db()
         self.assertEqual(group.state, G.CHECKING)
@@ -314,20 +377,40 @@ class SearchAndReadTests(Base):
 
     def test_already_a_member_goes_straight_to_joined_with_that_account(self) -> None:
         group = self.group(state=G.FOUND, joined_days=None, account=None, members=0, score=0)
-        with model(GENERAL):
+        with model(JUDGE_OK):
             self.assertEqual(self.read(group, member=True, joined_at="2026-12-01T10:00:00+00:00", account=self.saeid), "joined")
         group.refresh_from_db()
         self.assertEqual((group.state, group.account), (G.JOINED, self.saeid))
         self.assertEqual(group.joined_at, datetime(2026, 12, 1, 10, 0, tzinfo=dt_timezone.utc))
 
-    def test_model_says_ads_banned_or_housing_group_is_dropped_with_its_reason(self) -> None:
-        for kind, ok in (("housing", "yes"), ("general", "no"), ("courier", "yes"), ("forced_invite", "yes")):
+    def test_judge_gates_drop_with_a_reason(self) -> None:
+        cases = {
+            "competitor": judged(competitor="yes", topic="buy-sell"),
+            "low_iranian": judged(iranian=40),
+            "closed": judged(can_post="closed"),
+        }
+        for name, answer in cases.items():
             group = self.group(state=G.FOUND, joined_days=None, account=None)
-            verdict = json.dumps({"kind": kind, "posting_ok": ok, "reason": "دلیل خوانا"})
-            with model(verdict):
-                self.assertEqual(self.read(group), "dropped", kind)
+            with model(answer):
+                self.assertEqual(self.read(group), "dropped", name)
             group.refresh_from_db()
-            self.assertEqual((group.state, group.reason), (G.DROPPED, "دلیل خوانا"))
+            self.assertEqual(group.state, G.DROPPED, name)
+            self.assertTrue(group.reason, name)
+            self.assertIsNotNone(group.recheck_at, name)
+
+    def test_judge_dead_group_is_dropped(self) -> None:
+        group = self.group(state=G.FOUND, joined_days=None, account=None)
+        with model(JUDGE_OK):
+            self.assertEqual(self.read(group, data={"last_msg_days": 40, "msgs_24h": 0}), "dropped")
+
+    def test_judge_fields_are_stored(self) -> None:
+        group = self.group(state=G.FOUND, joined_days=None, account=None)
+        with model(judged(iranian=82, can_post="reply_only", topic="students")):
+            self.read(group)
+        group.refresh_from_db()
+        self.assertEqual((group.iranian_score, group.can_post, group.competitor, group.topic, group.alive), (82, "reply_only", False, "students", True))
+        self.assertTrue(group.judge_reason)
+        self.assertIsNotNone(group.judged_at)
 
     def test_model_down_never_joins_an_unread_group(self) -> None:
         group = self.group(state=G.FOUND, joined_days=None, account=None)
@@ -460,7 +543,7 @@ class PostResultTests(Base):
     def posting(self, kind=K.POST):
         return self.claimed(self.group_, kind, text="hello", start_param="home_ca_toronto_src-g1p1", post_kind="share")
 
-    def test_sent_books_three_checks_and_starts_the_trial(self) -> None:
+    def test_sent_books_four_checks_and_starts_the_trial(self) -> None:
         action = self.posting()
         self.assertEqual(results.apply(action, True, {"message_id": 55}, NOW), "sent")
         action.refresh_from_db()
@@ -469,7 +552,7 @@ class PostResultTests(Base):
         self.assertEqual(self.group_.state, G.TRIAL)
         self.assertEqual(
             {item.stage: item.due_at - NOW for item in action.checks.all()},
-            {1: timedelta(minutes=10), 2: timedelta(hours=24), 3: timedelta(hours=48)},
+            {1: timedelta(minutes=10), 2: timedelta(hours=1), 3: timedelta(hours=24), 4: timedelta(hours=48)},
         )
 
     def test_slow_mode_waits_the_full_time_then_sends_the_same_text(self) -> None:
@@ -519,25 +602,25 @@ class DecisionTableTests(Base):
         self.assertEqual(self.check(post, 1, True), "waiting")
         self.assertEqual(self.check(post, 2, True), "waiting")
         self.assertEqual(self.state(), G.TRIAL)
-        self.assertEqual(self.check(post, 3, True, opens=3), "kept")
+        self.assertEqual(self.check(post, 4, True, opens=3), "kept")
         self.assertEqual(self.state(), G.ACTIVE)
         self.assertIn("3", self.group_.events.filter(to_state=G.ACTIVE).first().seen)
 
     def test_one_quiet_post_rests_the_group(self) -> None:
         post = self.sent_post(self.group_)
-        self.assertEqual(self.check(post, 3, True, opens=0), "resting")
+        self.assertEqual(self.check(post, 4, True, opens=0), "resting")
         self.assertEqual(self.state(), G.RESTING)
 
     def test_two_quiet_posts_change_the_version_once_then_two_more_drop(self) -> None:
         for _ in range(2):
             post = self.sent_post(self.group_)
-            outcome = self.check(post, 3, True)
+            outcome = self.check(post, 4, True)
         self.assertEqual(outcome, "changed")
         self.group_.refresh_from_db()
         self.assertEqual((self.group_.variant, self.group_.variant_changed, self.group_.state), (2, True, G.RESTING))
         for _ in range(2):
             post = self.sent_post(self.group_)
-            outcome = self.check(post, 3, True)
+            outcome = self.check(post, 4, True)
         self.assertEqual(outcome, "dropped")
         self.assertEqual(self.state(), G.DROPPED)
         self.group_.refresh_from_db()
@@ -545,15 +628,15 @@ class DecisionTableTests(Base):
 
     def test_a_post_with_opens_is_not_counted_as_quiet(self) -> None:
         first = self.sent_post(self.group_)
-        self.check(first, 3, True, opens=2)
+        self.check(first, 4, True, opens=2)
         second = self.sent_post(self.group_)
-        self.assertEqual(self.check(second, 3, True, opens=0), "resting")
+        self.assertEqual(self.check(second, 4, True, opens=0), "resting")
 
     def test_opens_are_counted_from_the_posts_own_link(self) -> None:
         post = self.sent_post(self.group_, param="home_ca_toronto_src-g9p9")
         HomeEntry.objects.create(telegram_user_id=1, start_param="home_ca_toronto_src-g9p9", source="src-g9p9", city="toronto")
         HomeEntry.objects.create(telegram_user_id=2, start_param="home_ca_toronto_src-g1p1", source="src-g1p1", city="toronto")
-        item = post.checks.get(stage=3)
+        item = post.checks.get(stage=4)
         item.status, item.claimed_at = S.CLAIMED, NOW
         item.save()
         self.assertEqual(results.apply(item, True, {"alive": True}, NOW), "kept")
@@ -564,13 +647,14 @@ class DecisionTableTests(Base):
         post = self.sent_post(self.group_)
         self.assertEqual(self.check(post, 1, False), "deleted")
         self.assertEqual(self.state(), G.CHECKING)
-        self.assertEqual(post.checks.filter(status=S.CANCELLED).count(), 2)
+        self.assertEqual(post.checks.filter(status=S.CANCELLED).count(), 3)
         reread = OutreachGroupAction.objects.get(group=self.group_, kind=K.READ)
         self.assertEqual((reread.text, reread.account, reread.status), (decide.REREAD, self.sara, S.PENDING))
         self.assertTrue(limits.group_block(self.group_, NOW + timedelta(days=30)))  # never posts in a CHECKING group
         far = NOW + timedelta(days=30)
         OutreachSettings.objects.filter(pk=1).update(groups_search_at=far)
-        self.assertIsNone(planner.next_task(self.saeid, far))  # and never by another account
+        far = far  # a month on, weekly source work is due again, but never a post
+        self.assertNotEqual(getattr(planner.next_task(self.saeid, far), "kind", None), K.POST)  # and never by another account
 
     def test_after_the_reread_rules_forbid_means_drop(self) -> None:
         self.assertEqual(decide.reread_done(self.group_, rules_forbid=True, admin_known=True, reason="no ads", now=NOW), "dropped")
@@ -666,7 +750,7 @@ class DecisionTableTests(Base):
 
     def test_every_state_change_stores_reason_actor_and_what_it_saw(self) -> None:
         post = self.sent_post(self.group_)
-        self.check(post, 3, True, opens=4)
+        self.check(post, 4, True, opens=4)
         events = list(OutreachGroupEvent.objects.filter(group=self.group_).order_by("id"))
         self.assertEqual([event.to_state for event in events], [G.TRIAL, G.ACTIVE])
         for event in events:
@@ -715,7 +799,7 @@ class StopSwitchTests(Base):
         self.assertEqual(limits.restart_block(later + timedelta(hours=3)), "restart_trial_waits")
         other = self.group(state=G.ACTIVE)
         self.assertEqual(planner._gate(self.sara, OutreachGroupAction(group=other, account=self.sara, kind=K.POST), later + timedelta(hours=3)), "restart")
-        OutreachGroupAction.objects.create(group=group, account=self.sara, kind=K.CHECK, parent=trial, stage=2, status=S.DONE, alive=True)
+        OutreachGroupAction.objects.create(group=group, account=self.sara, kind=K.CHECK, parent=trial, stage=3, status=S.DONE, alive=True)
         self.assertEqual(limits.restart_block(later + timedelta(days=2)), "")
 
     def test_a_deleted_trial_post_stops_everything_again(self) -> None:

@@ -21,7 +21,7 @@ from django.db.models import Q
 
 from home.deeplink import build as build_start
 from home.models import HomeChannel, HomeEntry, HomeFeedPost
-from outreach.groupagent import classify, decide, limits, rules, writer
+from outreach.groupagent import classify, decide, feedback, joins, judge, limits, rules, sources, writer
 from outreach.models import (
     GroupActionKind,
     GroupActionStatus,
@@ -48,6 +48,8 @@ def apply(action: OutreachGroupAction, ok: bool, data: dict | None = None, now: 
         return "ignored"
     group, error = action.group, str(data.get("error") or "")[:200]
     if not ok and error.startswith("flood"):
+        if action.kind in joins.PAUSE_KINDS:  # reading, searching and joining: only this account waits, the exact time plus a margin
+            return joins.flood_done(action, error, now)
         decide.account_limited(group, action, error, now)
         return "account_limited"
     handler = HANDLERS.get(action.kind)
@@ -70,7 +72,7 @@ def _failures(group: OutreachGroup, kind: str) -> int:
 # ---- search and read ---------------------------------------------------------------------------------------------
 
 
-def _remember(item: dict, *, via: str, account: OutreachAccount) -> OutreachGroup | None:
+def _remember(item: dict, *, via: str, account: OutreachAccount, found_by: str = "search") -> OutreachGroup | None:
     username = str(item.get("username") or "").strip().lstrip("@").lower()[:64]
     tg_id = item.get("tg_id") if isinstance(item.get("tg_id"), int) else None
     if not username and tg_id is None:
@@ -88,6 +90,7 @@ def _remember(item: dict, *, via: str, account: OutreachAccount) -> OutreachGrou
         members=int(item.get("members") or 0),
         about=str(item.get("about") or "")[:3000],
         found_via=via[:80],
+        found_by=found_by[:24],
         account=account if item.get("member") else None,
     )
     decide.move(group, GroupState.FOUND, f"found by {via[:60]}", now=None)
@@ -102,7 +105,7 @@ def search_done(action: OutreachGroupAction, group, ok: bool, data: dict, error:
     for item in data.get("found") or []:
         if not isinstance(item, dict):
             continue
-        found = _remember(item, via=str(item.get("via") or "search"), account=action.account)
+        found = _remember(item, via=str(item.get("via") or "search"), account=action.account, found_by=str(item.get("found_by") or "keywords"))
         if found is None:
             continue
         new += 1
@@ -153,14 +156,13 @@ def read_done(action: OutreachGroupAction, group: OutreachGroup, ok: bool, data:
         group.tg_id = data["tg_id"]
     group.admin_username, group.admin_user_id = _admin_of(data.get("admins") or [])
     group.save(update_fields=["title", "members", "about", "tg_id", "admin_username", "admin_user_id"])
-    sample = [str(item)[:400] for item in (data.get("sample") or [])][:40]
-    for name in data.get("links") or []:
-        _remember({"username": name, "city": group.city}, via=f"link seen in {group.username or group.title}"[:80], account=action.account)
+    sample = [str(item)[:400] for item in (data.get("sample") or [])][:judge.MAX_MESSAGES]
+    sources.snowball(group, data, action.account)
     _done(action, now)
     msgs = data.get("msgs_24h") if isinstance(data.get("msgs_24h"), int) else None
     skip = rules.prefilter(group.title, group.about, members=group.members, msgs_24h=msgs, megagroup=bool(data.get("megagroup", True)))
-    verdict = None if skip else rules.read_verdict(group, group.about, sample)
     if action.text == REREAD:
+        verdict = None if skip else rules.read_verdict(group, group.about, sample[:12])
         forbid = bool(skip or rules.NO_ADS.search(group.about) or (verdict and rules.verdict_skip(verdict)))
         why = skip or (verdict and rules.verdict_skip(verdict)) or "rules read again"
         step = decide.reread_done(group, rules_forbid=forbid, admin_known=bool(group.admin_username or group.admin_user_id), reason=why, now=now)
@@ -168,28 +170,27 @@ def read_done(action: OutreachGroupAction, group: OutreachGroup, ok: bool, data:
             _ask_admin(group, action.account, now)
         return step
     if skip:
-        decide.drop(group, skip, seen=f"{group.title}; {group.members} members; {msgs} msgs/24h", now=now)
+        decide.drop(group, skip, seen=f"{group.title}; {group.members} members", now=now)
+        judge.schedule_recheck(group, dropped=True, now=now)
         return "dropped"
-    if verdict is None:
+    result = judge.judge(group, {**data, "sample": sample}, msgs_24h=msgs, now=now)
+    if result is None:
         return "waiting"  # the model was down: never join a group nobody judged
-    group.verdict = f"{verdict['kind']} / posting {verdict['posting_ok']}: {verdict['reason']}"[:1000]
-    skip = rules.verdict_skip(verdict)
-    if skip:
-        group.save(update_fields=["verdict"])
-        decide.drop(group, skip, seen=group.verdict, now=now)
+    group.verdict = f"{result['topic']} / iranian {result['iranian']} / {result['can_post']}: {result['reason']}"[:1000]
+    group.save(update_fields=["verdict"])
+    why = judge.gate(result)
+    if why:
+        decide.drop(group, why, seen=group.verdict, now=now)
+        judge.schedule_recheck(group, dropped=True, now=now)
         return "dropped"
-    group.score = rules.score(group, msgs_24h=msgs, sample=sample)
-    group.save(update_fields=["verdict", "score"])
-    if group.score < limits.MIN_SCORE_TO_JOIN:
-        decide.drop(group, f"score {group.score} of 100 is under {limits.MIN_SCORE_TO_JOIN}: too small or too quiet", seen=group.verdict, now=now)
-        return "dropped"
+    judge.schedule_recheck(group, dropped=False, now=now)
     if data.get("member"):
         group.account = action.account
         group.joined_at = _when(data.get("joined_at"), now)
         group.save(update_fields=["account", "joined_at"])
         decide.move(group, GroupState.JOINED, f"{action.account.name} is already a member; score {group.score}", seen=group.verdict, now=now)
         return "joined"
-    decide.move(group, GroupState.CHECKING, f"read and judged: score {group.score}, posting {verdict['posting_ok']}", seen=group.verdict, now=now)
+    decide.move(group, GroupState.CHECKING, f"judged: iranian {result['iranian']}, score {group.score}, {result['can_post']}, {result['topic']}", seen=group.verdict, now=now)
     return "checking"
 
 
@@ -213,6 +214,7 @@ def join_done(action, group, ok, data, error, now) -> str:
         group.account = action.account
         group.joined_at = now
         group.save(update_fields=["account", "joined_at"])
+        joins.joined(action.account, now)
         decide.move(group, GroupState.JOINED, f"joined with {action.account.name}; first post after 7 days", now=now)
         return "joined"
     _done(action, now, ok=False, error=error or "join_failed")
@@ -260,8 +262,11 @@ def _make_text(group: OutreachGroup, action: OutreachGroupAction, source: str, m
     param = build_start(country, group.city, listing=listing, source=f"g{group.id}p{action.id}")
     from home.content.text import link
 
-    action.text = f"{body}\n{link(param)}"
-    action.start_param = param
+    if feedback.allows_links(group):
+        action.text = f"{body}\n{link(param)}"
+        action.start_param = param
+    else:  # this group deleted a link before: a plain text answer or post
+        action.text = body
     action.save(update_fields=["text", "start_param"])
     return True
 
@@ -280,6 +285,7 @@ def scan_done(action, group, ok, data, error, now) -> str:
     account = action.account
     if limits.group_block(group, now) or limits.settings_block(now) or limits.restart_block(now):
         return "blocked"
+    feedback.answer(group, account, data.get("mentions") or [], now=now, from_post=False)
     for question in _questions(group, data.get("messages") or []):
         if limits.action_block(account, GroupActionKind.REPLY, now):
             break
@@ -291,7 +297,7 @@ def scan_done(action, group, ok, data, error, now) -> str:
         reply.delete()
         break  # the model is down or wrote nothing usable: no share either, try at the next scan
     else:
-        post = _city_post(group)
+        post = None if (group.can_post == "reply_only" or group.topic in writer.REPLY_ONLY_TOPICS) else _city_post(group)
         if post is not None and not limits.action_block(account, GroupActionKind.POST, now):
             texts = post.texts or {}
             source = str(texts.get(str(post.shown_version)) or texts.get("1") or "")
@@ -348,7 +354,10 @@ def check_result(action, group, ok, data, error, now) -> str:
         action.save(update_fields=["status", "claimed_at", "due_at", "error"])
         return "retry"
     opens = HomeEntry.objects.filter(start_param=post.start_param).count() if post.start_param else 0
-    return decide.check_done(action, alive=bool(data.get("alive")), opens=opens, now=now)
+    outcome = decide.check_done(action, alive=bool(data.get("alive")), opens=opens, now=now)
+    if data.get("alive") and data.get("replies") and not limits.group_block(group, now) and not limits.settings_block(now):
+        feedback.answer(group, post.account, data["replies"], now=now, from_post=True)
+    return outcome
 
 
 # ---- the admin ----------------------------------------------------------------------------------------------------
@@ -394,7 +403,47 @@ def admin_check_done(action, group, ok, data, error, now) -> str:
     return decide.admin_answered(group, verdict["decision"], verdict["conditions"], answer[:600], now)
 
 
+# ---- sources and housekeeping ---------------------------------------------------------------------------------------
+
+
+def _found_done(found_by: str):
+    def handler(action, group, ok, data, error, now) -> str:
+        if not ok:
+            _done(action, now, ok=False, error=error or f"{found_by}_failed")
+            return "failed"
+        new = 0
+        for item in data.get("found") or []:
+            if isinstance(item, dict) and _remember(item, via=found_by, account=action.account, found_by=found_by):
+                new += 1
+        if found_by == "web":
+            for name, city in sources.web_names(data.get("pages") or []):
+                if sources.remember(name, city=city, via="web page", found_by="web", account=action.account):
+                    new += 1
+        _done(action, now)
+        decide.health(f"groups_{found_by}", f"{found_by} by {action.account.name}: {new} new groups")
+        return f"found_{new}"
+
+    return handler
+
+
+def leave_done(action, group, ok, data, error, now) -> str:
+    _done(action, now, ok=ok, error=error)
+    if ok and group is not None:
+        decide.note(group, "we left this group to keep room under Telegram's 500-chat ceiling")
+    return "left" if ok else "failed"
+
+
+def react_done(action, group, ok, data, error, now) -> str:
+    _done(action, now, ok=ok, error=error)
+    return "reacted" if ok else "failed"
+
+
 HANDLERS = {
+    GroupActionKind.LEAVE: leave_done,
+    GroupActionKind.REACT: react_done,
+    GroupActionKind.RECOMMEND: _found_done("recommend"),
+    GroupActionKind.RESEARCH: _found_done("web"),
+    GroupActionKind.ADDLIST: _found_done("addlist"),
     GroupActionKind.SEARCH: search_done,
     GroupActionKind.READ: read_done,
     GroupActionKind.JOIN: join_done,
