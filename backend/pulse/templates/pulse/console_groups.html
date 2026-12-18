@@ -12,11 +12,14 @@
   {% for e in history_rows %}<tr><td class="muted">{{ e.local }}</td><td>{{ e.from_state }}</td><td>{{ e.to_state }}</td><td>{{ e.actor }}</td><td class="txt">{{ e.reason }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
 
 {% if kind != "ad" %}
+<form method="get" class="chipbar"><input type="hidden" name="type" value="outside"><input type="hidden" name="state" value="{{ request.GET.state }}">
+  {% for key, label, values in filters %}<select name="{{ key }}" onchange="this.form.submit()"><option value="">{{ label }}</option>{% for v, on in values %}<option value="{{ v }}"{% if on %} selected{% endif %}>{{ v }}</option>{% endfor %}</select> {% endfor %}</form>
 <div class="card"><header><h2>Outside groups</h2><span class="sp"></span><span class="pill n">{{ outside|length }}</span></header>
-  <div class="tw"><table><thead><tr><th>Group</th><th>State</th><th>Account</th><th>Last post</th><th class="r">Posts</th><th class="r">Stayed</th><th class="r">Entries</th><th>Reason</th><th></th></tr></thead><tbody>
+  <div class="tw"><table><thead><tr><th>Group</th><th>State</th><th>Judge</th><th>Account</th><th>Last post</th><th class="r">Posts</th><th class="r">Stayed</th><th class="r">Entries</th><th>Reason</th><th></th></tr></thead><tbody>
   {% for g in outside %}<tr>
     <td>{% if g.link %}<a class="tg" href="{{ g.link }}" target="_blank" rel="noopener">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}{% if g.city %} <span class="muted">{{ g.city }}</span>{% endif %}</td>
     <td><span class="pill {% if g.state == 'active' or g.state == 'trial' %}ok{% elif g.state == 'dropped' %}warn{% else %}n{% endif %}">{{ g.state }}</span>{% if g.stopped %} <span class="pill warn">stopped</span>{% endif %}</td>
+    <td class="txt">{% if g.iranian_score is not None %}<b>{{ g.iranian_score }}</b> {{ g.can_post }}{% if g.competitor %} <span class="pill warn">competitor</span>{% endif %}{% if g.alive is False %} <span class="pill warn">dead</span>{% endif %}{% if g.topic %} <span class="pill n">{{ g.topic }}</span>{% endif %}{% if g.found_by %} <span class="muted">via {{ g.found_by }}</span>{% endif %}{% if g.judge %}<br><span class="muted">{{ g.judge }}</span>{% endif %}{% else %}—{% endif %}</td>
     <td>{{ g.label }}</td><td class="muted">{{ g.last_post_local }}</td><td class="r">{{ g.posts }}</td><td class="r">{{ g.stayed }}</td><td class="r">{{ g.starts|add:g.opens }}</td>
     <td class="txt">{{ g.reason|default:"—" }}</td>
     <td class="acts"><a href="?type=outside&history={{ g.id }}">history</a>

@@ -1,0 +1,108 @@
+---
+// One housing listing page, server-rendered. Structured fields only: no phone, handle, email, name or raw post text.
+import Base from '../../layouts/Base.astro';
+import HousingCards from './HousingCards.astro';
+import Icon from '../Icon.astro';
+import { cityBySlug, abs, type Lang } from '../../lib/site';
+import { appListing, botCity } from '../../lib/links';
+import { dateParts, dateFa, typeLabel } from '../../lib/format';
+import { webPage } from '../../lib/seo';
+import { cut, pdpPath, heading, facts, summary, ownText, priceText, areaName, fallbackSimilar, indexable, plpPath, kindsOf, areaSlug, areasOf, type Housing } from '../../lib/listings';
+import { getPosts, postPath } from '../../lib/blog';
+interface Props { h: Housing; lang: Lang }
+const { h, lang } = Astro.props;
+const fa = lang === 'fa';
+const c = cityBySlug(h.metro);
+const path = pdpPath(h, lang);
+const closed = h.state === 'closed';
+const area = areaName(h, lang);
+const title = fa
+  ? `${closed ? '(بسته‌شده) ' : ''}اجارهٔ ${typeLabel(h.property_type, 'fa')}${area ? ` در ${area}` : ''}، ${c.fa}${priceText(h, 'fa') ? ` | ${priceText(h, 'fa')}` : ''}`
+  : `${closed ? '(Closed) ' : ''}${typeLabel(h.property_type, 'en')} for rent${area ? ` in ${area}` : ''}, ${c.en}${priceText(h, 'en') ? ` | ${priceText(h, 'en')}` : ''}`;
+const text = summary(h, lang);
+const own = ownText(h, lang);
+const description = cut(text);
+const rows = facts(h, lang);
+const sim = fallbackSimilar(h, 6);
+const noindex = !indexable(h);
+const kind = kindsOf(h.metro).includes(h.property_type as never) ? (h.property_type as never) : 'all';
+const posts = fa ? (await getPosts()).filter((p) => p.data.city === h.metro).slice(0, 2) : [];
+const crumbs = [
+  { name: fa ? 'چمدون' : 'Chamedoon', path: `/${lang}/` },
+  { name: fa ? c.fa : c.en, path: `/${lang}/${c.slug}/` },
+  { name: fa ? 'آگهی‌های اجاره' : 'Rental listings', path: plpPath(c.slug, lang, 'all') },
+  { name: heading(h, lang), path },
+];
+const offer = h.price_amount != null && h.price_currency && !closed
+  ? { '@type': 'Offer', price: h.price_amount, priceCurrency: h.price_currency, availability: 'https://schema.org/InStock', url: abs(path),
+      priceSpecification: { '@type': 'UnitPriceSpecification', price: h.price_amount, priceCurrency: h.price_currency, unitCode: h.price_period === 'week' ? 'WEE' : h.price_period === 'day' ? 'DAY' : 'MON' } }
+  : undefined;
+const ld = [
+  webPage(path, title, description, lang, { about: { '@type': 'City', name: c.en, sameAs: `https://www.wikidata.org/wiki/${c.wikidata}` } }),
+  {
+    '@type': ['Accommodation', 'Product'],
+    '@id': abs(path) + '#listing',
+    name: heading(h, lang),
+    description: text,
+    url: abs(path),
+    inLanguage: lang,
+    category: typeLabel(h.property_type, 'en'),
+    ...(h.rooms != null ? { numberOfBedrooms: h.rooms } : {}),
+    ...(h.size_m2 ? { floorSize: { '@type': 'QuantitativeValue', value: h.size_m2, unitCode: 'MTK' } } : {}),
+    ...(h.furnished === 'yes' ? { amenityFeature: [{ '@type': 'LocationFeatureSpecification', name: 'Furnished', value: true }] } : {}),
+    address: { '@type': 'PostalAddress', addressLocality: c.en, addressCountry: c.country, ...(h.area_en ? { addressRegion: h.area_en } : {}) },
+    ...(offer ? { offers: offer } : {}),
+    dateModified: h.updated_at,
+    datePosted: h.first_seen,
+  },
+];
+const alt = { fa: pdpPath(h, 'fa'), en: pdpPath(h, 'en') };
+const cta = appListing(h.id, c);
+---
+<Base lang={lang} title={title} description={description} path={path} alternates={alt} crumbs={crumbs} jsonld={ld} noindex={noindex} mdTwin={false} modified={h.updated_at}>
+  <section class="page-hero">
+    <div class="wrap prose">
+      <span class="eyebrow"><Icon name="pin" size={18} />{fa ? c.fa : c.en}</span>
+      <h1>{heading(h, lang)}</h1>
+      {closed && (
+        <div class="answer closed"><p><strong>{fa ? 'این آگهی دیگر فعال نیست.' : 'This listing is no longer available.'}</strong> {fa ? `آخرین به‌روزرسانی: ${dateFa(h.updated_at)}. آگهی‌های فعال مشابه را پایین همین صفحه ببینید.` : `Last updated ${dateParts(h.updated_at).en}. See similar live listings below.`}</p></div>
+      )}
+      <p class="lead">{text}</p>
+      {own && <p>{own}</p>}
+      <table class="facts">
+        <tbody>{rows.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody>
+      </table>
+      {!closed && (
+        <div class="btn-row" style="margin-block:22px">
+          <a class="btn btn-primary" href={cta} rel="nofollow noopener" data-cta="listing"><Icon name="telegram" />{fa ? 'دیدن آگهی و تماس در چمدون (تلگرام)' : 'See the listing and contact in Chamedoon (Telegram)'}</a>
+          <a class="btn btn-ghost" href={botCity(c)} rel="nofollow noopener"><Icon name="bell" />{fa ? `آگهی‌های تازهٔ ${c.fa}` : `New listings in ${c.en}`}</a>
+        </div>
+      )}
+      <p class="small muted">{fa ? 'اطلاعات تماس آگهی‌دهنده روی وب نمایش داده نمی‌شود؛ از مینی‌اپ تلگرام دیده می‌شود.' : 'The lister’s contact details are not shown on the web; they are in the Telegram Mini App.'}
+        {' '}{fa ? 'تاریخ ثبت' : 'First seen'}: <time datetime={dateParts(h.first_seen).iso}>{fa ? dateFa(h.first_seen) : dateParts(h.first_seen).en}</time>.</p>
+    </div>
+  </section>
+
+  {sim.length > 0 && (
+    <section class="section-tight">
+      <div class="wrap">
+        <h2>{fa ? `آگهی‌های مشابه در ${c.fa}` : `Similar listings in ${c.en}`}</h2>
+        <HousingCards items={sim} lang={lang} />
+        <div class="btn-row" style="margin-block-start:16px">
+          <a class="btn btn-ghost" href={plpPath(c.slug, lang, kind)}>{fa ? `همهٔ آگهی‌های ${typeLabel(h.property_type, 'fa')} در ${c.fa}` : `All ${typeLabel(h.property_type, 'en').toLowerCase()} listings in ${c.en}`}</a>
+          {h.area_en && areasOf(c.slug).some((a) => a.slug === areaSlug(h.area_en)) && <a class="btn btn-ghost" href={plpPath(c.slug, lang, 'all', 1, areaSlug(h.area_en))}>{fa ? `همهٔ آگهی‌ها در ${area}` : `All listings in ${area}`}</a>}
+          <a class="btn btn-ghost" href={`/${lang}/${c.slug}/rent/`}>{fa ? `آمار اجارهٔ ${c.fa}` : `${c.en} rent statistics`}</a>
+        </div>
+      </div>
+    </section>
+  )}
+  {posts.length > 0 && (
+    <section class="section-tight"><div class="wrap"><h2>{`دربارهٔ ${c.fa} در وبلاگ`}</h2><ul>{posts.map((p) => <li><a href={postPath(p)}>{p.data.title}</a></li>)}</ul></div></section>
+  )}
+</Base>
+<style>
+  .facts { inline-size: 100%; border-collapse: collapse; margin-block: 18px; }
+  .facts th, .facts td { text-align: start; padding: 10px 12px; border-block-end: 1px solid var(--line, #e7e1d8); }
+  .facts th { inline-size: 38%; font-weight: 600; color: var(--muted, #5b6470); }
+  .closed { border-inline-start: 4px solid var(--orange); }
+</style>

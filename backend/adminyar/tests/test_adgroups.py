@@ -652,3 +652,51 @@ class SameDayRetryTests(TestCase):
 
     def test_missed_today_is_quiet_before_20_local(self):
         self.assertEqual([m for m in report.missed_today(NOW) if m.day == NOW.date()], [])
+
+
+class HasDueTests(TestCase):
+    """Agent priority 2026-12-18: a due forward holds the account's cold DMs, never one that cannot go."""
+
+    def setUp(self):
+        self.ch = channel()
+        feed_post(self.ch, "single", 11)
+        self.group = ad_group("grp_d", self.ch)
+        self.state = lane_on()
+        from outreach.models import OutreachAccount
+
+        for name in ("monis", "sara"):
+            OutreachAccount.objects.create(name=name)
+
+    def forward(self, account="monis", due=NOW, status=AdForwardStatus.PENDING):
+        return AdForward.objects.create(group=self.group, channel=self.ch, kind="single", message_ids=[11], day=due.date(), due_at=due, status=status, account=account)
+
+    def test_due_forward_counts(self):
+        self.forward()
+        self.assertTrue(plan.has_due("monis", NOW + timedelta(minutes=1)))
+
+    def test_not_yet_due_does_not(self):
+        self.forward(due=NOW + timedelta(hours=2))
+        self.assertFalse(plan.has_due("monis", NOW))
+
+    def test_other_account_does_not(self):
+        self.forward(account="sara")
+        self.assertFalse(plan.has_due("monis", NOW + timedelta(minutes=1)))
+
+    def test_stopped_lane_does_not(self):
+        self.forward()
+        self.state.enabled = False
+        self.state.save()
+        self.assertFalse(plan.has_due("monis", NOW + timedelta(minutes=1)))
+
+    def test_fallback_account_that_forwarded_today_does_not(self):
+        other = ad_group("grp_other", self.ch)
+        sent = AdForward.objects.create(group=other, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW - timedelta(hours=1), status=AdForwardStatus.SENT, account="sara")
+        AdForward.objects.filter(pk=sent.pk).update(done_at=NOW)
+        self.forward(account="sara", due=NOW + timedelta(minutes=5))
+        self.assertFalse(plan.has_due("sara", NOW + timedelta(minutes=10)))
+
+    def test_forward_on_a_stopped_group_does_not(self):
+        self.forward()
+        self.group.ad_status = "stopped"
+        self.group.save()
+        self.assertFalse(plan.has_due("monis", NOW + timedelta(minutes=1)))

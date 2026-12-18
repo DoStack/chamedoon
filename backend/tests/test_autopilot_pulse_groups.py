@@ -30,7 +30,7 @@ class PulseGroupAgentTests(TestCase):
         OutreachGroup.objects.create(username="berlin_x", title="Berlin", city="Berlin", state=G.DROPPED, reason="deleted twice")
         post = OutreachGroupAction.objects.create(group=self.group, account=self.sara, kind=K.POST, status=S.DONE, done_at=now - timedelta(hours=30), start_param="home_ca_toronto_src-g1p1")
         OutreachGroupAction.objects.create(group=self.group, account=self.sara, kind=K.CHECK, status=S.DONE, stage=1, alive=True, parent=post, done_at=now - timedelta(hours=29))
-        OutreachGroupAction.objects.create(group=self.group, account=self.sara, kind=K.CHECK, status=S.DONE, stage=2, alive=True, parent=post, done_at=now - timedelta(hours=5))
+        OutreachGroupAction.objects.create(group=self.group, account=self.sara, kind=K.CHECK, status=S.DONE, stage=3, alive=True, parent=post, done_at=now - timedelta(hours=5))
         for i in range(3):
             HomeEntry.objects.create(telegram_user_id=700 + i, start_param="home_ca_toronto_src-g1p1", source="x")
         HomeEntry.objects.create(telegram_user_id=800, start_param="home_ca_other", source="x")

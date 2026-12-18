@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('home', '0055_source_scout'),
-        ('outreach', '0016_opus_answers'),
+        ('outreach', '0017_group_scout'),
     ]
 
     operations = [

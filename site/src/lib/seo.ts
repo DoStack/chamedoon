@@ -17,7 +17,7 @@ export const organization = () => ({
   foundingDate: '2026',
   areaServed: CITIES.map((c) => ({ '@type': 'City', name: c.en, sameAs: `https://www.wikidata.org/wiki/${c.wikidata}` })),
   knowsLanguage: ['fa', 'en'],
-  sameAs: SURFACES.filter((s) => s.kind !== 'group').map((s) => tme(s.username)),
+  sameAs: [...SURFACES.filter((s) => s.kind !== 'group').map((s) => tme(s.username)), 'https://www.instagram.com/chamedoon_ww/'],
 });
 
 export const website = () => ({

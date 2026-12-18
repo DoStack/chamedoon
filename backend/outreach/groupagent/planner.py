@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from django.db import transaction
 from django.db.models import Q
 
-from outreach.groupagent import decide, limits, rules
+from outreach.groupagent import decide, joins, limits, rules, sources
 from outreach.models import (
     GroupActionKind,
     GroupActionStatus,
@@ -42,10 +42,10 @@ def _gate(account: OutreachAccount, action: OutreachGroupAction, now: datetime) 
     """The reason a task may not be handed out now, or "". Posting, joining and asking need every limit to pass."""
     if action.kind not in GATED:
         return ""
+    if action.kind == GroupActionKind.JOIN:  # joining has its own adaptive gate; the posting dates do not hold it back
+        return limits.settings_block(now) or joins.join_block(account, action.group, now)
     if limits.settings_block(now) or limits.post_block(account, now):
         return "blocked"
-    if action.kind == GroupActionKind.JOIN:
-        return limits.join_block(account, now)
     if action.kind in limits.POSTING_KINDS:
         if action.group is None or limits.group_block(action.group, now):
             return "group"
@@ -98,11 +98,16 @@ def _plan(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None
     )
     if unread is not None:
         return _claim(OutreachGroupAction.objects.create(group=unread, account=account, kind=GroupActionKind.READ), now)
-    if limits.settings_block(now) or limits.post_block(account, now):
+    if limits.settings_block(now):
         return None
+    scout = _plan_scout(account, now)
+    if scout is not None:
+        return _claim(scout, now)
     join = _plan_join(account, now)
     if join is not None:
         return _claim(join, now)
+    if limits.post_block(account, now):
+        return None
     scan = _plan_scan(account, now)
     return _claim(scan, now) if scan is not None else None
 
@@ -112,22 +117,68 @@ def search_plan() -> dict:
     from home.models import HomeChannel
 
     cities = sorted({channel.city for channel in HomeChannel.objects.filter(enabled=True).exclude(city="")})
-    return {"cities": [{"city": city, "queries": rules.search_queries(city)} for city in cities]}
+    return {"cities": [{"city": city, "queries": sources.queries(city)} for city in cities]}
+
+
+def _plan_scout(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None:
+    """Source work and housekeeping, one task at a time: seed, keywords, recommendations, web pages, leaving dead groups, rechecks."""
+    if joins.work_block(account, now):
+        return None
+    from home.models import HomeChannel
+
+    cities = sorted({c.city for c in HomeChannel.objects.filter(enabled=True).exclude(city="")})
+    Kind = GroupActionKind
+    if not OutreachGroup.objects.filter(found_by="seed").exists():
+        sources.import_seed(account)
+    sources.refresh_matrix(cities, now)  # weekly, no Telegram needed
+    for kind, every, payload in (
+        (Kind.RECOMMEND, sources.RECOMMEND_EVERY, sources.recommend_channels),
+        (Kind.RESEARCH, sources.RESEARCH_EVERY, lambda: sources.research_urls(cities)),
+    ):
+        if sources.due(kind, every, now):
+            items = payload()
+            if items:
+                made = OutreachGroupAction.objects.create(account=account, kind=kind, text=json.dumps(items, ensure_ascii=False))
+                OutreachGroupAction.objects.filter(pk=made.pk).update(created_at=now)  # the weekly clock follows the planner's clock
+                made.refresh_from_db()
+                return made
+    held = OutreachGroup.objects.filter(account=account, joined_at__isnull=False).exclude(state=GroupState.DROPPED).count()
+    if held >= joins.LEAVE_AT:
+        for group in joins.leave_candidates(account, 1):
+            if not OutreachGroupAction.objects.filter(group=group, kind=Kind.LEAVE, status__in=(GroupActionStatus.PENDING, GroupActionStatus.CLAIMED)).exists():
+                return OutreachGroupAction.objects.create(group=group, account=account, kind=Kind.LEAVE)
+    due_back = (
+        OutreachGroup.objects.filter(recheck_at__lte=now)
+        .exclude(state__in=(GroupState.FOUND, GroupState.CHECKING))
+        .order_by("recheck_at")
+        .first()
+    )
+    if due_back is not None:
+        due_back.recheck_at = None
+        due_back.save(update_fields=["recheck_at"])
+        if due_back.state in (GroupState.DROPPED,) and not due_back.joined_at:
+            decide.move(due_back, GroupState.FOUND, "recheck after the wait: the group may have changed, judged again", now=now)
+    return None
 
 
 def _plan_join(account: OutreachAccount, now: datetime) -> OutreachGroupAction | None:
-    if limits.join_block(account, now):
+    joins.roll_day(account, now)
+    if joins.join_block(account, None, now):
         return None
-    group = (
+    candidates = (
         OutreachGroup.objects.filter(state=GroupState.CHECKING, stopped=False, joined_at__isnull=True, score__gte=limits.MIN_SCORE_TO_JOIN)
         .filter(Q(account__isnull=True) | Q(account=account))
         .exclude(actions__kind=GroupActionKind.JOIN, actions__status__in=(GroupActionStatus.PENDING, GroupActionStatus.CLAIMED))
         .exclude(asked_admin_at__isnull=False)
         .exclude(actions__kind=GroupActionKind.JOIN, actions__status=GroupActionStatus.FAILED, actions__done_at__gte=now - READ_RETRY)
-        .order_by("-score", "id")
-        .first()
+        .order_by("-score", "id")[:15]
     )
+    from outreach.groupagent import learn
+
+    group = max(candidates, key=lambda g: (g.score or 0) * learn.source_weight(g.found_by), default=None)
     if group is None:
+        return None
+    if joins.join_block(account, group, now):  # the group's own city may be asleep
         return None
     group.account = account
     group.save(update_fields=["account"])

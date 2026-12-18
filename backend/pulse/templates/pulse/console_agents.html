@@ -1,7 +1,7 @@
 {% extends "pulse/base.html" %}{% load humanize console %}
 {% block content %}
 {% include "pulse/_console_banner.html" %}
-<div class="card"><header><h2>Agents</h2></header>
+<div class="card"><header><h2>Agents</h2><span class="sp"></span><span class="muted">Priority: groups → seekers → posters</span></header>
   <div class="tw"><table><thead><tr><th>Account</th><th>Status</th><th>Jobs</th><th class="r">Sent today</th><th class="r">First messages</th><th>Last event</th><th></th></tr></thead><tbody>
   {% for a in accounts %}<tr>
     <td><a href="/admin/pulse/console/agents/{{ a.name }}/">{{ a.label }}</a></td>

@@ -1,0 +1,51 @@
+---
+import Base from '../../layouts/Base.astro';
+import CourierCards from './CourierCards.astro';
+import Icon from '../Icon.astro';
+import { abs, type Lang } from '../../lib/site';
+import { courierBot } from '../../lib/links';
+import { dateParts, dateFa } from '../../lib/format';
+import { webPage } from '../../lib/seo';
+import { cut, courierPath, courierPlpPath, courierHeading, courierSummary, courierIndexable, routeKey, routeLabel, liveCourier, placeName, courierDest, type Courier } from '../../lib/listings';
+interface Props { c: Courier; lang: Lang }
+const { c, lang } = Astro.props;
+const fa = lang === 'fa';
+const path = courierPath(c, lang);
+const closed = c.state === 'closed';
+const key = routeKey(c);
+const rl = routeLabel(key, lang);
+const title = `${closed ? (fa ? '(بسته‌شده) ' : '(Closed) ') : ''}${courierHeading(c, lang)}`;
+const text = courierSummary(c, lang);
+const sim = liveCourier().filter((x) => x.id !== c.id && routeKey(x) === key).slice(0, 6);
+const root = fa ? '/fa/barbari/' : '/en/courier/';
+const crumbs = [
+  { name: fa ? 'چمدون' : 'Chamedoon', path: `/${lang}/` },
+  { name: fa ? 'چمدونِ باربری' : 'Chamedoon Courier', path: root },
+  { name: rl.title, path: courierPlpPath(key, lang) },
+  { name: courierHeading(c, lang), path },
+];
+const ld = [
+  webPage(path, title, cut(text), lang, {}),
+  { '@type': 'WebPage', '@id': abs(path) + '#trip', name: courierHeading(c, lang), description: text, url: abs(path), inLanguage: lang, dateModified: c.updated_at, datePublished: c.created_at,
+    about: { '@type': 'Service', serviceType: c.type === 'SUPPLY' ? 'Peer-to-peer luggage space' : 'Parcel carrying request', areaServed: [placeName(c.origin, 'en'), placeName(courierDest(c), 'en')] } },
+];
+const alt = { fa: courierPath(c, 'fa'), en: courierPath(c, 'en') };
+---
+<Base lang={lang} title={title} description={cut(text)} path={path} alternates={alt} crumbs={crumbs} jsonld={ld} noindex={!courierIndexable(c)} mdTwin={false} modified={c.updated_at}>
+  <section class="page-hero">
+    <div class="wrap prose">
+      <span class="eyebrow"><Icon name="plane" size={18} />{rl.from} → {rl.to}</span>
+      <h1>{courierHeading(c, lang)}</h1>
+      {closed && <div class="answer"><p><strong>{fa ? 'این مورد دیگر فعال نیست.' : 'This one is no longer available.'}</strong> {fa ? 'موارد فعال همین مسیر را پایین ببینید.' : 'Live items on the same route are below.'}</p></div>}
+      <p class="lead">{text}</p>
+      {!closed && <div class="btn-row" style="margin-block:22px"><a class="btn btn-primary" href={`${courierBot()}?start=site`} rel="nofollow noopener"><Icon name="telegram" />{fa ? 'ارتباط در چمدونِ باربری (تلگرام)' : 'Connect in Chamedoon Courier (Telegram)'}</a></div>}
+      <p class="small muted">{fa ? 'نام و اطلاعات تماس نمایش داده نمی‌شود؛ ارتباط از مینی‌اپ تلگرام و با معرفی دوطرفه است.' : 'No names or contact details are shown; contact happens in the Telegram Mini App through a two-sided introduction.'} {fa ? 'ثبت' : 'Posted'}: <time datetime={dateParts(c.created_at).iso}>{fa ? dateFa(c.created_at) : dateParts(c.created_at).en}</time>.</p>
+    </div>
+  </section>
+  <section class="section-tight">
+    <div class="wrap">
+      {sim.length > 0 && (<><h2>{fa ? 'موارد فعال همین مسیر' : 'Live on the same route'}</h2><CourierCards items={sim} lang={lang} /></>)}
+      <div class="btn-row" style="margin-block-start:16px"><a class="btn btn-ghost" href={courierPlpPath(key, lang)}>{rl.title}</a><a class="btn btn-ghost" href={root}>{fa ? 'درباره چمدونِ باربری' : 'About Chamedoon Courier'}</a></div>
+    </div>
+  </section>
+</Base>

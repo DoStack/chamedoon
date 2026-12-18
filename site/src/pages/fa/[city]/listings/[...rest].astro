@@ -1,0 +1,8 @@
+---
+import ListingPlp from '../../../../components/listings/ListingPlp.astro';
+import { CITIES } from '../../../../lib/site';
+import { plpsOf, plpRest } from '../../../../lib/listings';
+export const getStaticPaths = () => CITIES.flatMap((c) => plpsOf(c.slug).map((plp) => ({ params: { city: c.slug, rest: plpRest(plp) || undefined }, props: { plp } })));
+const { plp } = Astro.props;
+---
+<ListingPlp plp={plp} lang="fa" />

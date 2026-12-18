@@ -334,6 +334,10 @@ class OutreachSettings(models.Model):
         null=True, blank=True, help_text="When the last pause ended: until one post made after it survives 24 hours, only one trial post is allowed."
     )
     groups_search_at = models.DateTimeField(null=True, blank=True, help_text="Last daily search for new groups.")
+    groups_keywords = models.JSONField(default=dict, blank=True, help_text="Group Scout keyword matrix per city, rebuilt weekly by the model.")
+    groups_keywords_at = models.DateTimeField(null=True, blank=True)
+    groups_source_weights = models.JSONField(default=dict, blank=True, help_text="Learned weight per found_by source, adjusted weekly.")
+    groups_learn_at = models.DateTimeField(null=True, blank=True, help_text="Last weekly learning pass.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -386,6 +390,11 @@ class OutreachAccount(models.Model):
     )
     job_replies = models.BooleanField(default=True, help_text="Job: answers people who write to this account. Off: nothing is answered from it.")
     job_groups = models.BooleanField(default=False, help_text="Job: reads and posts in outside groups (the group agent). Off: never touches groups.")
+    join_cap = models.PositiveSmallIntegerField(default=5, help_text="Group joins this account may do today. Learned: +1 after 3 clean days, back down on any Telegram limit.")
+    join_clean_days = models.PositiveSmallIntegerField(default=0, help_text="Days in a row at the cap without a limit.")
+    join_day = models.DateField(null=True, blank=True, help_text="The local day join_clean_days was last counted for.")
+    join_paused_until = models.DateTimeField(null=True, blank=True, help_text="Group joins and reads wait until here (FloodWait plus a random margin).")
+    next_join_at = models.DateTimeField(null=True, blank=True, help_text="The human gap after the last join ends here.")
     telegram_user_id = models.BigIntegerField(
         null=True, blank=True, unique=True, help_text="This account's own Telegram id, reported by the worker. Only these ids get the housing bot's inline cards."
     )
@@ -574,6 +583,16 @@ class OutreachGroup(models.Model):
     admin_user_id = models.BigIntegerField(null=True, blank=True)
     asked_admin_at = models.DateTimeField(null=True, blank=True)
     stopped = models.BooleanField(default=False, help_text="A person stopped this group. The agent does nothing here until it is allowed again.")
+    iranian_score = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Judge: how much this is an Iranian chat of our city, 0 to 100. Gate: 70.")
+    can_post = models.CharField(max_length=12, blank=True, help_text="Judge: open, reply_only or closed.")
+    competitor = models.BooleanField(null=True, blank=True, help_text="Judge: main content is housing or courier matching, or run by a competing service.")
+    alive = models.BooleanField(null=True, blank=True, help_text="Judge: someone posted in the last 14 days.")
+    topic = models.CharField(max_length=16, blank=True, help_text="Judge: city-chat, students, newcomers, jobs, buy-sell, families, business, news, hobby.")
+    judge_reason = models.CharField(max_length=300, blank=True, help_text="Judge: one line in Persian.")
+    judged_at = models.DateTimeField(null=True, blank=True)
+    recheck_at = models.DateTimeField(null=True, blank=True, help_text="Judge again after this (30 days active, 60 dropped).")
+    found_by = models.CharField(max_length=24, blank=True, db_index=True, help_text="Which source found it: keywords, link, mention, forward, addlist, recommend, web, seed, dialogs.")
+    learned = models.JSONField(default=dict, blank=True, help_text="Rules learned from this group's deletions and warnings, e.g. {no_links: true, no_media: true}.")
     created_at = models.DateTimeField(auto_now_add=True)
     state_at = models.DateTimeField(default=timezone.now)
 
@@ -616,6 +635,11 @@ class GroupActionKind(models.TextChoices):
     SCOUT_SEARCH = "scout_search", "Source scout: search"
     SCOUT_READ = "scout_read", "Source scout: read"
     SCOUT_JOIN = "scout_join", "Source scout: join"
+    LEAVE = "leave", "Leave group"
+    REACT = "react", "React to a message"
+    RECOMMEND = "recommend", "Channel recommendations"
+    RESEARCH = "research", "Web research"
+    ADDLIST = "addlist", "Folder link"
 
 
 class GroupActionStatus(models.TextChoices):
@@ -639,7 +663,7 @@ class OutreachGroupAction(models.Model):
     target_user_id = models.BigIntegerField(null=True, blank=True, help_text="The person a reply answers: one reply per person.")
     reply_to_id = models.BigIntegerField(null=True, blank=True)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="checks")
-    stage = models.PositiveSmallIntegerField(default=0, help_text="For a check: 1 = 10 minutes, 2 = 24 hours, 3 = 48 hours.")
+    stage = models.PositiveSmallIntegerField(default=0, help_text="For a check: 1 = 10 minutes, 2 = 1 hour, 3 = 24 hours, 4 = 48 hours.")
     due_at = models.DateTimeField(default=timezone.now, db_index=True)
     claimed_at = models.DateTimeField(null=True, blank=True)
     done_at = models.DateTimeField(null=True, blank=True)

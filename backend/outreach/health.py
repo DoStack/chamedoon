@@ -343,6 +343,11 @@ def run(now: datetime | None = None, *, worker_errors: int = 0, api_status: str 
     when due. An unchanged state is never told again (Mohammad, 2026-11-10: the same three lines every hour)."""
     now = now or timezone.now()
     if alert:
+        from outreach.groupagent import dmcheck, learn
+
+        dmcheck.run(now)  # inbound DMs nobody answered go back to the DM agent
+        learn.weekly(now)  # group scout: what survives and opens, once a week
+    if alert:
         # The check's own heartbeat: the worker's heartbeat endpoint alerts when this goes stale (self_check).
         OutreachHealthEvent.objects.update_or_create(key=RUN_KEY, defaults={"detail": "ok"})
         OutreachHealthEvent.objects.filter(key=RUN_KEY).update(created_at=now)

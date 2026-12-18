@@ -34,5 +34,5 @@ def revoke(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("outreach", "0017_source_scout")]
+    dependencies = [("outreach", "0018_source_scout")]
     operations = [migrations.RunPython(grant, revoke)]

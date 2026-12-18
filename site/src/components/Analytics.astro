@@ -86,6 +86,7 @@ const { lang } = Astro.props as { lang: string };
           if (!a) return;
           var h = a.getAttribute('href') || '';
           var t = kind(a);
+          if (a.dataset && a.dataset.links) post('links_click', { button: a.dataset.links }, true);
           var tg = /^https?:\/\/t\.me\//i.test(h);
           if (tg) post('outbound_telegram', { target: t, handle: (h.split('t.me/')[1] || '').split(/[?#]/)[0], start: (h.split('start=')[1] || '').split('&')[0] || null }, true);
           if (a.matches('.btn, .act, [data-cta]') || t === 'webapp') post('cta_click', { target: t, city: (a.dataset && a.dataset.city) || null, href: tg ? 't.me' : h.split('?')[0], label: (a.textContent || '').trim().slice(0, 60) }, true);

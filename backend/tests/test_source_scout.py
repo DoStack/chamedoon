@@ -403,7 +403,7 @@ class ConsoleTests(TestCase):
 
 class GrantMigrationTests(TestCase):
     def test_grant_and_revoke_are_safe_without_the_pulse_role(self):
-        migration = importlib.import_module("outreach.migrations.0018_pulse_ro_source_scout")
+        migration = importlib.import_module("outreach.migrations.0019_pulse_ro_source_scout")
 
         class _Editor:
             connection = connection

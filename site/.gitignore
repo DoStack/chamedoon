@@ -6,3 +6,6 @@ src/data/stats.json
 lighthouse/
 src/data/stats.lastgood.json
 .env*.local
+src/data/listings.json
+src/data/listings.lastgood.json
+src/data/listings.slugs.json

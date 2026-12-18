@@ -354,7 +354,7 @@ class SeekerFirstTests(HousingOutreachTestCase):
             source_at=timezone.now() - timedelta(minutes=minutes), status=OutreachStatus.QUEUED, text="x",
         )
 
-    def test_seekers_first_germany_first_while_behind(self) -> None:
+    def test_seekers_first_germany_first(self) -> None:
         account = OutreachAccount.objects.create(name="monis")
         poster = self.row(OutreachKind.P1, "Toronto", "CA", 1)
         toronto_seeker = self.row(OutreachKind.S1B, "Toronto", "CA", 2)
@@ -362,11 +362,25 @@ class SeekerFirstTests(HousingOutreachTestCase):
         ordered = seeker_first([poster, toronto_seeker, berlin_seeker], account, timezone.now())
         self.assertEqual(ordered, [berlin_seeker, toronto_seeker, poster])
 
-    def test_usual_order_once_half_are_seekers(self) -> None:
+    def test_strict_even_after_seekers_were_sent(self) -> None:
+        # Agent priority 2026-12-18: no half-and-half; posters only when no seeker is due for the account.
         account = OutreachAccount.objects.create(name="monis")
-        OutreachMessage.objects.create(kind=OutreachKind.S1, recipient_username="done", token="done1", status=OutreachStatus.SENT, sent_at=timezone.now(), account=account, text="x")
+        for n in range(3):
+            OutreachMessage.objects.create(kind=OutreachKind.S1, recipient_username=f"done{n}", token=f"done{n}", status=OutreachStatus.SENT, sent_at=timezone.now(), account=account, text="x")
         poster = self.row(OutreachKind.P1, "Toronto", "CA", 1)
         seeker = self.row(OutreachKind.S1B, "Berlin", "DE", 2)
+        self.assertEqual(seeker_first([poster, seeker], account, timezone.now()), [seeker, poster])
+
+    def test_poster_goes_when_no_seeker_is_queued(self) -> None:
+        account = OutreachAccount.objects.create(name="monis")
+        poster = self.row(OutreachKind.P1, "Toronto", "CA", 1)
+        self.assertEqual(seeker_first([poster], account, timezone.now()), [poster])
+
+    def test_a_chat_follow_up_is_not_a_seeker_first_message(self) -> None:
+        account = OutreachAccount.objects.create(name="monis")
+        poster = self.row(OutreachKind.P1, "Toronto", "CA", 1)
+        seeker = self.row(OutreachKind.S1B, "Berlin", "DE", 2)
+        seeker.conversation_id = 99
         self.assertEqual(seeker_first([poster, seeker], account, timezone.now()), [poster, seeker])
 
 
