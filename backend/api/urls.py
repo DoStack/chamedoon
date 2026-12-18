@@ -17,7 +17,7 @@ from api.cron_views import (
 )
 from api.explore_views import ExploreViewSet
 from api.match_views import MatchViewSet
-from api.adgroup_views import adgroup_check_result, adgroup_forward_result, adgroup_next
+from api.adgroup_views import adgroup_check_result, adgroup_forward_result, adgroup_next, folders_plan, yield_next, yield_result
 from api.outreach_group_views import outreach_group_next, outreach_group_result
 from api.outreach_inline_views import outreach_inline_next, outreach_inline_result
 from api.outreach_views import (
@@ -89,6 +89,9 @@ urlpatterns = [
     path("outreach/adgroup/next/", adgroup_next, name="outreach-adgroup-next"),
     path("outreach/adgroup/<int:pk>/forward/", adgroup_forward_result, name="outreach-adgroup-forward"),
     path("outreach/adgroup/<int:pk>/check/", adgroup_check_result, name="outreach-adgroup-check"),
+    path("outreach/yield/next/", yield_next, name="outreach-yield-next"),
+    path("outreach/yield/<int:pk>/views/", yield_result, name="outreach-yield-views"),
+    path("outreach/folders/plan/", folders_plan, name="outreach-folders-plan"),
     path("outreach/group/next/", outreach_group_next, name="outreach-group-next"),
     path("outreach/group/<int:pk>/result/", outreach_group_result, name="outreach-group-result"),
     path("outreach/inline/next/", outreach_inline_next, name="outreach-inline-next"),

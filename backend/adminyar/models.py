@@ -287,6 +287,24 @@ class AdForward(models.Model):
         return f"{self.group.label} {self.kind} {self.day}"
 
 
+class AdForwardView(models.Model):
+    """The channel post's own view counter, read by the account that forwarded it: just before (`before`), then 1, 6, 24 and 72 h later.
+    Gain of a stage = its views minus `before`. Two forwards of the same post close together share the gain (see adgroups.yieldviews)."""
+
+    ad_forward = models.ForeignKey(AdForward, on_delete=models.CASCADE, related_name="view_stages")
+    stage = models.CharField(max_length=8)
+    views = models.PositiveIntegerField(null=True, blank=True)
+    forwards = models.PositiveIntegerField(null=True, blank=True, help_text="Telegram's public forward counter of the post, when it shows one.")
+    error = models.CharField(max_length=60, blank=True)
+    taken_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["ad_forward", "stage"], name="adminyar_adforwardview_stage")]
+
+    def __str__(self) -> str:
+        return f"{self.ad_forward_id} {self.stage} {self.views}"
+
+
 class AdLaneState(models.Model):
     """One row (pk 1): the lane's switches, stop timers and the winner decision."""
 

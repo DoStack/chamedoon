@@ -76,6 +76,11 @@ def adgroup_forward_result(request: Request, pk: int) -> Response:
     if row is None:
         return Response({"ok": False}, status=404)
     row = results.report_forward(row, ok=bool(data.get("ok")), message_id=_int(data.get("message_id")), error=str(data.get("error") or "")[:160])
+    before = _int(data.get("views_before"))
+    if before is not None and row.status == "sent":
+        from adminyar.adgroups import yieldviews
+
+        yieldviews.record(row, "before", views=before, forwards=_int(data.get("forwards_before")))
     return Response({"ok": True, "status": row.status})
 
 
@@ -95,3 +100,41 @@ def adgroup_check_result(request: Request, pk: int) -> Response:
         return Response({"ok": True})
     results.report_check(log, data["when"], alive=bool(data.get("alive")), views=_int(data.get("views")), reactions=_int(data.get("reactions")), replies=_int(data.get("replies")))
     return Response({"ok": True})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def yield_next(request: Request) -> Response:
+    """The next reading of a forwarded post's view counter for this account (before / after a forward). Read only for the lane."""
+    from adminyar.adgroups import ACCOUNTS, yieldviews
+
+    account = str(_payload(request).get("account") or "")
+    task = yieldviews.next_task(account) if account in ACCOUNTS else None
+    return Response({"task": task})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def yield_result(request: Request, pk: int) -> Response:
+    from adminyar.adgroups import yieldviews
+    from adminyar.models import AdForward
+
+    data = _payload(request)
+    row = AdForward.objects.filter(pk=pk, status="sent").first()
+    stage = str(data.get("stage") or "")
+    if row is None or stage not in yieldviews.STAGES:
+        return Response({"ok": False}, status=404)
+    yieldviews.record(row, stage, views=_int(data.get("views")), forwards=_int(data.get("forwards")), error=str(data.get("error") or ""))
+    return Response({"ok": True})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([IsOutreachService])
+def folders_plan(request: Request) -> Response:
+    """The chat folders every agent account should have (city and country). The worker builds them from chats the account is already in."""
+    from adminyar.adgroups import folders
+
+    return Response({"folders": folders.plan()})

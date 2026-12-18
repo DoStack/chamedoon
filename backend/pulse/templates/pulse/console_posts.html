@@ -20,12 +20,13 @@
 </div>
 
 <div class="card"><header><h2>Ad group forwards</h2><span class="sp"></span><span class="pill n">{{ decision }}</span></header>
-  <div class="tw"><table><thead><tr><th>Due</th><th>Group</th><th>Channel</th><th>Kind</th><th>Status</th><th>Reason</th><th class="r">Views 24 h</th><th></th></tr></thead><tbody>
+  <div class="tw"><table><thead><tr><th>Due</th><th>Group</th><th>Channel</th><th>Kind</th><th>Status</th><th>Reason</th><th class="r">Views 24 h</th><th class="r">Post views before → +1 h / +24 h / +72 h</th><th></th></tr></thead><tbody>
   {% for f in forwards %}<tr><td class="muted">{{ f.due }}</td><td>{{ f.name }}</td><td>@{{ f.channel }}</td><td>{{ f.kind }}</td>
     <td><span class="pill {% if f.status == 'sent' %}ok{% elif f.live or f.status == 'claimed' %}n{% else %}warn{% endif %}">{{ f.status }}</span></td>
     <td class="txt">{{ f.error|default:"—" }}</td><td class="r">{{ f.views_24h|default_if_none:"—" }}</td>
+    <td class="r">{% if f.vb is None %}—{% else %}{{ f.vb|intcomma }} → +{{ f.g1|default_if_none:"…" }} / +{{ f.g24|default_if_none:"…" }} / +{{ f.g72|default_if_none:"…" }}{% endif %}</td>
     <td class="acts">{% if f.live %}{% act "forward_stop" f.id "Stop" "warn" %}{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="8" class="empty">Nothing planned.</td></tr>{% endfor %}</tbody></table></div>
+  {% empty %}<tr><td colspan="9" class="empty">Nothing planned.</td></tr>{% endfor %}</tbody></table></div>
 </div>
 
 <div class="card"><header><h2>Post kind ranking</h2></header>

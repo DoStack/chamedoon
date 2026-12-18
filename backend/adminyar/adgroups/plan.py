@@ -27,7 +27,7 @@ KINDS = ("single", "three", "demand", "weekly", "country")
 FRESH_DAYS = 21  # a post older than this is not "the newest post of that kind" any more
 WINDOW_START, WINDOW_END = 10, 20  # local hours: forwards go out inside this
 GAP_ALL = timedelta(minutes=15)
-GAP_CHANNEL = timedelta(minutes=90)
+GAP_CHANNEL = timedelta(hours=3)  # one post reaches one group at a time: the 1 h view reading of a forward stays clean (was 90 min)
 CLAIM_GAP = timedelta(minutes=10)  # the worker never takes a second forward within this of the last one
 LOST_AFTER = timedelta(minutes=30)  # claimed, no result: counted failed, never retried (a double forward is worse)
 USED = (AdForwardStatus.PENDING, AdForwardStatus.CLAIMED, AdForwardStatus.SENT)
