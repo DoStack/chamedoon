@@ -110,9 +110,8 @@ def build(channel: HomeChannel, slot: datetime, channels=None) -> WeeklyView:
     if busiest:
         lines.append("📈 پرآگهی‌ترین روز: " + " و ".join(f"{d[0]} {d[1]} ({d[2]})" for d in busiest) + f"، {t.fa(top)} آگهی")
     lines.append("")
-    links = [(f"🏠 آگهی‌های {city} در چمدون", params["all"]), ("🔔 خبرم کن", params["alert"]), ("➕ آگهی بده", params["post"])]
-    lines.append(" · ".join(f'<a href="{t.link(p)}">{label}</a>' for label, p in links))
-    lines += ["", f"@{channel.username} · @{t.BOT}"]
+    links = [(f"🏠 آگهی‌های {city} در چمدونِ خانه", params["all"]), ("🔔 خبرم کن", params["alert"]), ("➕ آگهی بده", params["post"])]
+    lines += t.link_lines([(label, t.link(p)) for label, p in links], channel.username)
 
     a, b = jdatetime.date.fromgregorian(date=first), jdatetime.date.fromgregorian(date=last)
     span = f"از {t.words(a.day)} تا {t.words(b.day)} {t.JALALI_MONTHS[b.month - 1]}" if a.month == b.month else f"از {t.words(a.day)} {t.JALALI_MONTHS[a.month - 1]} تا {t.words(b.day)} {t.JALALI_MONTHS[b.month - 1]}"

@@ -95,12 +95,11 @@ def build(d: Daily, day: date, username: str) -> DailyView:
         lines.append("📊 میانه اجاره ماهانه در ۳۰ روز اخیر:")
         lines.append(" · ".join(f"{t.TYPE_FA[k]} {t.money(v)}" for k, v in d.tiles) + f" {cur_fa}")
         lines.append("")
-    links = [(f"🏠 آگهی‌های {city} در چمدون", params["all"])]
+    links = [(f"🏠 آگهی‌های {city} در چمدونِ خانه", params["all"])]
     if row:
         links.append(("🏷 پیشنهاد امروز" if d.deal else "🆕 تازه‌ترین", params["deal"]))
     links += [("🔔 خبرم کن", params["alert"]), ("➕ آگهی بده", params["post"])]
-    lines.append(" · ".join(f'<a href="{t.link(p)}">{label}</a>' for label, p in links))
-    lines += ["", f"@{username} · @{t.BOT}"]
+    lines += t.link_lines([(label, t.link(p)) for label, p in links], username)
 
     expected = [d.n]
     if show_wanted and ch.country == "DE":

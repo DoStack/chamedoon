@@ -88,9 +88,8 @@ def build_monthly(channel: HomeChannel, start: datetime, end: datetime, *, title
     if areas:
         lines.append("📍 پرآگهی‌ترین منطقه‌ها: " + "، ".join(f"{t.esc(a)} ({t.fa(n)})" for a, n in areas))
     lines.append("")
-    links = [(f"🏠 آگهی‌های {city} در چمدون", params["all"]), ("🔔 خبرم کن", params["alert"]), ("➕ آگهی بده", params["post"])]
-    lines.append(" · ".join(f'<a href="{t.link(p)}">{label}</a>' for label, p in links))
-    lines += ["", f"@{channel.username} · @{t.BOT}"]
+    links = [(f"🏠 آگهی‌های {city} در چمدونِ خانه", params["all"]), ("🔔 خبرم کن", params["alert"]), ("➕ آگهی بده", params["post"])]
+    lines += t.link_lines([(label, t.link(p)) for label, p in links], channel.username)
     payload = {"total": card["total"], "offer": card["offer"], "wanted": card["wanted"], "series": series, "weeks": weeks, "areas": areas,
                "window": [start.isoformat(), end.isoformat()], "params": params}
     return StillView(card=card, caption="\n".join(lines), payload=payload)
@@ -149,7 +148,6 @@ def build_country(country_channel: HomeChannel, slot: datetime, city_channels: l
         lines.append(f"💚 ارزان‌ترین اتاق این هفته: {' و '.join(best)}")
     lines.append("")
     src = f"cc{cc.lower()}"
-    lines.append(" · ".join(f'<a href="{t.link(deeplink.build(cc, by_slug[r["slug"]].city, source=src))}">{r["fa"]}</a>' for r in rows))
-    lines += ["", f"@{country_channel.username} · @{t.BOT}"]
+    lines += t.link_lines([(r["fa"], t.link(deeplink.build(cc, by_slug[r["slug"]].city, source=src))) for r in rows], country_channel.username)
     payload = {"total": total, "rows": rows, "numbers": numbers, "best": best, "window_start": first.isoformat()}
     return StillView(card=card, caption="\n".join(lines), payload=payload)

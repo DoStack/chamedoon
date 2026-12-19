@@ -91,7 +91,7 @@ class ViewTests(Base):
         for i in range(3):
             listing(self.source, f"اتاق مبله تازه {i}", price=700 + i)
         view = daily_view.build(data.daily(self.channel, NOW), NOW.date(), "chamedoon_toronto_khane")
-        self.assertEqual(view.caption.splitlines()[-1], "@chamedoon_toronto_khane · @chamedoon_home_bot")
+        self.assertEqual(view.caption.splitlines()[-3:], ["", "@chamedoon_toronto_khane", "@chamedoon_home_bot"])
         self.assertIn("startapp=dg_toronto_20261111", view.caption)
         self.assertIn("startapp=dg_toronto_20261111_alert", view.caption)
         self.assertIn("startapp=dg_toronto_20261111_post", view.caption)
@@ -265,7 +265,7 @@ class PipelineTests(Base):
         album.assert_called_once()
         photos.assert_not_called()
         caption = album.call_args.args[-1]
-        self.assertTrue(caption.endswith("@chamedoon_toronto_khane · @chamedoon_home_bot"))
+        self.assertTrue(caption.endswith("\n\n@chamedoon_toronto_khane\n@chamedoon_home_bot"))
 
     def test_broken_video_sends_the_still_card(self) -> None:
         row, album, photos = self._run(video_ok=False)
@@ -377,7 +377,13 @@ class WeeklyTests(Base):
         self.assertEqual(view.payload["partial_days"], ["یکشنبه"])
         self.assertIn("📅 ۱۸ تا ۲۴ آبان ۱۴۰۵ · 9–15 Nov 2026", view.caption)
         self.assertIn("startapp=wk_toronto_202646", view.caption)
-        self.assertEqual(view.caption.splitlines()[-1], "@chamedoon_toronto_khane · @chamedoon_home_bot")
+        lines = view.caption.splitlines()
+        self.assertEqual(lines[-3:], ["", "@chamedoon_toronto_khane", "@chamedoon_home_bot"])
+        link_lines = [x for x in lines if x.startswith("<a ")]
+        self.assertEqual(len(link_lines), 3)
+        self.assertIn("آگهی‌های تورنتو در چمدونِ خانه", link_lines[0])
+        self.assertEqual(lines[lines.index(link_lines[0]) - 1], "")
+        self.assertEqual(view.caption.splitlines()[-3:], ["", "@chamedoon_toronto_khane", "@chamedoon_home_bot"])
         self.assertEqual(view.expected[:3], [18, 24, 9])
         self.assertEqual(view.payload["meds"][0][0], "room")
 
@@ -410,7 +416,7 @@ class MonthlyCountryTests(Base):
         self.assertEqual((view.card["total"], view.card["offer"], view.card["wanted"]), (10, 9, 1))
         self.assertEqual(view.card["title2"], "نوامبر ۲۰۲۶")
         self.assertIn("startapp=mo_toronto_202611", view.caption)
-        self.assertEqual(view.caption.splitlines()[-1], "@chamedoon_toronto_khane · @chamedoon_home_bot")
+        self.assertEqual(view.caption.splitlines()[-3:], ["", "@chamedoon_toronto_khane", "@chamedoon_home_bot"])
 
     def test_country_reuses_the_city_weekly_post(self) -> None:
         from home.content import monthly
@@ -426,7 +432,7 @@ class MonthlyCountryTests(Base):
         view = monthly.build_country(country, slot, [self.channel])
         self.assertEqual(view.card["rows"][0] | {}, {"fa": "تورنتو", "n": 174, "wanted": 7, "room": 1000, "apt": 2150, "slug": "toronto"})
         self.assertIn("startapp=home_ca_toronto_src-ccca", view.caption)
-        self.assertEqual(view.caption.splitlines()[-1], "@Chamedoon_CA · @chamedoon_home_bot")
+        self.assertEqual(view.caption.splitlines()[-3:], ["", "@Chamedoon_CA", "@chamedoon_home_bot"])
 
     def test_median_rounds_half_up(self) -> None:
         rows = [data.Row(i, "offer", "room", p, "CAD", "month", "", "", "", "", "", str(i), NOW, 0, "active", None) for i, p in enumerate([1412, 1413] * 4)]

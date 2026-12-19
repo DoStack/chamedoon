@@ -22,6 +22,11 @@ WEEKDAYS = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنب
 _DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
+def link_lines(links: list[tuple[str, str]], username: str) -> list[str]:
+    """Bottom of every channel caption (Mohammad 2026-12-19): one link per line, a blank line, then each mention on its own line."""
+    return [f'<a href="{url}">{label}</a>' for label, url in links] + ["", f"@{username}", f"@{BOT}"]
+
+
 def fa(value) -> str:
     return str(value).translate(_DIGITS)
 
