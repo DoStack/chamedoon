@@ -1,0 +1,84 @@
+{% extends "pulse/base.html" %}
+{% block range %}{% endblock %}
+{% block content %}
+<nav class="seg" role="tablist" style="margin-bottom:14px">{% for key, label in tabs %}<a class="{% if key == tab %}on{% endif %}" href="?tab={{ key }}">{{ label }}</a>{% endfor %}</nav>
+<div class="card"><div class="body note">
+  <span class="pill {% if stopped %}bad{% else %}ok{% endif %}">{% if stopped %}STOPPED until {{ stop_until }}{% else %}running{% endif %}</span>
+  <span class="pill n">mode: {{ mode }}</span>{% if stopped %} <span dir="auto">{{ stop_reason }}</span>{% endif %}
+  {% if not has_db %}<span class="pill warn">no engage.db yet</span>{% endif %}
+</div></div>
+
+{% if tab == "live" %}
+<div class="grid">
+  <div class="card c6"><header><h2>Live frame</h2><span class="sp"></span><span class="muted" id="liveAge">{{ live_ts }}</span></header>
+    <div class="body">{% if frame %}<img id="liveImg" src="{{ frame }}" alt="live browser frame" style="max-width:100%;border:1px solid #ddd;border-radius:6px">{% else %}<span class="empty">No frame yet. A session has not run.</span>{% endif %}</div>
+    <footer><span class="src">refreshes every 5 s · {{ live.state|default:"idle" }} · session {{ live.session|default:"—" }} · <span dir="ltr">{{ live.url }}</span></span></footer></div>
+  <div class="card c6"><header><h2>Last steps</h2></header><div class="tw"><table><thead><tr><th>Time</th><th>Action</th><th>Target</th><th>Result</th></tr></thead><tbody>
+    {% for s in recent %}<tr><td class="muted">{{ s.local }}</td><td>{{ s.action }}</td><td><span dir="auto">{{ s.target_user|default:s.target_url }}</span></td><td><span class="pill {{ s.pill }}">{{ s.outcome }}</span></td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">Nothing yet.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+<script>setInterval(function(){var i=document.getElementById('liveImg');if(i){var u=i.src.split('&t=')[0];i.src=u+'&t='+Date.now();}},5000);setTimeout(function(){location.reload()},60000);</script>
+
+{% elif tab == "timeline" %}
+<form method="get" class="filters"><input type="hidden" name="tab" value="timeline">
+  <select name="day" onchange="this.form.submit()">{% for d in day_list %}<option{% if d == day %} selected{% endif %}>{{ d }}</option>{% empty %}<option>{{ day }}</option>{% endfor %}</select></form>
+<div class="card"><header><h2>Timeline</h2><span class="sp"></span><span class="pill n">{{ total }}</span></header>
+  <div class="tw"><table><thead><tr><th>Time</th><th>Session</th><th>Action</th><th>Target</th><th>Wait s</th><th>Result</th><th>Before</th><th>After</th><th>Reason</th></tr></thead><tbody>
+  {% for s in steps %}<tr><td class="muted">{{ s.local }}</td><td>{{ s.session_id }}</td><td>{{ s.action }}</td>
+    <td><span dir="auto">{% if s.target_url %}<a href="{{ s.target_url }}" target="_blank" rel="noopener">{{ s.target_user|default:"open" }} ↗</a>{% else %}{{ s.target_user }}{% endif %}</span></td>
+    <td class="muted">{{ s.wait_s|default_if_none:"" }}</td><td><span class="pill {{ s.pill }}">{{ s.outcome }}</span></td>
+    <td>{% if s.before %}<a href="{{ s.before }}" target="_blank"><img src="{{ s.before }}" loading="lazy" style="height:46px"></a>{% endif %}</td>
+    <td>{% if s.after %}<a href="{{ s.after }}" target="_blank"><img src="{{ s.after }}" loading="lazy" style="height:46px"></a>{% endif %}</td>
+    <td class="txt"><span dir="auto">{{ s.reason }}</span></td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No steps on this day.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="pager">{% if newer %}<a class="btn" href="?tab=timeline&day={{ day }}&page={{ newer }}">‹ Newer</a>{% endif %}{% if older %}<a class="btn" href="?tab=timeline&day={{ day }}&page={{ older }}">Older ›</a>{% endif %}</span></footer></div>
+
+{% elif tab == "why" %}
+<div class="card"><header><h2>Why: every Claude decision</h2><span class="sp"></span><span class="pill n">Claude spend today ${{ usd_today }}</span></header>
+  <div class="tw"><table><thead><tr><th>Time</th><th>Kind</th><th>About</th><th>Reason</th><th>Verdict</th><th>Drafts and checker</th><th>Tokens</th></tr></thead><tbody>
+  {% for d in decisions %}<tr><td class="muted">{{ d.local }}</td><td>{{ d.kind }}</td><td class="txt"><span dir="auto">{{ d.subject }}</span></td><td class="txt"><span dir="auto">{{ d.reason }}</span></td>
+    <td class="txt">{% if d.verdict_pretty %}<details><summary>verdict</summary><pre class="json">{{ d.verdict_pretty }}</pre></details>{% endif %}</td>
+    <td class="txt">{% for t in d.drafts_o %}<div dir="auto">• {{ t }}</div>{% endfor %}{% if d.checker_o %}<details><summary>checker</summary><pre class="json">{{ d.checker }}</pre></details>{% endif %}</td>
+    <td class="muted">{{ d.tokens_in }}/{{ d.tokens_out }} · ${{ d.usd|floatformat:4 }}</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">No decisions yet.</td></tr>{% endfor %}</tbody></table></div></div>
+
+{% elif tab == "replay" %}
+<div class="card"><header><h2>Replay: sessions</h2><span class="sp"></span><span class="muted">videos 7 days, trace only when a session had an error</span></header>
+  <div class="tw"><table><thead><tr><th>Start</th><th>#</th><th>Kind</th><th>Mode</th><th>Result</th><th>Steps</th><th>Egress</th><th>Video</th><th>Trace</th></tr></thead><tbody>
+  {% for s in sessions %}<tr><td class="muted">{{ s.local }}</td><td>{{ s.id }}</td><td>{{ s.kind }}</td><td>{{ s.mode }}</td><td><span class="pill {{ s.pill }}">{{ s.status }}</span></td><td>{{ s.steps }}</td>
+    <td class="muted">{{ s.ip }} {{ s.ip_org }}</td>
+    <td>{% if s.video_ok %}<a href="{{ s.video_url }}" target="_blank">play ↗</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% if s.trace_ok %}<a href="{{ s.trace_url }}">trace.zip</a>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No sessions yet.</td></tr>{% endfor %}</tbody></table></div></div>
+
+{% elif tab == "caps" %}
+<div class="grid">
+  <div class="card c6"><header><h2>Today's caps</h2><span class="sp"></span><span class="pill n">{% if tier %}week-tier {{ tier }}{% else %}no outbound{% endif %}</span></header><div class="body">
+    {% for c in caps %}<div style="margin:8px 0"><b>{{ c.label }}</b> <span class="muted">{{ c.used }} / {{ c.cap }}</span>
+      <div style="background:#eee;height:8px;border-radius:4px"><div style="width:{{ c.pct }}%;height:8px;border-radius:4px;background:#2a7"></div></div></div>{% endfor %}
+    <p class="muted">Outbound start: {{ outbound_start|default:"not set" }}. Replies to our comments and inbound DMs are unlimited.</p></div></div>
+  <div class="card c6"><header><h2>Stops</h2></header><div class="tw"><table><thead><tr><th>When</th><th>Reason</th><th>Until</th><th>Kind</th></tr></thead><tbody>
+    {% for s in stops %}<tr><td class="muted">{{ s.local }}</td><td class="txt"><span dir="auto">{{ s.reason }}</span></td><td>{{ s.until_l }}</td><td>{{ s.kind }}</td></tr>{% empty %}<tr><td colspan="4" class="empty">No stops.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><header><h2>Health checks</h2></header><div class="tw"><table><thead><tr><th>When</th><th>Check</th><th>OK</th><th>Detail</th></tr></thead><tbody>
+    {% for h in health %}<tr><td class="muted">{{ h.local }}</td><td>{{ h.kind }}</td><td><span class="pill {% if h.ok %}ok{% else %}bad{% endif %}">{% if h.ok %}ok{% else %}fail{% endif %}</span></td><td class="txt"><span dir="auto">{{ h.detail }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">Nothing yet.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+
+{% elif tab == "conv" %}
+{% for t in threads %}<div class="card"><header><h2 dir="auto">{{ t.who }}</h2><span class="sp"></span><span class="pill n">{{ t.channel }}</span>{% if t.flagged %}<span class="pill warn">{{ t.flagged }}</span>{% endif %}</header>
+  <div class="body">{% for m in t.msgs %}<div style="margin:6px 0;{% if m.direction == 'out' %}text-align:right{% endif %}"><span class="muted">{{ m.local }} · {{ m.direction }}</span><br><span dir="auto">{{ m.text }}</span>{% if m.post_url %} <a href="{{ m.post_url }}" target="_blank" rel="noopener">post ↗</a>{% endif %}</div>{% endfor %}</div></div>
+{% empty %}<div class="card"><div class="body empty">No conversations yet.</div></div>{% endfor %}
+
+{% elif tab == "results" %}
+<div class="grid">
+  <div class="card" style="grid-column:1/-1"><header><h2>City pages</h2><span class="sp"></span>{% for c in city_counts %}<span class="pill n">{{ c.city }} {{ c.followed|default:0 }}/{{ c.n }}</span> {% endfor %}</header><div class="tw"><table><thead><tr><th>City</th><th>Page</th><th>Followers</th><th>Last post</th><th>Status</th><th>Reason</th></tr></thead><tbody>
+    {% for p in city_pages %}<tr><td>{{ p.city }}</td><td><a href="https://www.instagram.com/{{ p.handle }}/" target="_blank" rel="noopener">@{{ p.handle }} ↗</a></td><td>{{ p.followers }}</td><td class="muted">{{ p.last_post|slice:":10" }}</td><td><span class="pill {% if p.status == 'followed_back' %}ok{% elif p.status == 'followed' %}ok{% elif p.status == 'rejected' %}bad{% else %}n{% endif %}">{{ p.status }}</span></td><td class="txt"><span dir="auto">{{ p.reason }}</span></td></tr>{% empty %}<tr><td colspan="6" class="empty">No city pages yet.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card c6"><header><h2>Follows</h2></header><div class="body"><p>Followed: <b>{{ follows.n|default:0 }}</b> · followed back: <b>{{ follows.back|default:0 }}</b> · unfollowed: <b>{{ follows.unf|default:0 }}</b></p></div></div>
+  <div class="card c6"><header><h2>Account metrics</h2></header><div class="tw"><table><thead><tr><th>Day</th><th>Profile visits</th><th>Link clicks</th><th>Followers</th></tr></thead><tbody>
+    {% for m in metrics %}<tr><td>{{ m.day }}</td><td>{{ m.profile_visits }}</td><td>{{ m.link_clicks }}</td><td>{{ m.followers }}</td></tr>{% empty %}<tr><td colspan="4" class="empty">Not collected yet.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card c6"><header><h2>Actions per day, 14 d</h2></header><div class="tw"><table><thead><tr><th>Day</th><th>Action</th><th>Count</th></tr></thead><tbody>
+    {% for r in by_day %}<tr><td>{{ r.day }}</td><td>{{ r.category }}</td><td>{{ r.n }}</td></tr>{% empty %}<tr><td colspan="3" class="empty">No actions yet.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card c6"><header><h2>Leads</h2></header><div class="tw"><table><thead><tr><th>When</th><th>Who</th><th>Kind</th><th>City</th><th>Text</th></tr></thead><tbody>
+    {% for l in leads %}<tr><td class="muted">{{ l.local }}</td><td><a href="{{ l.url }}" target="_blank" rel="noopener"><span dir="auto">{{ l.who }}</span> ↗</a></td><td>{{ l.kind }}</td><td>{{ l.city }}</td><td class="txt"><span dir="auto">{{ l.text }}</span></td></tr>{% empty %}<tr><td colspan="5" class="empty">No leads yet.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endif %}
+{% endblock %}
