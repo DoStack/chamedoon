@@ -19,7 +19,7 @@ from django.views.decorators.http import require_POST
 
 from activity.record import record
 
-ALLOWED_AGENTS = {"instagram", "host_health"}
+ALLOWED_AGENTS = {"instagram", "host_health", "ig_engage"}
 MAX_EVENTS = 200
 MAX_BODY = 256 * 1024
 MAX_METRICS = 4096

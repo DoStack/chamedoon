@@ -19,7 +19,7 @@ from pulse.views import TZ, Window, _local, staff_only
 PAGE = 50
 AGENTS = [
     ("dm", "Direct messages"), ("adlane", "Ad groups"), ("group_scout", "Group Scout"), ("source_scout", "Source Scout"),
-    ("home_posts", "Home posts"), ("crawl", "Crawl"), ("instagram", "Instagram"), ("host_health", "Host health"),
+    ("home_posts", "Home posts"), ("crawl", "Crawl"), ("instagram", "Instagram"), ("ig_engage", "IG engagement"), ("host_health", "Host health"),
 ]
 AGENT_LABEL = dict(AGENTS)
 OUTCOME_PILL = {

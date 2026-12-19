@@ -10,6 +10,7 @@ class Agent(models.TextChoices):
     CRAWL = "crawl", "Crawl"
     INSTAGRAM = "instagram", "Instagram"
     HOST_HEALTH = "host_health", "Host health"
+    IG_ENGAGE = "ig_engage", "Instagram engagement"
 
 
 class AgentEvent(models.Model):
