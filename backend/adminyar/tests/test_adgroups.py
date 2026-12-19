@@ -577,6 +577,15 @@ class SameDayRetryTests(TestCase):
         self.group.refresh_from_db()
         self.assertEqual(self.group.ad_status, "stopped")
 
+    def test_ban_reason_names_the_account_that_was_banned(self):
+        team("sara", "saeid")
+        row = self.row("single")
+        row.account = "sara"
+        row.save(update_fields=["account"])
+        results.report_forward(row, ok=False, error="banned", now=NOW)
+        self.group.refresh_from_db()
+        self.assertIn("sara banned in the group", self.group.ad_stop_reason)
+
     def test_fallback_account_on_hold_is_not_used(self):
         team("sara", "saeid")
         member(self.group, "sara", "saeid")
