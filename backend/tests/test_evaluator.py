@@ -220,3 +220,22 @@ class ConsoleAndReportTests(TestCase):
             out = run.run_week()
         self.assertEqual(out["cards"], len(AGENTS))
         self.assertEqual(Scorecard.objects.count(), len(AGENTS))
+
+
+class ActivityKpiTests(TestCase):
+    def test_instagram_and_host_health_read_agent_events(self):
+        from activity.models import AgentEvent
+
+        now = timezone.now()
+        s, e = now - timedelta(days=1), now + timedelta(days=1)
+        self.assertIn("na", kpis.instagram(s, e))
+        self.assertIn("na", kpis.host_health(s, e))
+        AgentEvent.objects.create(ts=now, agent="instagram", action="reel", outcome="published", ext_id="a")
+        AgentEvent.objects.create(ts=now, agent="instagram", action="plan", outcome="ok", ext_id="b")
+        AgentEvent.objects.create(ts=now, agent="host_health", action="alert", outcome="alert", metrics={"disk": 91}, ext_id="c")
+        AgentEvent.objects.create(ts=now, agent="host_health", action="recovered", outcome="recovered", metrics={"disk": 70}, ext_id="d")
+        ig = kpis.instagram(s, e)
+        self.assertEqual((ig["main"], ig["kpis"]["posts_published"], ig["kpis"]["plans"]), ("posts_published", 1, 1))
+        hh = kpis.host_health(s, e)
+        self.assertEqual((hh["kpis"]["alerts"], hh["kpis"]["max_disk_pct"]), (1, 91))
+        self.assertLess(hh["kpis"]["calm_pct"], 100)

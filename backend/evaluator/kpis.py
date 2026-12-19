@@ -1,11 +1,12 @@
 """Deterministic KPIs per agent for one window. These numbers decide; nothing the judge says changes them.
 
 Every function reads existing tables with bound parameters and returns {"kpis": {...}, "main": name, "n": sample size}.
-Agents whose data does not exist yet return {"na": reason}; the agent_activity view (feat/agent-history) fills them later.
+Agents whose data does not exist yet return {"na": reason}; Instagram and host health read activity_agentevent (the agent_activity view's table).
 """
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -212,12 +213,60 @@ def crawl(s: datetime, e: datetime) -> dict:
     }
 
 
+def _events(agent: str, s: datetime, e: datetime) -> list[tuple]:
+    rows = _rows(
+        "select action, outcome, metrics::text from activity_agentevent where agent = %s and ts >= %s and ts < %s",
+        [agent, s, e],
+    )
+    out = []
+    for action, outcome, raw in rows:
+        try:
+            metrics = json.loads(raw) if raw else {}
+        except ValueError:
+            metrics = {}
+        out.append((action, outcome, metrics if isinstance(metrics, dict) else {}))
+    return out
+
+
 def instagram(s: datetime, e: datetime) -> dict:
-    return {"na": "no Instagram data in the database yet (agent_activity view)"}
+    rows = _events("instagram", s, e)
+    if not rows:
+        return {"na": "no Instagram events in this week"}
+    published = sum(1 for _, outcome, _ in rows if outcome == "published")
+    failed = sum(1 for _, outcome, _ in rows if outcome in ("failed", "error"))
+    plans = sum(1 for action, _, _ in rows if action == "plan")
+    return {
+        "kpis": {"posts_published": published, "failed": failed, "plans": plans, "events": len(rows)},
+        "main": "posts_published",
+        "n": len(rows),
+        "stop": {},
+    }
 
 
 def host_health(s: datetime, e: datetime) -> dict:
-    return {"na": "host-health log is not stored yet (agent_activity view)"}
+    rows = _events("host_health", s, e)
+    if not rows:
+        return {"na": "no host-health events in this week"}
+    alerts = sum(1 for action, _, _ in rows if action == "alert")
+    recoveries = [m for action, _, m in rows if action == "recovered"]
+    disks = []
+    for _, _, m in rows:
+        if isinstance(m.get("disk"), (int, float)):
+            disks.append(m["disk"])
+    # An alert lasts about 10 minutes; a recovery event carries the minutes since the previous one, which is calm time.
+    week_minutes = 7 * 24 * 60
+    alert_minutes = alerts * 10
+    return {
+        "kpis": {
+            "alerts": alerts,
+            "recoveries": len(recoveries),
+            "max_disk_pct": max(disks) if disks else None,
+            "calm_pct": _pct(max(week_minutes - alert_minutes, 0), week_minutes),
+        },
+        "main": "calm_pct",
+        "n": len(rows),
+        "stop": {},
+    }
 
 
 COLLECTORS = {
