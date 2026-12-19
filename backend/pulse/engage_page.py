@@ -203,6 +203,10 @@ def _tab_conv(request, con, ctx, mode):
 def _tab_results(request, con, ctx, mode):
     ctx["leads"] = [dict(r, local=_local(r["ts"])) for r in _q(con, "select * from leads order by id desc limit 100")]
     ctx["metrics"] = _q(con, "select * from metrics order by day desc limit 30")
+    ctx["city_pages"] = _q(con, "select handle, city, followers, last_post, status, reason, source from city_pages "
+                                "order by case status when 'followed_back' then 0 when 'followed' then 1 when 'accepted' then 2 when 'found' then 3 else 4 end, city, handle limit 200")
+    ctx["city_counts"] = _q(con, "select city, count(*) n, sum(status in ('followed','followed_back')) followed, sum(status='followed_back') back from city_pages "
+                                 "where status!='rejected' group by city order by city")
     f = _q(con, "select count(*) n, sum(followed_back) back, sum(case when unfollowed_at is not null then 1 else 0 end) unf from follows")
     ctx["follows"] = (f or [{}])[0]
     ctx["by_day"] = _q(con, "select substr(ts,1,10) day, category, count(*) n from steps where outcome='ok' and category<>'' and ts>=? group by 1,2 order by 1 desc",

@@ -26,6 +26,7 @@ create table decisions(id integer primary key, session_id, step_id, ts, kind, su
 create table conversations(id integer primary key, ts, channel, thread, who, direction, text, post_url, flagged, session_id);
 create table leads(id integer primary key, ts, who, url, text, kind, city, status);
 create table follows(user primary key, followed_at, followed_back, checked_at, unfollowed_at);
+create table city_pages(handle primary key, city, followers, last_post, status, verdict, reason, source, found_at, judged_at, followed_at, followed_back, visited_at);
 create table stops(id integer primary key, ts, reason, until, kind);
 create table health(id integer primary key, ts, kind, ok, detail);
 create table plan(day primary key, times, done);
@@ -57,6 +58,8 @@ class EngagePageTests(TestCase):
         con.execute("insert into decisions values(1,1,1,?,'judge',?,?,?,?,?,100,20,0.0006)", (now, EVIL, EVIL, json.dumps({"like": True}), json.dumps([EVIL]), json.dumps({"ok": True})))
         con.execute("insert into conversations values(1,?,'comment','t1',?, 'in', ?, 'https://www.instagram.com/p/x/', 'complaint', 1)", (now, EVIL, EVIL))
         con.execute("insert into leads values(1,?,?, 'https://www.instagram.com/u/', ?, 'housing','Toronto','new')", (now, EVIL, EVIL))
+        con.execute("insert into city_pages values(?, 'Toronto','12K',?, 'followed', 'accept', ?, 'research', ?, ?, ?, 0, ?)", (EVIL, now, EVIL, now, now, now, now))
+        con.execute("insert into city_pages values('okpage','Montreal','3K',?, 'accepted', 'accept', 'community page', 'search', ?, ?, NULL, 0, NULL)", (now, now, now))
         con.execute("insert into stops values(1,?,?, ?, 'first')", (now, EVIL, now))
         con.execute("insert into health values(1,?, 'egress',1,?)", (now, EVIL))
         con.commit()
@@ -82,6 +85,12 @@ class EngagePageTests(TestCase):
         (Path(self.tmp.name) / "engage.db").unlink()
         self.assertEqual(self.page("timeline").status_code, 200)
 
+    def test_results_lists_city_pages_escaped(self):
+        body = self.page("results").content.decode()
+        self.assertIn("City pages", body)
+        self.assertIn("okpage", body)
+        self.assertNotIn(EVIL, body)
+
     def test_caps_use_week_one_numbers_on_day_one(self):
         body = self.page("caps").content.decode()
         self.assertIn("0 / 15", body)
@@ -99,7 +108,7 @@ class EngagePageTests(TestCase):
         with override_settings(TEMPLATES=_templates()):
             ok = engage_page.media(get(self.boss, "/m/?p=shots/a.jpg"))
             self.assertEqual(ok.status_code, 200)
-            ok.close()
+            ok.file_to_stream.close()  # response.close() would fire request_finished and close the test DB connection
             for bad in ("secret.txt", "shots/../secret.txt", "../x", "/etc/passwd", "engage.db"):
                 with self.assertRaises(Http404, msg=bad):
                     engage_page.media(get(self.boss, f"/m/?p={bad}"))
