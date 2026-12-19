@@ -260,10 +260,11 @@ class WinnerTests(TestCase):
         self.group = ad_group("grp_w", self.ch)
         lane_on()
         self.start = NOW - timedelta(days=10)
+        self.seq = iter(range(10_000))  # unique message ids (was hash(kind), which collides on some PYTHONHASHSEEDs)
 
     def log(self, kind, day, gain, alive=True, n=0):
         at = self.start + timedelta(days=day, minutes=n)
-        return ForwardLog.objects.create(group=self.group, group_message_id=1000 + day * 10 + n + hash(kind) % 7, source="ad", account="monis", channel=self.ch, channel_message_id=1,
+        return ForwardLog.objects.create(group=self.group, group_message_id=1000 + next(self.seq), source="ad", account="monis", channel=self.ch, channel_message_id=1,
                                          kind=kind, posted_at=at, views_start=100, views_24h=100 + gain if alive else None, alive=alive)
 
     def fill(self, per_kind: dict):
