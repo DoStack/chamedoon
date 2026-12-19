@@ -23,6 +23,7 @@ from home.telegram import HomeHistoryReader
 from market.poster import poster_values
 from market.telegram_history import history_configured
 from telemetry import capture
+from activity import crawl as crawl_log
 
 logger = logging.getLogger(__name__)
 
@@ -87,9 +88,11 @@ def ingest_sources(
                 continue
             outcome = ingest_source(reader, source, days=days, stop_at=_source_stop(stop_at, left=len(ordered) - len(result)))
             result[source.username] = outcome
+            crawl_log.source_run("housing", source.username, outcome)
             created_total += outcome.get("created", 0)
     except Exception as exc:  # noqa: BLE001 - report, never crash the cron
         logger.exception("home_ingest_failed error=%s", str(exc)[:200])
+        crawl_log.run_failed("housing", str(exc)[:300])
         _remember_peers(reader)
         _ingest_cycle(False, result, created_total)
         return {"ok": False, "error": str(exc)[:300], "sources": result, "created": created_total}

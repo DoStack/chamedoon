@@ -8,7 +8,7 @@ writes the same audit rows as the old admin pages.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -29,7 +29,7 @@ from pulse.views import TZ, Window, _local, _proxy_user, _render, staff_only
 
 CONSOLE = "/admin/pulse/console/"
 ACT_PATH = "/admin/outreach-console/act/"
-PAGES = {"console", "console_agents", "console_agent", "console_messages", "console_groups", "console_posts"}
+PAGES = {"console", "console_agents", "console_agent", "console_messages", "console_groups", "console_posts", "console_activity", "console_forwards"}
 LIMIT = 100
 
 SAID = {"ok": "Done", "noop": "Nothing changed", "err": "Refused"}
@@ -266,14 +266,15 @@ def agent_detail(request, name: str):
         raise Http404("No such account")
     a = found[0]
     now = timezone.now()
-    days = [(_today_start() - timedelta(days=n)).date() for n in range(13, -1, -1)]
-    since = _today_start() - timedelta(days=13)
+    w = Window(request, "14")
+    days = [date.fromisoformat(d) for d in w.day_list(14)]
+    since = datetime.combine(days[0], datetime.min.time(), tzinfo=TZ)
     per_day = {"sent": {}, "replied": {}}
     for column, key in (("sent_at", "sent"), ("replied_at", "replied")):
         for r in rows(
             f"select ({column} at time zone 'America/Toronto')::date d, count(*) n from outreach_outreachmessage "
-            f"where account_id = %s and {column} >= %s group by 1",
-            [a["id"], since],
+            f"where account_id = %s and {column} >= %s and {column} < %s group by 1",
+            [a["id"], since, w.end],
         ):
             per_day[key][r["d"]] = r["n"]
     charts = {
@@ -287,8 +288,9 @@ def agent_detail(request, name: str):
         }
     }
     events = rows(
-        "select e.created_at, e.code, e.actor, e.detail from outreach_outreachaccountevent e where e.account_id = %s order by e.created_at desc, e.id desc limit 60",
-        [a["id"]],
+        "select e.created_at, e.code, e.actor, e.detail from outreach_outreachaccountevent e where e.account_id = %s and e.created_at >= %s and e.created_at < %s "
+        "order by e.created_at desc, e.id desc limit 200",
+        [a["id"], w.start, w.end],
     )
     for e in events:
         e["local"] = _local(e["created_at"])
@@ -296,9 +298,10 @@ def agent_detail(request, name: str):
         """
         select m.id, m.kind, m.recipient_username username, m.status, m.error_code, m.text, coalesce(m.sent_at, m.updated_at) at, m.replied_at,
                (select c.id from outreach_outreachconversation c where c.telegram_user_id = m.recipient_telegram_id limit 1) chat_id
-        from outreach_outreachmessage m where m.account_id = %s order by coalesce(m.sent_at, m.updated_at) desc, m.id desc limit 30
+        from outreach_outreachmessage m where m.account_id = %s and coalesce(m.sent_at, m.updated_at) >= %s and coalesce(m.sent_at, m.updated_at) < %s
+        order by coalesce(m.sent_at, m.updated_at) desc, m.id desc limit 100
         """,
-        [a["id"]],
+        [a["id"], w.start, w.end],
     )
     for m in messages:
         m["local"], m["text"], m["replied"] = _local(m["at"]), _clip(m["text"], 120), _local(m["replied_at"]) if m["replied_at"] else ""
@@ -316,7 +319,11 @@ def agent_detail(request, name: str):
     toggles = [("enabled", "Account on", a["enabled"]), ("job_first_messages", "First messages", a["jf"]), ("job_replies", "Replies", a["jr"]), ("job_groups", "Groups", a["jg"]), ("flood_hold_next_morning", "Hold next morning after a flood", a["hold"])]
     caps = [("daily_limit", "Daily limit", a["daily_limit"]), ("hourly_limit", "Hourly limit", a["hourly_limit"]), ("min_gap_minutes", "Minutes between messages", a["min_gap_minutes"]), ("first_daily_cap", "First messages a day", a["first_daily_cap"]), ("fresh_hours", "Fresh hours", a["fresh_hours"])]
     paused = bool(a["paused_until"] and a["paused_until"] > now) or bool(a["pause_reason"])
-    return _console(request, "console_agent.html", "console_agent", a["label"], charts, a=a, events=events, messages=messages, chats=chats, toggles=toggles, caps=caps, paused=paused, job_fields=JOB_FIELDS)
+    from pulse import activity_pages  # imports this module
+
+    history = activity_pages.agent_history(a["name"], w)
+    return _console(request, "console_agent.html", "console_agent", a["label"], charts, a=a, events=events, messages=messages, chats=chats, toggles=toggles, caps=caps,
+                    paused=paused, job_fields=JOB_FIELDS, history=history, range_default="14")
 
 
 # ---------------------------------------------------------------- messages

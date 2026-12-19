@@ -35,7 +35,7 @@ RULE = "rule:group-agent"
 REREAD = "reread_after_delete"  # text of the READ action that follows a deletion
 
 
-def move(group: OutreachGroup, to_state: str, reason: str, *, seen: str = "", actor: str = RULE, now: datetime | None = None) -> None:
+def move(group: OutreachGroup, to_state: str, reason: str, *, seen: str = "", actor: str = RULE, now: datetime | None = None, judge: dict | None = None) -> None:
     """Change a group's state and write why. Nothing else may change `state`."""
     now = now or limits.now()
     before = group.state
@@ -43,7 +43,7 @@ def move(group: OutreachGroup, to_state: str, reason: str, *, seen: str = "", ac
     group.reason = reason[:300]
     group.state_at = now
     group.save(update_fields=["state", "reason", "state_at"])
-    OutreachGroupEvent.objects.create(group=group, from_state=before, to_state=to_state, reason=reason[:300], seen=seen[:2000], actor=actor[:64])
+    OutreachGroupEvent.objects.create(group=group, from_state=before, to_state=to_state, reason=reason[:300], seen=seen[:2000], actor=actor[:64], judge=judge)
 
 
 def note(group: OutreachGroup, reason: str, *, seen: str = "", actor: str = RULE) -> None:
@@ -61,11 +61,11 @@ def health(key: str, detail: str) -> None:
     OutreachHealthEvent.objects.create(key=key[:64], detail=detail[:1000])
 
 
-def drop(group: OutreachGroup, reason: str, *, seen: str = "", actor: str = RULE, now: datetime | None = None) -> None:
+def drop(group: OutreachGroup, reason: str, *, seen: str = "", actor: str = RULE, now: datetime | None = None, judge: dict | None = None) -> None:
     """Out for good: cancel what is waiting for this group. The account is kept so no other account takes it."""
     OutreachGroupAction.objects.filter(group=group, status__in=(GroupActionStatus.PENDING, GroupActionStatus.CLAIMED)).update(status=GroupActionStatus.CANCELLED)
     if group.state != GroupState.DROPPED:
-        move(group, GroupState.DROPPED, reason, seen=seen, actor=actor, now=now)
+        move(group, GroupState.DROPPED, reason, seen=seen, actor=actor, now=now, judge=judge)
 
 
 def post_done(group: OutreachGroup, action: OutreachGroupAction, message_id: int | None, now: datetime | None = None) -> None:

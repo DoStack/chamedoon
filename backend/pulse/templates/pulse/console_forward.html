@@ -1,0 +1,28 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block crumb %}<a class="crumb" href="/admin/pulse/console/forwards/">Forwards</a> / {{ title }}{% endblock %}
+{% block range %}{% endblock %}
+{% block content %}
+<div class="grid">
+<div class="card c7"><header><h2>Post</h2><span class="sp"></span>{% if f.open %}<a class="btn" href="{{ f.open }}" target="_blank" rel="noopener">Open in group ↗</a>{% endif %}{% if f.post_link %}<a class="btn" href="{{ f.post_link }}" target="_blank" rel="noopener">Open channel post ↗</a>{% endif %}</header>
+  <div class="body">{% if f.photo %}<img src="{{ f.photo }}" alt="" style="max-width:100%;max-height:260px;border-radius:8px;display:block;margin-bottom:10px">{% endif %}
+    {% if f.text %}<div class="post">{{ f.text }}</div>{% else %}<span class="muted">@{{ f.channel }} · {{ f.kind }}</span>{% endif %}</div></div>
+<div class="card c5"><header><h2>Forward</h2></header><div class="body"><dl class="kv2">
+  <dt>Agent</dt><dd>{{ f.account }}</dd><dt>Time</dt><dd>{{ f.local }}</dd><dt>Channel</dt><dd>@{{ f.channel }} · {{ f.kind }}</dd>
+  <dt>Group</dt><dd>{{ f.group_title|default:f.group_label }}{% if f.private %} <span class="pill warn">private</span>{% endif %}</dd>
+  <dt>Message</dt><dd>{{ f.group_message_id|default:"—" }}</dd>
+  <dt>In group</dt><dd><span class="pill {{ f.stay_pill }}">{{ f.stay }}</span> <span class="muted">1 h {{ f.stay_1h|yesno:"✓,✗,…" }} · 24 h {{ f.stay_24h|yesno:"✓,✗,…" }} · 72 h {{ f.stay_72h|yesno:"✓,✗,…" }}</span></dd>
+  {% if f.gone_at %}<dt>Gone</dt><dd>{{ f.gone_at }}</dd>{% endif %}
+  {% if f.reactions is not None or f.replies is not None %}<dt>Reactions · replies</dt><dd>{{ f.reactions|default_if_none:"—" }} · {{ f.replies|default_if_none:"—" }}</dd>{% endif %}
+  {% if f.error %}<dt>Error</dt><dd>{{ f.error }}</dd>{% endif %}
+</dl></div></div>
+<div class="card c6"><header><h2>Post views</h2>{% if now_at %}<span class="sp"></span><span class="muted">now = {{ now_at }}</span>{% endif %}</header><div class="body">
+  {% for label, v, pct, is_now in steps %}<div class="hr"><span class="n">{{ label }}</span><span class="rate"><i><b style="width:{{ pct }}%{% if is_now %};background:var(--accent){% endif %}"></b></i></span><span class="t">{{ v|default_if_none:"…"|intcomma }}</span></div>{% endfor %}
+</div></div>
+<div class="card c6"><header><h2>Tries</h2></header><div class="tw"><table><tbody>
+  {% for t in f.tries %}<tr><td class="muted">{{ t.local }}</td><td>{{ t.account }}</td><td>{{ t.kind }}</td><td class="txt">{{ t.error|default:"sent" }}</td></tr>
+  {% empty %}<tr><td class="empty">One try.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card"><header><h2>Same post, same day</h2></header><div class="tw"><table><tbody>
+  {% for s in same %}<tr class="click" onclick="location.href='/admin/pulse/console/forwards/{{ s.id }}/'"><td class="muted">{{ s.local }}</td><td>{{ s.label }}</td><td>{{ s.account }}</td></tr>
+  {% empty %}<tr><td class="empty">None.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

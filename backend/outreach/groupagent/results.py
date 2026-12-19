@@ -179,8 +179,9 @@ def read_done(action: OutreachGroupAction, group: OutreachGroup, ok: bool, data:
     group.verdict = f"{result['topic']} / iranian {result['iranian']} / {result['can_post']}: {result['reason']}"[:1000]
     group.save(update_fields=["verdict"])
     why = judge.gate(result)
+    kept = judge.record_of(result, why)
     if why:
-        decide.drop(group, why, seen=group.verdict, now=now)
+        decide.drop(group, why, seen=group.verdict, now=now, judge=kept)
         judge.schedule_recheck(group, dropped=True, now=now)
         return "dropped"
     judge.schedule_recheck(group, dropped=False, now=now)
@@ -188,9 +189,9 @@ def read_done(action: OutreachGroupAction, group: OutreachGroup, ok: bool, data:
         group.account = action.account
         group.joined_at = _when(data.get("joined_at"), now)
         group.save(update_fields=["account", "joined_at"])
-        decide.move(group, GroupState.JOINED, f"{action.account.name} is already a member; score {group.score}", seen=group.verdict, now=now)
+        decide.move(group, GroupState.JOINED, f"{action.account.name} is already a member; score {group.score}", seen=group.verdict, now=now, judge=kept)
         return "joined"
-    decide.move(group, GroupState.CHECKING, f"judged: iranian {result['iranian']}, score {group.score}, {result['can_post']}, {result['topic']}", seen=group.verdict, now=now)
+    decide.move(group, GroupState.CHECKING, f"judged: iranian {result['iranian']}, score {group.score}, {result['can_post']}, {result['topic']}", seen=group.verdict, now=now, judge=kept)
     return "checking"
 
 

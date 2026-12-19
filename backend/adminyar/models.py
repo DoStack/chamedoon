@@ -202,6 +202,9 @@ class ForwardLog(models.Model):
     # Ad lane (source "ad"): the kind of post, whether it stayed 1 h after, and what the group did with it.
     kind = models.CharField(max_length=8, blank=True, db_index=True, help_text="Post kind (single, three, demand, weekly, country) for ad-lane forwards.")
     stay_1h = models.BooleanField(null=True, blank=True, help_text="Still in the group 1 h after the forward; None: not checked.")
+    stay_24h = models.BooleanField(null=True, blank=True, help_text="Still in the group 24 h after the forward; None: not checked.")
+    stay_72h = models.BooleanField(null=True, blank=True, help_text="Still in the group 72 h after the forward; None: not checked.")
+    gone_at = models.DateTimeField(null=True, blank=True, help_text="First check that found the forwarded copy gone.")
     reactions = models.PositiveIntegerField(null=True, blank=True, help_text="Reactions on the forwarded copy, when readable.")
     replies = models.PositiveIntegerField(null=True, blank=True, help_text="Replies under the forwarded copy, when readable.")
 

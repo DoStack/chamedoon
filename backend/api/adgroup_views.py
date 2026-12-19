@@ -112,7 +112,7 @@ def adgroup_check_result(request: Request, pk: int) -> Response:
 
     data = _payload(request)
     log = ForwardLog.objects.select_related("group").filter(pk=pk, source="ad").first()
-    if log is None or data.get("when") not in ("1h", "24h"):
+    if log is None or data.get("when") not in ("1h", "24h", "72h"):
         return Response({"ok": False}, status=404)
     if data.get("error"):
         results.report_check_error(log, str(data["error"]))
@@ -143,7 +143,7 @@ def yield_result(request: Request, pk: int) -> Response:
     data = _payload(request)
     row = AdForward.objects.filter(pk=pk, status="sent").first()
     stage = str(data.get("stage") or "")
-    if row is None or stage not in yieldviews.STAGES:
+    if row is None or (stage not in yieldviews.STAGES and stage != yieldviews.NOW):
         return Response({"ok": False}, status=404)
     yieldviews.record(row, stage, views=_int(data.get("views")), forwards=_int(data.get("forwards")), error=str(data.get("error") or ""))
     return Response({"ok": True})

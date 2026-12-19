@@ -16,6 +16,7 @@ from market.models import MarketIngestState, MarketPost
 from market.poster import poster_values
 from market.parse import parse_preview_html, preview_is_members_only
 from market.telegram_history import HistoryReader, history_configured, market_invite_sources
+from activity import crawl as crawl_log
 
 logger = logging.getLogger(__name__)
 
@@ -470,6 +471,7 @@ def ingest_all_market_channels(
             )
             if result.get("deferred"):
                 truncated = True
+            crawl_log.source_run("courier", username, result)
             channels.append(result)
             created += int(result.get("created") or 0)
             updated += int(result.get("updated") or 0)

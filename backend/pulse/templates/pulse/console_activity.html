@@ -1,0 +1,25 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="kpis">{% for label, n, link, on in tiles %}<a class="kpi{% if on %} on{% endif %}" href="{{ link }}"><span class="l">{{ label }}</span><span class="v">{{ n|intcomma }}</span></a>{% endfor %}</div>
+<form method="get" class="filters">
+  {% for k, v in keep.items %}{% if k == "r" or k == "from" or k == "to" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <select name="agent" aria-label="Agent" onchange="this.form.submit()"><option value="">All agents</option>{% for key, label in agents %}<option value="{{ key }}"{% if key == agent %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="actor" aria-label="Account" onchange="this.form.submit()"><option value="">All accounts</option>{% for a in actors %}<option{% if a == actor %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+  <select name="outcome" aria-label="Result" onchange="this.form.submit()"><option value="">All results</option>{% for key, label in outcomes %}<option value="{{ key }}"{% if key == outcome %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <input type="search" name="q" value="{{ q }}" placeholder="Search target or reason" aria-label="Search">
+</form>
+<div class="card"><header><h2>Activity</h2><span class="sp"></span><span class="pill n">{{ total|intcomma }}</span></header>
+  <div class="tw"><table><thead><tr><th>Time</th><th>Agent</th><th>Account</th><th>Action</th><th>Target</th><th>Result</th><th>Numbers</th><th>Reason</th><th>Open</th></tr></thead><tbody>
+  {% for r in rows %}<tr>
+    <td class="muted">{{ r.local }}</td><td>{{ r.agent_label }}</td><td>{{ r.actor }}</td>
+    <td>{% if r.fw %}<a href="/admin/pulse/console/forwards/{{ r.fw }}/">{{ r.action }}</a>{% else %}{{ r.action }}{% endif %}</td>
+    <td><span dir="auto">{{ r.target_label }}</span></td>
+    <td><span class="pill {{ r.pill }}">{{ r.outcome }}</span></td>
+    <td class="txt">{% if r.detail %}<details><summary>{{ r.numbers|default:"…" }}</summary><pre class="json">{{ r.detail }}</pre></details>{% endif %}</td>
+    <td class="txt"><span dir="auto">{{ r.reason }}</span></td>
+    <td>{% if r.link %}<a class="tg" href="{{ r.link }}" target="_blank" rel="noopener">Open ↗</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">Nothing in this range.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="muted">{% if total %}{{ first }}–{{ last }} of {{ total|intcomma }}{% endif %}</span><span class="pager">{% if newer %}<a class="btn" href="{{ newer }}">‹ Newer</a>{% endif %}{% if older %}<a class="btn" href="{{ older }}">Older ›</a>{% endif %}</span></footer>
+</div>
+{% endblock %}

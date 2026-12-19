@@ -1,0 +1,26 @@
+{% extends "pulse/base.html" %}{% load humanize console %}
+{% block content %}
+{% include "pulse/_console_banner.html" %}
+<div class="kpis">{% for label, v in tiles %}<span class="kpi"><span class="l">{{ label }}</span><span class="v">{{ v }}</span></span>{% endfor %}</div>
+<form method="get" class="filters">
+  {% for k, v in keep.items %}{% if k == "r" or k == "from" or k == "to" or k == "show" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <select name="account" aria-label="Agent" onchange="this.form.submit()"><option value="">All agents</option>{% for a in accounts %}<option{% if a == acct %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+  <select name="group" aria-label="Group" onchange="this.form.submit()"><option value="">All groups</option>{% for g in groups %}<option value="{{ g.id }}"{% if g.id == grp %} selected{% endif %}>{{ g.label }}</option>{% endfor %}</select>
+  <select name="channel" aria-label="Channel" onchange="this.form.submit()"><option value="">All channels</option>{% for c in channels %}<option value="{{ c }}"{% if c == chan %} selected{% endif %}>@{{ c }}</option>{% endfor %}</select>
+  <input type="search" name="q" value="{{ q }}" placeholder="Search group" aria-label="Search">
+</form>
+<div class="chipbar">{% for label, n, link, on in chips %}<a class="chip{% if on %} on{% endif %}" href="{{ link }}" style="text-decoration:none">{{ label }} <b>{{ n|intcomma }}</b></a>{% endfor %}</div>
+<div class="card"><header><h2>Forwards</h2><span class="sp"></span><span class="pill n">{{ total|intcomma }}</span></header>
+  <div class="tw"><table><thead><tr><th>Time</th><th>Agent</th><th>Post</th><th>Group</th><th>Open</th><th class="r">Views before → now</th><th class="r">+1 h / +24 h / +72 h</th><th>In group</th></tr></thead><tbody>
+  {% for f in rows %}<tr class="click" onclick="if(!event.target.closest('a'))location.href='/admin/pulse/console/forwards/{{ f.id }}/'">
+    <td class="muted"><a class="rowlink" href="/admin/pulse/console/forwards/{{ f.id }}/">{{ f.local }}</a></td><td>{{ f.account }}</td>
+    <td class="txt"><span dir="auto">{% if f.first_line %}{{ f.first_line }}{% else %}@{{ f.channel }} · {{ f.kind }}{% endif %}</span></td>
+    <td>{{ f.group_label }}{% if f.private %} <span class="pill warn">private</span>{% endif %}</td>
+    <td>{% if f.open %}<a class="tg" href="{{ f.open }}" target="_blank" rel="noopener">Open ↗</a>{% endif %}</td>
+    <td class="r">{% if f.before is None %}—{% else %}{{ f.before|intcomma }} → {{ f.now|default_if_none:"…"|intcomma }}{% if f.gain is not None %} <span class="up">+{{ f.gain|intcomma }}</span>{% endif %}{% endif %}</td>
+    <td class="r">{% if f.before is None %}—{% else %}+{{ f.g.1h|default_if_none:"…" }} / +{{ f.g.24h|default_if_none:"…" }} / +{{ f.g.72h|default_if_none:"…" }}{% endif %}</td>
+    <td><span class="pill {{ f.stay_pill }}">{{ f.stay }}</span></td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">No forwards in this range.</td></tr>{% endfor %}</tbody></table></div>
+  <footer><span class="muted">{% if total %}{{ first }}–{{ last }} of {{ total|intcomma }}{% endif %}</span><span class="pager">{% if newer %}<a class="btn" href="{{ newer }}">‹ Newer</a>{% endif %}{% if older %}<a class="btn" href="{{ older }}">Older ›</a>{% endif %}</span></footer>
+</div>
+{% endblock %}
