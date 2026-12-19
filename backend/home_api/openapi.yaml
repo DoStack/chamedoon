@@ -8607,6 +8607,11 @@ components:
           type: string
           description: 'Where the app goes, with the link''s filters: for `city` when
             the city is known, and for `page`. Blank otherwise.'
+        map:
+          type: boolean
+          default: false
+          description: 'For `listing`: open its map (the bot''s «روی نقشه»). The app
+            opens the detail instead when the listing has no pin.'
       required:
       - city
       - city_known
@@ -8957,6 +8962,27 @@ components:
       description: |-
         * `offer` - Offer
         * `wanted` - Wanted
+    ListingPin:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        precision:
+          allOf:
+          - $ref: '#/components/schemas/PrecisionEnum'
+          description: |-
+            house: street and number. postcode: a full Canadian postcode.
+
+            * `house` - house
+            * `postcode` - postcode
+      required:
+      - lat
+      - lng
+      - precision
     ListingStateEnum:
       enum:
       - active
@@ -10085,6 +10111,14 @@ components:
       - listing_id
       - photos_stored
       - post_outcome
+    PrecisionEnum:
+      enum:
+      - house
+      - postcode
+      type: string
+      description: |-
+        * `house` - house
+        * `postcode` - postcode
     Prefs:
       type: object
       properties:
@@ -10630,6 +10664,12 @@ components:
           type: boolean
           description: Offer the availability question. me/listings/{id}/ answers
             for the owner too.
+        pin:
+          allOf:
+          - $ref: '#/components/schemas/ListingPin'
+          nullable: true
+          description: 'The exact spot, only when the post gives a street number or
+            a full postcode. Null: show no map button and say nothing.'
         poster_count:
           type: integer
           nullable: true
@@ -10699,6 +10739,7 @@ components:
       - occupants_wanted
       - photo_count
       - photos
+      - pin
       - poster_count
       - price_amount
       - price_basis

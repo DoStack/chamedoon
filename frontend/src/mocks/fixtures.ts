@@ -195,6 +195,7 @@ export function listing(from: Card, patch: Partial<Listing> = {}): Listing {
     summary_en: '',
     full_text: 'اتاق مبله 🔥 نزدیک مترو Finch\nبرای دانشجو یا شاغل، تمیز و ساکت\n\nشامل اینترنت و برق\nورود از ۱ دسامبر\nتماس: (در بخش تماس)',
     last_confirmed_at: null,
+    pin: null,
     photos: Array.from({ length: from.photo_count }, (_, i) => ({ url: PIXEL(20 + i * 30), thumb: PIXEL(20 + i * 30) })),
     has_telegram: true,
     has_phone: true,
@@ -256,6 +257,7 @@ export const DEEPLINK_LANDING: DeepLink = {
   src: '',
   legacy_path: '',
   path: '',
+  map: false,
 }
 
 // The owner's counts on their listing (detail and «آگهی‌های من»).

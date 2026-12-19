@@ -22,6 +22,7 @@ from django.utils import timezone
 from home import conf
 from home.areas import backfill_listing_areas
 from home.pricing import refresh_price_checks
+from home.geo import locate_pending
 from home.snapshots import write_snapshots
 from home.alerts import notify_pending
 from home.freshness import run_freshness
@@ -329,4 +330,11 @@ def _run_steps(out, step, whole, budget, started, stop_at, days, review_limit, m
         except Exception as exc:  # noqa: BLE001 - a job step must not end the run
             logger.exception("price_check_failed")
             out["prices"] = {"ok": False, "error": str(exc)[:200]}
+        if "geo" not in off:
+            try:
+                # Exact pins (home.geo): a few offers a run, only those whose post gives a street number or full postcode.
+                out["geo"] = locate_pending(stop_at=stop_at)
+            except Exception as exc:  # noqa: BLE001 - a job step must not end the run
+                logger.exception("geo_failed")
+                out["geo"] = {"ok": False, "error": str(exc)[:200]}
     return out

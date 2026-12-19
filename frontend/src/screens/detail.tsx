@@ -1,4 +1,4 @@
-import { Banknote, CalendarDays, CalendarRange, CircleOff, CircleAlert, Clock, FileCheck, House, ImageOff, MapPin, Pencil, Receipt, RefreshCw, Ruler, SearchX, Sofa, User, BedDouble, X } from 'lucide-react'
+import { Banknote, CalendarDays, Map as MapIcon, CalendarRange, CircleOff, CircleAlert, Clock, FileCheck, House, ImageOff, MapPin, Pencil, Receipt, RefreshCw, Ruler, SearchX, Sofa, User, BedDouble, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { Card as CardData, DeepLink, Listing, OwnerStats } from '@/api/types'
@@ -535,8 +535,19 @@ function ActiveView({ listing, flow, isOwner, stats, inReview, onBack }: { listi
         <h1 className="m-0 truncate text-lg leading-7 font-extrabold" data-testid="detail-title">
           {roomsLabel(listing)} · {modeLabel(listing) || 'بلندمدت'}
         </h1>
-        <div data-testid="detail-place">
-          <Place text={placeLine(listing)} />
+        <div className="flex items-center justify-between gap-2" data-testid="detail-place">
+          <div className="min-w-0">
+            <Place text={placeLine(listing)} />
+          </div>
+          {/* Only with an exact spot (home/geo.py). No pin: no button and no word about it. */}
+          {listing.pin && !inReview ? (
+            <Button asChild variant="outline" size="sm" className="flex-none">
+              <Link to={`/listing/${listing.id}/map`} onClick={() => track('listing_map_tap', { listing_id: listing.id })} data-testid="detail-map">
+                <MapIcon />
+                نقشه
+              </Link>
+            </Button>
+          ) : null}
         </div>
         {inReview ? (
           <span className="flex items-center gap-1 text-[13px] text-muted-foreground">

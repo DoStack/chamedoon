@@ -11,6 +11,7 @@ Parts are joined by `_`, so no part may contain one; everything is lower case:
 - `<city>`  ASCII slug of the metro, letters and digits only: toronto, montreal, vancouver,
             berlin, hamburg, cologne. Suburbs are posted under their metro.
 - `l<id>`   open listing <id>.
+- `map`     with `l<id>`: open that listing's map (exact pin). The bot's «روی نقشه».
 - `t-<type>` property type with `_` written as `-`, e.g. `t-room`, `t-apartment`. Old links with a rental mode (`t-lease-transfer`) open that rental mode filter.
 - `p<min>-<max>` rent band in the listing's currency, whole numbers.
 - `src-<tag>` the channel the click came from: `ch` plus the first three letters of the
@@ -53,6 +54,7 @@ class HomeStart:
     min_price: int | None = None
     max_price: int | None = None
     source: str = ""
+    map: bool = False
 
 
 def slug(name: str) -> str:
@@ -74,6 +76,7 @@ def build(
     type: str = "",
     band: tuple[int, int] | None = None,
     source: str = "",
+    map: bool = False,
 ) -> str:
     """A start parameter in the grammar above. The source, then the band, are dropped if it would be too long."""
     parts = ["home", country.lower()]
@@ -82,6 +85,8 @@ def build(
         parts.append(city_slug)
     if listing:
         parts.append(f"l{int(listing)}")
+        if map:
+            parts.append("map")
     if type:
         parts.append("t-" + type.replace("_", "-"))
     optional = []
@@ -101,7 +106,9 @@ def parse(value: str | None) -> HomeStart | None:
         return None
     start = HomeStart(country=tokens[1].upper())
     for index, token in enumerate(tokens[2:]):
-        if match := _LISTING.match(token):
+        if token == "map":
+            start.map = True
+        elif match := _LISTING.match(token):
             start.listing = int(match.group(1))
         elif match := _TYPE.match(token):
             start.type = match.group(1).replace("-", "_")

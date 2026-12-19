@@ -24,7 +24,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from home import bot, botactions, botchat, botlog, botparse, channel_format, conf, freshness, gate
+from home import bot, botactions, botchat, botlog, botparse, channel_format, conf, deeplink, freshness, gate, geo
 from home.alerts import (
     ALL_FIELDS,
     CURRENCY_BY_COUNTRY,
@@ -596,10 +596,17 @@ def card_keyboard(listing: HomeListing, *, saved: bool, back: bool = True) -> li
     ]
     if listing.status == ListingStatus.ACTIVE:
         rows.append([{"text": "🚫 بسته شد؟ خبر دهید", "callback_data": f"v2:t:{listing.pk}"}])
-    rows.append([{"text": "📷 عکس‌ها و جزئیات", "url": conf.mini_app_link(listing.pk)}])
+    details = {"text": "📷 عکس‌ها و جزئیات", "url": conf.mini_app_link(listing.pk)}
+    # Only with an exact spot (home.geo). No pin: no button and no word about it.
+    rows.append([details, {"text": "📍 روی نقشه", "url": map_link(listing)}] if geo.pin(listing) else [details])
     if back:
         rows.append([{"text": "‹ برگشت به نتایج", "callback_data": "v2:p:0"}])
     return rows
+
+
+def map_link(listing: HomeListing) -> str:
+    """The Mini App on this listing's map: `home_<cc>[_<city>]_l<id>_map_src-bot-map`."""
+    return conf.mini_app_link(start=deeplink.build(listing.country, channel_format.metro_of(listing), listing=listing.pk, map=True, source="bot-map"))
 
 
 def closed_keyboard(*, back: bool = True) -> list[list[dict]]:

@@ -24,6 +24,8 @@ const NotifSettingsScreen = lazy(() => import('@/screens/notif-settings'))
 
 const TextSearchScreen = lazy(() => import('@/screens/text-search').then((module) => ({ default: module.TextSearchScreen })))
 
+const ListingMap = lazy(() => import('@/screens/listing-map').then((module) => ({ default: module.ListingMapScreen })))
+
 const MapScreen = lazy(() => import('@/screens/map').then((module) => ({ default: module.Component })))
 
 // Off: the same as an unknown path, and the map library never loads.
@@ -77,7 +79,7 @@ function useStartRoute() {
         location.assign(link.legacy_path + location.hash)
         return
       }
-      const fits = here === '' || (link?.kind === 'listing' && here === `listing/${link.listing_id}`)
+      const fits = here === '' || (link?.kind === 'listing' && (here === `listing/${link.listing_id}` || here === `listing/${link.listing_id}/map`))
       switch (fits ? link?.kind : undefined) {
         case 'country':
           if (!getSavedCity()) navigate(`/choose?country=${link!.country}`, { replace: true })
@@ -88,7 +90,8 @@ function useStartRoute() {
           if (link!.path) navigate(link!.path, { replace: true })
           break
         case 'listing':
-          if (link!.listing_id) navigate(`/listing/${link!.listing_id}`, { replace: true, state: { fromLink: true, link } })
+          // The bot's «روی نقشه» opens the map; a listing without a pin falls back to its detail there.
+          if (link!.listing_id) navigate(`/listing/${link!.listing_id}${link!.map ? '/map' : ''}`, { replace: true, state: { fromLink: true, link } })
           break
       }
       setReady(true)
@@ -135,6 +138,7 @@ export const router = createBrowserRouter(
             { path: 'settings/notifications', element: <Gated feature="account"><NotifSettingsScreen /></Gated> },
             { path: 'search', element: <Suspense fallback={<CheckingScreen />}><TextSearchScreen /></Suspense> },
             { path: 'listing/:id', element: <DetailScreen /> },
+            { path: 'listing/:id/map', element: <Suspense fallback={<CheckingScreen />}><ListingMap /></Suspense> },
             { path: 'map', element: <MapRoute /> },
             ...POST_ROUTES,
             ...(__TG_MOCK__ ? [{ path: '__harness/:action', lazy: () => import('./test-harness') }] : []),
