@@ -79,7 +79,7 @@ def create_draft(channel: HomeChannel, now: datetime, kind: str, index: int, key
             return None
         photos = pick_photos(found.listing, 4)
         return HomeFeedPost.objects.create(
-            **base, listing_ids=[found.listing.pk], texts=copy.single(found.listing), link_label=copy.LINK_LABEL[kind],
+            **base, listing_ids=[found.listing.pk], texts=copy.single(found.listing, channel.city), link_label=copy.LINK_LABEL[kind],
             photos=photos, facts=copy.facts_of(found.listing),
         )
     if kind == FeedPostKind.THREE:
@@ -89,7 +89,7 @@ def create_draft(channel: HomeChannel, now: datetime, kind: str, index: int, key
         listings = [p.listing for p in found_three]
         photos = [pick_photos(item, 1)[0] for item in listings]
         return HomeFeedPost.objects.create(
-            **base, listing_ids=[item.pk for item in listings], texts=copy.three(listings), link_label=copy.LINK_LABEL[kind],
+            **base, listing_ids=[item.pk for item in listings], texts=copy.three(listings, channel.city), link_label=copy.LINK_LABEL[kind],
             photos=photos, facts={"listings": [copy.facts_of(item) for item in listings]},
         )
     count = pick.seekers(channel, now, channels)

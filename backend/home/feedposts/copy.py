@@ -1,10 +1,17 @@
-"""The two Persian texts of a home post, in the approved colloquial tone (drafts/homes-posts-v1).
+"""The two Persian texts of a home post, in the news tone (Mohammad 2026-12-19).
 
+We hold the data, so a post announces what exists; it never reports a discovery («برخوردیم»، «پیدا کردیم»، «دیدیم» are out).
+Shape: headline «واحد خوش‌قیمت <محله>», the unit's details, «<امروز / این هفته> در چمدونِ خانه ثبت شده», then the call to use چمدونِ خانه.
 Every fact comes from the listing's own fields (read from the ad). Nothing is invented: no emoji, no slogans, no «شکار»,
 no claim that we visited the home. A price is compared only when the comparison is fair, worded «معمولاً حدود X».
+The time line is a `{when}` token in the stored text, filled when the post is sent (`when_text`), so «امروز» is true on the day it goes out.
 """
 
 from __future__ import annotations
+
+from datetime import datetime
+
+from django.utils import timezone
 
 from home.content.text import city_fa as metro_fa
 from home.content.text import fa, money
@@ -13,6 +20,9 @@ from home.models import FeedPostKind, HomeFeedPost, HomeListing
 from home.publish import MONTHS, esc, place_fa, title
 
 FOOTER_BOT = "@chamedoon_home_bot"
+BRAND = "چمدونِ خانه"
+WHEN = "{when}"
+WEEK_DAYS = 7
 MIN_COMPARE_N = 8
 CURRENCY_WORD = {"CAD": "دلار", "USD": "دلار", "EUR": "یورو", "GBP": "پوند"}
 PLURAL = {
@@ -75,22 +85,42 @@ def catch(listing: HomeListing) -> list[str]:
 def facts_of(listing: HomeListing) -> dict:
     return {
         "listing": listing.pk, "place": where(listing), "title": title(listing), "price": price_text(listing),
-        "typical": fair_typical(listing), "catch": catch(listing),
+        "typical": fair_typical(listing), "catch": catch(listing), "posted_at": listing.post.posted_at.isoformat(),
     }
 
 
-def single(listing: HomeListing) -> dict[str, str]:
+def when_text(posted: list[datetime], now: datetime | None = None, tz=None) -> str:
+    """«امروز» when every home was posted today (city time), «این هفته» inside the last 7 days, else «هفته‌ی گذشته»."""
+    if not posted:
+        return "اخیراً"
+    now = now or timezone.now()
+    today = now.astimezone(tz).date() if tz else now.date()
+    ages = [(today - (p.astimezone(tz) if tz else p).date()).days for p in posted]
+    if max(ages) <= 0:
+        return "امروز"
+    return "این هفته" if max(ages) < WEEK_DAYS else "هفته‌ی گذشته"
+
+
+def cta(metro: str, many: bool = False) -> str:
+    what = "این آگهی‌ها" if many else "این آگهی"
+    return f"برای دیدن {what} و بهترین آگهی‌های خونه در {metro} از {BRAND} استفاده کنید."
+
+
+def single(listing: HomeListing, city: str | None = None) -> dict[str, str]:
     place, head, price, typical, tail = where(listing), title(listing), price_text(listing), fair_typical(listing), catch(listing)
+    metro = metro_fa(city or listing.city)
     line_price = f"ماهی {price}."
     if typical:
         line_price += f" {PLURAL[listing.property_type]} اون اطراف معمولاً حدود {money(typical)} {CURRENCY_WORD.get(listing.price_currency, '')} درمیاد."
-    one = [f"به این آگهی تو {place} برخوردیم، به نظرمون ارزش دیدن داره.", f"{head}.", line_price]
+    when = f"{WHEN} در {BRAND} ثبت شده."
+    one = [f"واحد خوش‌قیمت {place}", f"{head}.", line_price]
     if tail:
         one.append("، ".join(tail) + ".")
-    price_two = f"ماهی {price}" + ("، که برای اون محله قیمت خوبیه." if typical else ".")
-    two = [f"اگه {place} براتون دور نیست، این یکی رو ببینید.", f"{head}. {price_two}"]
+    one += [when, cta(metro)]
+    two = [f"واحد خوش‌قیمت {place}، ماهی {price}", f"{head}." + (" این قیمت برای اون محله خوبه." if typical else "")]
     if tail:
         two.append("، ".join(tail[:2]) + ".")
+    two += [when, cta(metro)]
     return {"1": "\n".join(one), "2": "\n".join(two)}
 
 
@@ -100,10 +130,10 @@ def budget_of(listings: list[HomeListing]) -> int:
     return next((band for band in bands if top <= band), int(top))
 
 
-def three(listings: list[HomeListing]) -> dict[str, str]:
+def three(listings: list[HomeListing], city: str | None = None) -> dict[str, str]:
     budget = budget_of(listings)
     unit = CURRENCY_WORD.get(listings[0].price_currency, "")
-    metro = metro_fa(listings[0].city)
+    metro = metro_fa(city or listings[0].city)
     rows_one, rows_two = [], []
     for item in listings:
         tail = catch(item)
@@ -111,9 +141,10 @@ def three(listings: list[HomeListing]) -> dict[str, str]:
         flag = f" ({GENDER[item.roommate_gender].replace('برای ', '')})" if GENDER.get(item.roommate_gender) else ""
         rows_two.append(f"{where(item)} {money(float(item.price_amount))}{flag}")
     all_bills_extra = all(item.bills_included == "no" for item in listings)
-    one = [f"سه تا واحد پیدا کردیم، همه زیر {money(budget)} {unit}.", *rows_one, "شما بودید کدوم رو می‌رفتید ببینید؟"]
-    two = [f"با {money(budget)} {unit} دور و بر {metro} چی پیدا می‌شه؟ این سه تا الان هست:", "، ".join(rows_two) + ".",
-           ("قبض‌ها جداست. " if all_bills_extra else "") + "جزئیات هر کدوم تو لینکه."]
+    when = f"{WHEN} در {BRAND} ثبت شده‌ان."
+    one = [f"سه واحد خوش‌قیمت {metro}، همه زیر {money(budget)} {unit}", *rows_one, when, cta(metro, many=True)]
+    two = [f"با {money(budget)} {unit} دور و بر {metro}، سه واحد خوش‌قیمت:", "، ".join(rows_two) + ".",
+           ("قبض‌ها جداست. " if all_bills_extra else "") + "جزئیات هر کدوم تو لینکه.", when, cta(metro, many=True)]
     return {"1": "\n".join(one), "2": "\n".join(two)}
 
 
@@ -121,12 +152,29 @@ def demand(city: str, count: int) -> dict[str, str]:
     name = metro_fa(city)
     n = fa(count)
     one = [
-        f"این هفته تو گروه‌های ایرانی، {n} تا آگهی دیدیم از کسایی که تو {name} دنبال خونه‌ان.",
+        f"این هفته {n} نفر تو {name} دنبال خونه‌ان.",
         "اگه اتاق خالی دارید، یا دارید از خونه‌تون بلند می‌شید، آگهیش رو این‌جا بذارید. رایگانه و لای پیام‌های گروه گم نمی‌شه.",
-        "اگه هم کسی رو می‌شناسید که داره اسباب‌کشی می‌کنه، این رو براش بفرستید.",
+        f"برای گذاشتن آگهی رایگان تو {name} از {BRAND} استفاده کنید.",
     ]
-    two = [f"تو {name} اتاق خالی دارید؟", f"فقط همین هفته {n} تا آگهی «دنبال خونه‌ام» دیدیم. مال خودتون رو بذارید، رایگانه."]
+    two = [
+        f"این هفته {n} نفر تو {name} دنبال خونه‌ان.",
+        f"اتاق خالی دارید؟ آگهیش رو تو {BRAND} بذارید، رایگانه.",
+    ]
     return {"1": "\n".join(one), "2": "\n".join(two)}
+
+
+def when_for(post: HomeFeedPost, now: datetime | None = None) -> str:
+    """The `{when}` word of a post, from the real posting time of its homes."""
+    from home.content import schedule
+
+    stored = post.facts.get("listings") if post.kind == FeedPostKind.THREE else [post.facts]
+    posted = []
+    for item in stored or []:
+        try:
+            posted.append(datetime.fromisoformat(item["posted_at"]))
+        except (KeyError, TypeError, ValueError):
+            return when_text([], now)
+    return when_text(posted, now, schedule.tz_of(post.channel))
 
 
 def footer(post: HomeFeedPost) -> str:
@@ -136,7 +184,7 @@ def footer(post: HomeFeedPost) -> str:
 def render(post: HomeFeedPost, version: int | None = None) -> str:
     """The full caption or message of a post: the chosen text, the link line of an album, the last line."""
     version = version or post.shown_version
-    body = esc(post.texts.get(str(version), ""))
+    body = esc(post.texts.get(str(version), "")).replace(WHEN, when_for(post))
     parts = [body]
     if len(post.photos) >= 2 and post.link_label:
         url = start.url(post.channel.city, post.pk, version)
