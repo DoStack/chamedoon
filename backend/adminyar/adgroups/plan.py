@@ -399,7 +399,8 @@ def plan_day(now: datetime | None = None) -> list[AdForward]:
         existing = AdForward.objects.filter(group=group, day=day).first()
         if existing is not None:
             if _revivable(existing):
-                results.revive(existing, now, taken, planned)
+                if results.revive(existing, now, taken, planned) and not existing.tries:
+                    made.append(existing)  # a miss written earlier ("no account") that has an account now: counts as planned
             else:
                 rebalance(existing, group, state, now)
             continue
