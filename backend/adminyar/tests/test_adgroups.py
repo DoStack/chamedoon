@@ -14,6 +14,21 @@ from home.models import FeedPostKind, FeedPostStatus, HomeChannel, HomeContentPo
 UTC = dt_timezone.utc
 NOW = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)  # 10:00 in Toronto
 
+# sara and saeid are held from group posting until 2026-12-28 (limits.post_block). The older tests below use them as plain
+# member accounts, so the hold is switched off for the module; HeldAccountTests puts the real rule back.
+from outreach.groupagent import limits as _limits  # noqa: E402
+
+_REAL_POST_BLOCK = _limits.post_block
+_post_block_patch = mock.patch.object(_limits, "post_block", lambda account, now: "")
+
+
+def setUpModule():
+    _post_block_patch.start()
+
+
+def tearDownModule():
+    _post_block_patch.stop()
+
 
 def channel(username="chamedoon_toronto_khane", country="CA", city="Toronto", chat_id=-100111):
     return HomeChannel.objects.update_or_create(country=country, city=city, defaults={"username": username, "chat_id": chat_id})[0]
@@ -867,3 +882,43 @@ class JoinTests(TestCase):
         self.assertEqual(res.json(), {"ok": True, "state": "member"})
         member_row.refresh_from_db()
         self.assertTrue(member_row.can_write)
+
+
+class HeldAccountTests(TestCase):
+    """2026-12-18: sara and saeid may join but not post before 2026-12-28. Never a sender, never a backup, never marked banned."""
+
+    def setUp(self):
+        patcher = mock.patch.object(_limits, "post_block", _REAL_POST_BLOCK)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.ch = channel()
+        feed_post(self.ch, "single", 11)
+        feed_post(self.ch, "three", 12)
+        self.groups = [ad_group(f"grp_{i}", self.ch) for i in range(4)]
+        lane_on()
+        team("monis", "sara", "saeid", "fateme", "niloofar")
+        for g in self.groups:
+            member(g, "sara", "saeid", "fateme", "niloofar")
+
+    def test_held_accounts_are_not_senders(self):
+        made = plan.plan_day(NOW)
+        self.assertTrue(made)
+        self.assertFalse({r.account for r in made} & {"sara", "saeid"})
+        self.assertIsNone(plan.claim_next("sara", NOW + timedelta(hours=4)))
+        self.assertIn("group posting held", plan.account_hold("sara", AdLaneState.load(), NOW))
+
+    def test_held_accounts_are_not_backups(self):
+        backups = plan.backups_of(self.groups[0], AdLaneState.load(), NOW, "monis")
+        self.assertNotIn("sara", backups)
+        self.assertNotIn("saeid", backups)
+
+    def test_banned_error_from_a_held_account_marks_nothing(self):
+        group = self.groups[0]
+        row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="sara")
+        results.report_forward(row, ok=False, error="banned", now=NOW)
+        self.assertEqual(AdMember.objects.get(group=group, account="sara").state, "member")
+        group.refresh_from_db()
+        self.assertNotIn("sara", group.ad_blocked or {})
+
+    def test_non_group_account_is_not_held_by_this_rule(self):
+        self.assertEqual(plan.group_post_held(__import__("outreach.models", fromlist=["OutreachAccount"]).OutreachAccount.objects.get(name="fateme"), NOW), "")

@@ -19,7 +19,7 @@
     <td>{% if f.open %}<a class="tg" href="{{ f.open }}" target="_blank" rel="noopener">Open ↗</a>{% endif %}</td>
     <td class="r">{% if f.before is None %}—{% else %}{{ f.before|intcomma }} → {{ f.now|default_if_none:"…"|intcomma }}{% if f.gain is not None %} <span class="up">+{{ f.gain|intcomma }}</span>{% endif %}{% endif %}</td>
     <td class="r">{% if f.before is None %}—{% else %}+{{ f.g.1h|default_if_none:"…" }} / +{{ f.g.24h|default_if_none:"…" }} / +{{ f.g.72h|default_if_none:"…" }}{% endif %}</td>
-    <td><span class="pill {{ f.stay_pill }}">{{ f.stay }}</span></td></tr>
+    <td><span class="pill {{ f.stay_pill }}">{{ f.stay }}</span>{% if f.reason %} <span class="muted" dir="auto" title="{{ f.reason }}">{{ f.reason|truncatechars:70 }}</span>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="8" class="empty">No forwards in this range.</td></tr>{% endfor %}</tbody></table></div>
   <footer><span class="muted">{% if total %}{{ first }}–{{ last }} of {{ total|intcomma }}{% endif %}</span><span class="pager">{% if newer %}<a class="btn" href="{{ newer }}">‹ Newer</a>{% endif %}{% if older %}<a class="btn" href="{{ older }}">Older ›</a>{% endif %}</span></footer>
 </div>

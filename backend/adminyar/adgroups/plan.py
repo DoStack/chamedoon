@@ -168,7 +168,21 @@ def account_hold(account: str, state: AdLaneState, now: datetime) -> str:
         return f"{account} is logged out"
     if row.paused_until and row.paused_until > now:
         return f"{account} paused until {row.paused_until:%Y-%m-%d %H:%M} UTC ({row.pause_reason or 'pause'})"
+    held = group_post_held(row, now)
+    if held:
+        return f"{account} group posting held ({held})"
     return ""
+
+
+def group_post_held(account, now: datetime) -> str:
+    """Why this account may not write in groups now, "" when it may. sara and saeid are held by the group-post rule (no posting before
+    2026-12-28, then 14 days without a limit event and a clean SpamBot): a forward from them only ends in USER_BANNED_IN_CHANNEL, so a
+    held account is never a sender or a backup. Other accounts are not held by it."""
+    from outreach.groupagent import limits
+
+    if account.name not in limits.GROUP_ACCOUNTS:
+        return ""
+    return limits.post_block(account, now)
 
 
 def blocked_accounts(group: TargetGroup, now: datetime) -> dict[str, str]:

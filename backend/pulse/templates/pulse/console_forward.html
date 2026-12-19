@@ -10,7 +10,7 @@
   <dt>Agent</dt><dd>{{ f.account }}</dd><dt>Time</dt><dd>{{ f.local }}</dd><dt>Channel</dt><dd>@{{ f.channel }} · {{ f.kind }}</dd>
   <dt>Group</dt><dd>{{ f.group_title|default:f.group_label }}{% if f.private %} <span class="pill warn">private</span>{% endif %}</dd>
   <dt>Message</dt><dd>{{ f.group_message_id|default:"—" }}</dd>
-  <dt>In group</dt><dd><span class="pill {{ f.stay_pill }}">{{ f.stay }}</span> <span class="muted">1 h {{ f.stay_1h|yesno:"✓,✗,…" }} · 24 h {{ f.stay_24h|yesno:"✓,✗,…" }} · 72 h {{ f.stay_72h|yesno:"✓,✗,…" }}</span></dd>
+  <dt>In group</dt><dd><span class="pill {{ f.stay_pill }}">{{ f.stay }}</span>{% if f.reason %} <span dir="auto">{{ f.reason }}</span>{% endif %} <span class="muted">1 h {{ f.stay_1h|yesno:"✓,✗,…" }} · 24 h {{ f.stay_24h|yesno:"✓,✗,…" }} · 72 h {{ f.stay_72h|yesno:"✓,✗,…" }}</span></dd>
   {% if f.gone_at %}<dt>Gone</dt><dd>{{ f.gone_at }}</dd>{% endif %}
   {% if f.reactions is not None or f.replies is not None %}<dt>Reactions · replies</dt><dd>{{ f.reactions|default_if_none:"—" }} · {{ f.replies|default_if_none:"—" }}</dd>{% endif %}
   {% if f.error %}<dt>Error</dt><dd>{{ f.error }}</dd>{% endif %}
