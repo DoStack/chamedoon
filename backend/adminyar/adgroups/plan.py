@@ -33,7 +33,7 @@ USED = (AdForwardStatus.PENDING, AdForwardStatus.CLAIMED, AdForwardStatus.SENT)
 GAP_LOOSE = timedelta(minutes=10)  # when the day is running out the gaps shrink to this (the claim gap still keeps forwards apart)
 LATE_PLAN = timedelta(minutes=10)  # nothing is planned or retried inside the last minutes of a group's window
 BLOCK_DAYS = 14  # an account that cannot write in a group is tried there again after this
-FALLBACK_PER_DAY = 1  # every account but the lane account: at most one ad forward a day each
+# No separate per-account cap (Mohammad 2026-12-19): every account takes forwards like monis; the one-forward-per-group-per-day rule and the gaps stay.
 # A pause with one of these reasons comes from first messages to strangers (DM). It does not stop a forward into a group the account already
 # joined (Mohammad 2026-12-19: when an account is paused, the others try; and a DM-only pause must not keep that account out). A pause for
 # console pause, an ad-lane stop (a write error in a group), a lane stop or "group posting held" still stops the group forwards.
@@ -180,14 +180,9 @@ def account_hold(account: str, state: AdLaneState, now: datetime, joining: bool 
 
 
 def group_post_held(account, now: datetime) -> str:
-    """Why this account may not write in groups now, "" when it may. sara and saeid are held by the group-post rule (no posting before
-    2026-12-28, then 14 days without a limit event and a clean SpamBot): a forward from them only ends in USER_BANNED_IN_CHANNEL, so a
-    held account is never a sender or a backup. Other accounts are not held by it."""
-    from outreach.groupagent import limits
-
-    if account.name not in limits.GROUP_ACCOUNTS:
-        return ""
-    return limits.post_block(account, now)
+    """Always "": the group-post hold on sara and saeid (no posting before 2026-12-28) no longer applies to ad forwards (Mohammad
+    2026-12-19: sara, saeid, fateme, niloofar and monis all send; Telegram's answer is the only stop). The group agent keeps its own rule."""
+    return ""
 
 
 def blocked_accounts(group: TargetGroup, now: datetime) -> dict[str, str]:
@@ -270,8 +265,6 @@ def account_report(group: TargetGroup, state: AdLaneState, now: datetime, row: A
             hold = account_hold(account, state, now)
             if hold:
                 out.append({"account": account, "status": "skipped", "why": hold})
-            elif account != state.account and fallback_used_today(account, now, row.pk if row else None) >= FALLBACK_PER_DAY:
-                out.append({"account": account, "status": "skipped", "why": f"daily cap reached ({FALLBACK_PER_DAY} a day, already forwarded today)"})
             else:
                 out.append({"account": account, "status": "ok", "why": ""})
     return out
@@ -293,9 +286,6 @@ def eligible_accounts(group: TargetGroup, state: AdLaneState, now: datetime, row
         hold = account_hold(account, state, now)
         if hold:
             reasons.append(hold)
-            continue
-        if account != state.account and fallback_used_today(account, now, row.pk if row else None) >= FALLBACK_PER_DAY:
-            reasons.append(f"{account} already forwarded today")
             continue
         ok.append(account)
     return ok, reasons

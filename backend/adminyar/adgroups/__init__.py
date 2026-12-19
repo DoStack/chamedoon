@@ -16,6 +16,6 @@ from __future__ import annotations
 ACCOUNT = "monis"
 FALLBACK_ACCOUNTS = ("sara", "saeid", "fateme", "niloofar")
 """Mohammad 2026-12-18: every active group gets one forward a day, never two. The day's sends are split over the accounts that are
-members of the group (adminyar.AdMember; monis counts as one by default), least loaded first. The others send at most
-plan.FALLBACK_PER_DAY a day each. A held, banned or failing account is skipped: the same send goes to the next member."""
+members of the group (adminyar.AdMember; monis counts as one by default), least loaded first. Every account takes
+forwards the same way (no separate cap). A held, banned or failing account is skipped: the same send goes to the next member."""
 ACCOUNTS = (ACCOUNT, *FALLBACK_ACCOUNTS)

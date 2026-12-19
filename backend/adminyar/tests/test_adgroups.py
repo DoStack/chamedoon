@@ -15,7 +15,7 @@ UTC = dt_timezone.utc
 NOW = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)  # 10:00 in Toronto
 
 # sara and saeid are held from group posting until 2026-12-28 (limits.post_block). The older tests below use them as plain
-# member accounts, so the hold is switched off for the module; HeldAccountTests puts the real rule back.
+# member accounts, so the hold is switched off for the module; LiftedHoldTests puts the real rule back (ad forwards ignore it since 2026-12-19).
 from outreach.groupagent import limits as _limits  # noqa: E402
 
 _REAL_POST_BLOCK = _limits.post_block
@@ -168,7 +168,7 @@ class StopRuleTests(TestCase):
         self.assertEqual(self.groups[0].ad_status, "stopped")
         self.assertIn("banned", self.groups[0].ad_stop_reason)
         self.assertEqual(TargetGroup.objects.filter(ad_status="active").count(), 3)
-        self.assertEqual(plan.lane_open(AdLaneState.load(), NOW), "")
+        self.assertIn("refused in a group", AdLaneState.load().stop_reason)  # the account pauses for the day (2026-12-19)
 
     def test_deleted_forward_stops_group(self):
         results.report_forward(self.claimed(self.groups[0]), ok=True, message_id=701, now=NOW)
@@ -761,8 +761,6 @@ class ResilienceTests(TestCase):
         self.assertEqual(len(made), 6)
         self.assertGreater(len(set(used)), 1)
         self.assertLess(used.count("monis"), 6)
-        for account in ("sara", "saeid", "fateme", "niloofar"):
-            self.assertLessEqual(used.count(account), plan.FALLBACK_PER_DAY)
 
     def test_held_monis_rows_move_to_a_member_the_same_day(self):
         group = self.groups[0]
@@ -885,8 +883,8 @@ class JoinTests(TestCase):
         self.assertTrue(member_row.can_write)
 
 
-class HeldAccountTests(TestCase):
-    """2026-12-18: sara and saeid may join but not post before 2026-12-28. Never a sender, never a backup, never marked banned."""
+class LiftedHoldTests(TestCase):
+    """2026-12-19: sara and saeid are full members of the rotation again (Mohammad). The group agent's own post hold stays, ad forwards ignore it."""
 
     def setUp(self):
         patcher = mock.patch.object(_limits, "post_block", _REAL_POST_BLOCK)
@@ -901,28 +899,35 @@ class HeldAccountTests(TestCase):
         for g in self.groups:
             member(g, "sara", "saeid", "fateme", "niloofar")
 
-    def test_held_accounts_are_not_senders(self):
-        made = plan.plan_day(NOW)
-        self.assertTrue(made)
-        self.assertFalse({r.account for r in made} & {"sara", "saeid"})
-        self.assertIsNone(plan.claim_next("sara", NOW + timedelta(hours=4)))
-        self.assertIn("group posting held", plan.account_hold("sara", AdLaneState.load(), NOW))
-
-    def test_held_accounts_are_not_backups(self):
+    def test_sara_and_saeid_are_not_held_for_ad_forwards(self):
+        self.assertEqual(plan.account_hold("sara", AdLaneState.load(), NOW), "")
+        self.assertEqual(plan.account_hold("saeid", AdLaneState.load(), NOW), "")
         backups = plan.backups_of(self.groups[0], AdLaneState.load(), NOW, "monis")
-        self.assertNotIn("sara", backups)
-        self.assertNotIn("saeid", backups)
+        self.assertIn("sara", backups)
+        self.assertIn("saeid", backups)
 
-    def test_banned_error_from_a_held_account_marks_nothing(self):
+    def test_they_get_sends_in_the_rotation(self):
+        made = plan.plan_day(NOW)
+        self.assertTrue({"sara", "saeid"} & {r.account for r in made})
+
+    def test_no_per_account_cap_beyond_one_forward_per_group_per_day(self):
+        for g in self.groups:
+            AdForward.objects.create(group=g, channel=self.ch, kind="single", message_ids=[11], day=NOW.date() - timedelta(days=1), due_at=NOW - timedelta(days=1), status=AdForwardStatus.SENT, account="niloofar", done_at=NOW)
+        made = plan.plan_day(NOW)
+        self.assertEqual(len(made), 4)
+        self.assertEqual(len({r.group_id for r in made}), 4)
+        # niloofar may take several groups in one day
+        AdForward.objects.filter(pk__in=[r.pk for r in made]).update(account="niloofar")
+        for r in made:
+            self.assertEqual(plan.eligible_accounts(r.group, AdLaneState.load(), NOW, r)[0].count("niloofar"), 1)
+
+    def test_banned_error_pauses_the_account_for_the_day_and_passes_the_send(self):
         group = self.groups[0]
         row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="sara")
-        results.report_forward(row, ok=False, error="banned", now=NOW)
-        self.assertEqual(AdMember.objects.get(group=group, account="sara").state, "member")
-        group.refresh_from_db()
-        self.assertNotIn("sara", group.ad_blocked or {})
-
-    def test_non_group_account_is_not_held_by_this_rule(self):
-        self.assertEqual(plan.group_post_held(__import__("outreach.models", fromlist=["OutreachAccount"]).OutreachAccount.objects.get(name="fateme"), NOW), "")
+        out = results.report_forward(row, ok=False, error="banned", now=NOW)
+        self.assertEqual(out.status, AdForwardStatus.PENDING)
+        self.assertNotEqual(out.account, "sara")
+        self.assertIn("paused until", plan.account_hold("sara", AdLaneState.load(), NOW))
 
 
 class DmHoldTests(TestCase):
@@ -968,10 +973,10 @@ class DmHoldTests(TestCase):
         row = [r for r in made if r.account == "monis"][0]
         self.assertEqual(plan.claim_next("monis", row.due_at + timedelta(minutes=1)).pk, row.pk)
 
-    def test_held_sara_and_saeid_stay_out_even_when_dm_paused(self):
+    def test_sara_and_saeid_dm_paused_still_forward(self):
         self.pause("sara", "PEER_FLOOD")
-        self.assertIn("group posting held", plan.account_hold("sara", AdLaneState.load(), NOW))
-        self.assertIn("group posting held", plan.account_hold("saeid", AdLaneState.load(), NOW))
+        self.assertEqual(plan.account_hold("sara", AdLaneState.load(), NOW), "")
+        self.assertEqual(plan.account_hold("saeid", AdLaneState.load(), NOW), "")
 
     def test_write_error_stops_the_account_and_passes_the_send(self):
         group = self.groups[0]
@@ -984,14 +989,12 @@ class DmHoldTests(TestCase):
         out.refresh_from_db()
         self.assertNotEqual(out.account, "fateme")  # never the same account in the same group the same day
 
-    def test_banned_while_dm_limited_is_an_account_stop_not_a_group_ban(self):
+    def test_banned_while_dm_limited_pauses_the_account(self):
         self.pause("fateme", "PEER_FLOOD")
         group = self.groups[0]
         row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="fateme")
         results.report_forward(row, ok=False, error="banned", now=NOW)
         group.refresh_from_db()
-        self.assertNotIn("fateme", group.ad_blocked or {})
-        self.assertEqual(AdMember.objects.get(group=group, account="fateme").state, "member")
         self.assertIn("paused until", plan.account_hold("fateme", AdLaneState.load(), NOW))
 
     def test_missed_send_says_who_was_tried_and_why(self):
@@ -1002,7 +1005,7 @@ class DmHoldTests(TestCase):
         state.stop_reason = "monis limited"
         state.save()
         OutreachAccount.objects.filter(name="fateme").update(paused_until=NOW + timedelta(days=1), pause_reason="ad_lane_stop")
-        AdForward.objects.create(group=self.groups[1], channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.SENT, account="niloofar", done_at=NOW)
+        OutreachAccount.objects.filter(name="niloofar").update(paused_until=NOW + timedelta(days=1), pause_reason="console: stopped")
         plan.plan_day(NOW)
         row = AdForward.objects.get(group=self.groups[0], day=NOW.date())
         self.assertEqual(row.status, AdForwardStatus.FAILED)
@@ -1011,6 +1014,6 @@ class DmHoldTests(TestCase):
         self.assertEqual(set(by), {"monis", "sara", "saeid", "fateme", "niloofar"})
         self.assertIn("hold until", by["monis"]["why"])
         self.assertEqual(by["niloofar"]["status"], "skipped")
-        self.assertIn("daily cap", by["niloofar"]["why"])
+        self.assertIn("paused until", by["niloofar"]["why"])
         self.assertIn("paused until", by["fateme"]["why"])
         self.assertIn("not a member", by["sara"]["why"])

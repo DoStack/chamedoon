@@ -156,13 +156,11 @@ def mark_account(group: TargetGroup, account: str, code: str, now: datetime) -> 
     from outreach.models import OutreachAccount
 
     row = OutreachAccount.objects.filter(name=account).first()
-    if code == "banned" and row is not None and pl.group_post_held(row, now):
-        return  # a held account is refused everywhere by Telegram (USER_BANNED_IN_CHANNEL): that says nothing about this group
-    if code == "banned" and row is not None and row.paused_until and row.paused_until > now and (row.pause_reason or "") in pl.DM_ONLY_HOLDS:
-        # a DM-limited account that is now refused in a group: the account is restricted, not this group. Stop its group sends for the day.
-        stop_account(f"{account} refused in a group while DM-limited ({now:%Y-%m-%d}): ad forwards stop for the day", now,
+    if code == "banned":
+        # USER_BANNED_IN_CHANNEL (Mohammad 2026-12-19: Telegram's answer is the only stop): the account's ad forwards pause for the Toronto day
+        # and the send passes to the next member. The group is marked below like any refused write.
+        stop_account(f"{account} refused in a group ({now:%Y-%m-%d}): ad forwards stop for the day", now,
                      pl.toronto_day_range(now)[1] - now, account=account)
-        return
     blocked = dict(group.ad_blocked or {})
     blocked[account] = f"{now:%Y-%m-%d}:{code.replace('_', ' ')}"
     group.ad_blocked = blocked
