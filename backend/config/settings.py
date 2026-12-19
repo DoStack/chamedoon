@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "adminyar.apps.AdminyarConfig",
     "activity.apps.ActivityConfig",
     "web.apps.WebConfig",
+    "evaluator.apps.EvaluatorConfig",
 ]
 
 MIDDLEWARE = [
@@ -353,6 +354,11 @@ OPENROUTER_HTTP_REFERER = os.environ.get("OPENROUTER_HTTP_REFERER", "").strip()
 OPENROUTER_APP_TITLE = os.environ.get("OPENROUTER_APP_TITLE", "Chamedoon").strip() or "Chamedoon"
 OPENROUTER_TIMEOUT_SECONDS = int(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "15") or "15")
 OPENROUTER_MAX_TOKENS = int(os.environ.get("OPENROUTER_MAX_TOKENS", "800") or "800")
+# Agent evaluator (weekly): model through the router, weekly cap in USD, price per million tokens for the ledger.
+EVALUATOR_MODEL = os.environ.get("EVALUATOR_MODEL", "claude-sonnet-5-5").strip()
+EVALUATOR_WEEKLY_USD = float(os.environ.get("EVALUATOR_WEEKLY_USD", "5") or "5")
+EVALUATOR_PRICE_IN = float(os.environ.get("EVALUATOR_PRICE_IN", "3") or "3")
+EVALUATOR_PRICE_OUT = float(os.environ.get("EVALUATOR_PRICE_OUT", "15") or "15")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5-mini").strip() or "gpt-5-mini"

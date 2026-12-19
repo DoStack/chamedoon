@@ -21,7 +21,7 @@
 
 {% elif tab == "timeline" %}
 <form method="get" class="filters"><input type="hidden" name="tab" value="timeline">
-  <select name="day" onchange="this.form.submit()">{% for d in days %}<option{% if d == day %} selected{% endif %}>{{ d }}</option>{% empty %}<option>{{ day }}</option>{% endfor %}</select></form>
+  <select name="day" onchange="this.form.submit()">{% for d in day_list %}<option{% if d == day %} selected{% endif %}>{{ d }}</option>{% empty %}<option>{{ day }}</option>{% endfor %}</select></form>
 <div class="card"><header><h2>Timeline</h2><span class="sp"></span><span class="pill n">{{ total }}</span></header>
   <div class="tw"><table><thead><tr><th>Time</th><th>Session</th><th>Action</th><th>Target</th><th>Wait s</th><th>Result</th><th>Before</th><th>After</th><th>Reason</th></tr></thead><tbody>
   {% for s in steps %}<tr><td class="muted">{{ s.local }}</td><td>{{ s.session_id }}</td><td>{{ s.action }}</td>

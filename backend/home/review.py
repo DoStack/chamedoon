@@ -111,6 +111,7 @@ COUNTRY_NOTES = {
         "«سابلت» / sublet = rental_mode sublet. کاندو / condo = apartment, تاون‌هاوس / townhouse = house. "
         "«۱ خوابه» = one bedroom (rooms 1); «1 Bedroom plus Den» = rooms 1; استودیو / bachelor / studio = studio. "
         "«۴½» style sizes are Quebec room counts: rooms = bedrooms is not guaranteed, leave rooms empty. "
+        "A Quebec 1½ or 2½ (also «۲ و نیم», 2 1/2) is property_type studio, rooms empty, and the summaries say «استودیو ۲½» / 2½ studio, never «خوابه» or bedroom; 3½ = 1 bedroom, 4½ = 2. "
         "Area in sqft / فوت مربع: fill size_sqft (never convert yourself). "
         "Deposit wording: «ماه اول و آخر» = first_last true; «ودیعه خسارت» / damage deposit = damage_deposit true; "
         "credit check / رفرنس / «نامه کار» = credit_check true. "
@@ -164,7 +165,7 @@ Rules:
 - roommate_gender: female / male / couple only when the post restricts it, else "any". Never record nationality, religion or ethnicity.
 - lister_type: "agent" for agencies, brokers and catalog posts; "owner" for a tenant or owner posting for themselves; for wanted posts "unknown".
 - contact_telegram: a @username or t.me link written in the post's text, without @. Not the channel itself. Empty when the text has none: never guess one, and never use a person's name. contact_phone: a phone number written in the post, as written.
-- rooms: the number the post writes, never computed. Bedrooms count as written («۲ خوابه», 2-bed, 2 bedrooms, 2BR = 2; 1 bedroom plus den = 1), in every country; a German «2-Zimmer» / «2 Zi» = 2. Never add a living room to a bedroom count: «سالن و اتاق خواب» / «پذیرایی و اتاق» is rooms 1 (سالن، پذیرایی، هال are never bedrooms). Leave it empty for a room in a shared home and for Quebec «۴½» sizes.
+- rooms: the number the post writes, never computed. Bedrooms count as written («۲ خوابه», 2-bed, 2 bedrooms, 2BR = 2; 1 bedroom plus den = 1), in every country; a German «2-Zimmer» / «2 Zi» = 2. Never add a living room to a bedroom count: «سالن و اتاق خواب» / «پذیرایی و اتاق» is rooms 1 (سالن، پذیرایی، هال are never bedrooms). Leave it empty when the post writes no bedroom count (never guess it from the price or the type, and never write «۲ خوابه» or 2-bedroom in a summary then), for a room in a shared home and for Quebec «۴½» sizes.
 - size_m2 only when the post says square metres. size_sqft only when it says square feet.
 - available_from / available_to: YYYY-MM-DD. Resolve relative dates («از اول ماه بعد», «ab 1.11.») against Posted at. If only a month is given use the 1st. A day and month with no year is the next one on or after Posted at, never a past date («January 1st» posted in November is next January).
 - summary_fa: 1 or 2 plain Persian sentences with the facts a seeker needs (type, area, price, key conditions). No @handles, no URLs, no phone numbers, no greetings, no emojis.
@@ -707,7 +708,10 @@ def bedrooms_written(text: str, rooms: Decimal | None) -> Decimal | None:
 # N - 2, and a 1½ or 2½ has no separate bedroom (audit 2026-11-11 13:17 #355, rule 67: «آپارتمان ۲½» was stored as
 # rooms 2 and «۲.۵ خوابه»).
 _QC_SIZE = re.compile(
-    r"(?<![\d.,/])([1-9])\s*(?:½|1/2(?!\d)|و\s*نیم(?!\s*(?:متر|ماه|سال|ساعت|هفته|دلار|هزار|میلیون|کیلو|km|کیلومتر|دقیقه)))",
+    r"(?<![\d.,/])([1-9])\s*(?:½|1/2(?!\d)|و\s*نیم(?!\s*(?:متر|ماه|سال|ساعت|هفته|دلار|هزار|میلیون|کیلو|km|کیلومتر|دقیقه)))"
+    # «2.5 apartment» / «آپارتمان ۲.۵» written as a Quebec size (a «2.5 bath» is not one).
+    r"|(?<![\d.,/])([1-9])[.٫]5(?!\d)(?=\s*(?:apartment|apt|appartement|logement|unit|آپارتمان|اپارتمان|واحد))"
+    r"|(?<=آپارتمان\s)([1-9])[.٫]5(?!\d)|(?<=apartment\s)([1-9])[.٫]5(?!\d)",
     re.IGNORECASE,
 )
 _HALF_BEDS = re.compile(r"\d+(?:\s*[.٫/]\s*\d+|\s*½)?\s*(?:خوابه|خواب)")
@@ -716,12 +720,36 @@ _HALF_BEDS = re.compile(r"\d+(?:\s*[.٫/]\s*\d+|\s*½)?\s*(?:خوابه|خواب
 def quebec_size(text: str) -> int | None:
     """N of a Quebec «N½» size the post writes, or None."""
     found = _QC_SIZE.search((text or "").translate(_FA_DIGITS))
-    return int(found.group(1)) if found else None
+    return int(next(group for group in found.groups() if group)) if found else None
+
+
+_BED_WORD = r"(?:خواب|اتاق|bed|bdrms?|bdrs?|br(?![a-z])|bd(?![a-z])|room|zimmer|zi|raum|zkb)"
+_BED_NUMBER = r"(?:\d+(?:\s*(?:½|1/2|[.,]5))?|یک|یه|تک|دو|سه|چهار|پنج|شش|one|two|three|four|five|six|ein|zwei|drei|vier)"
+# A bedroom count the post writes: «۲ خوابه», «دوخوابه», 2BR, 2 bedrooms, 2-Zimmer, «خواب: ۲», «bedrooms: 2».
+_BEDS_WRITTEN = re.compile(
+    rf"(?<![\w؀-ۿ]){_BED_NUMBER}\s*[-‌]?\s*{_BED_WORD}|{_BED_WORD}s?\s*[:：=]\s*\d",
+    re.IGNORECASE,
+)
+_BED_WORD_ONLY = re.compile(r"خواب|[اآ]تاق|اطاق|(?<![a-z])(?:bed|bdrm|br|rooms?|zimmer|zi|den)(?![a-z])|bedroom", re.IGNORECASE)
+_FA_BEDS = re.compile(
+    r"\s*(?:[\d۰-۹]+(?:\s*[.٫/]\s*[\d۰-۹]+|\s*½)?|یک|یه|تک|دو|سه|چهار|پنج|شش)\s*[-‌]?\s*(?:اتاق[\s‌]*)?خواب(?:ه)?(?![\w؀-ۿ])"
+)
+_EN_BEDS = re.compile(r"(?<![\w½])(?:\d+(?:\.\d+)?|one|two|three|four|five|six)[\s-]*(?:bed(?:room)?s?|br|bd)(?![a-z])[\s-]*", re.IGNORECASE)
+_FA_APARTMENT = re.compile(r"آپارتمان(?:\s*[\d۰-۹]+\s*(?:½|1/2|و\s*نیم))?")
+_EN_APARTMENT = re.compile(r"(?:\b\d\s*(?:½|1/2)\s*)?\b(?:apartment|apt|flat|unit)\b", re.IGNORECASE)
+
+
+def strip_bedrooms(summary: str, *, persian: bool) -> str:
+    """Summary without any «N خوابه» / «N-bedroom» phrase."""
+    if not summary:
+        return summary
+    out = (_FA_BEDS if persian else _EN_BEDS).sub(" " if persian else "", summary)
+    return re.sub(r"[ \t]{2,}", " ", out).strip()
 
 
 def quebec_rooms(fields: dict, text: str) -> None:
-    """In Canada a «N½» is N - 2 bedrooms, never N; 1½ and 2½ have none, so rooms stays empty and the summary says the
-    size as written, not «۲.۵ خوابه»."""
+    """In Canada a «N½» is N - 2 bedrooms, never N; 1½ and 2½ have none: a studio with rooms empty, and the summaries
+    say «استودیو ۲½» / "2½ studio", never «خوابه» / bedroom (audit 2026-12-18, listing 12273)."""
     size = quebec_size(text) if fields.get("country") == "CA" else None
     if size is None:
         return
@@ -730,8 +758,37 @@ def quebec_rooms(fields: dict, text: str) -> None:
         return
     beds = size - 2
     fields["rooms"] = Decimal(beds) if beds >= 1 else None
-    if fields.get("summary_fa"):
-        fields["summary_fa"] = _HALF_BEDS.sub(f"{size}½", fields["summary_fa"], count=1)
+    if beds >= 1:
+        if fields.get("summary_fa"):
+            fields["summary_fa"] = _HALF_BEDS.sub(f"{size}½", fields["summary_fa"], count=1)
+        return
+    if fields.get("property_type") in ("apartment", "studio"):
+        fields["property_type"] = "studio"
+    fa, en = strip_bedrooms(fields.get("summary_fa") or "", persian=True), strip_bedrooms(fields.get("summary_en") or "", persian=False)
+    if fa:
+        fa = _FA_APARTMENT.sub(f"استودیو {size}½", fa, count=1) if "استودیو" not in fa else fa
+        fields["summary_fa"] = fa if "½" in fa else fa.replace("استودیو", f"استودیو {size}½", 1)
+    if en:
+        en = _EN_APARTMENT.sub(f"{size}½ studio", en, count=1) if "studio" not in en.lower() else en
+        fields["summary_en"] = en if "½" in en else re.sub(r"studio", f"{size}½ studio", en, count=1, flags=re.IGNORECASE)
+
+
+def unwritten_bedrooms(fields: dict, text: str) -> None:
+    """Rooms is a bedroom count the post writes, never one the model guessed: no count in the text means rooms empty
+    and no «N خوابه» / N-bedroom in the summaries (audit 2026-12-18, listing 12273)."""
+    if fields.get("rooms") is None:
+        return
+    plain = (text or "").translate(_FA_DIGITS).replace("ي", "ی").replace("ك", "ک")
+    if fields.get("country") == "CA":
+        size = quebec_size(plain)
+        if size is not None and size >= 3:
+            return
+    counted = _QC_SIZE.sub(" ", plain) if fields.get("country") == "CA" else plain
+    if _BEDS_WRITTEN.search(counted) or DEN.search(plain) or _BED_WORD_ONLY.search(plain):
+        return
+    fields["rooms"] = None
+    fields["summary_fa"] = strip_bedrooms(fields.get("summary_fa") or "", persian=True)
+    fields["summary_en"] = strip_bedrooms(fields.get("summary_en") or "", persian=False)
 
 
 # «یک اتاق خواب + یک دن», «1 bed + den», «1+1»: the den is never a bedroom (audit 2026-11-12 15:20 #383, rule 65:
@@ -1292,6 +1349,7 @@ def normalize_listing(post: HomePost, data: dict) -> tuple[dict | None, list[str
     }
     quebec_rooms(fields, post.text)
     den_rooms(fields, post.text)
+    unwritten_bedrooms(fields, post.text)
     living_room_spot(fields, post.text)
     rooms_let_in_unit(fields, post.text)
     parking_price(fields, post.text)

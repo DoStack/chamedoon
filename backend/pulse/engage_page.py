@@ -140,7 +140,7 @@ def _tab_timeline(request, con, ctx, mode):
     day = request.GET.get("day") or datetime.now(TZ).date().isoformat()
     days = [r["d"] for r in _q(con, "select distinct substr(ts,1,10) d from steps order by d desc limit 30")]
     off = (ctx["page_no"] - 1) * PAGE
-    ctx["day"], ctx["days"] = day, days
+    ctx["day"], ctx["day_list"] = day, days
     ctx["steps"] = [_step(r) for r in _q(con, "select * from steps where substr(ts,1,10)=? order by id desc limit ? offset ?", (day, PAGE, off))]
     total = (_q(con, "select count(*) c from steps where substr(ts,1,10)=?", (day,)) or [{"c": 0}])[0]["c"]
     ctx["total"] = total

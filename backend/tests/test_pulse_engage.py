@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -47,7 +47,7 @@ class EngagePageTests(TestCase):
         (root / "pulse").mkdir()
         (root / "pulse" / "latest.jpg").write_bytes(b"\xff\xd8x")
         (root / "pulse" / "live.json").write_text(json.dumps({"state": "browsing", "session": 1, "ts": datetime.now().astimezone().isoformat(), "url": "https://www.instagram.com/"}))
-        (root / "mode.json").write_text(json.dumps({"mode": "outbound", "outbound_start": datetime.now().date().isoformat()}))
+        (root / "mode.json").write_text(json.dumps({"mode": "outbound", "outbound_start": (datetime.now(engage_page.TZ).date() - timedelta(days=1)).isoformat()}))
         (root / "secret.txt").write_text("no")
         now = datetime.now().astimezone().isoformat(timespec="seconds")
         con = sqlite3.connect(root / "engage.db")
