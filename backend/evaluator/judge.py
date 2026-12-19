@@ -84,14 +84,14 @@ def sample_items(agent: str, s, e) -> list[tuple[str, str]]:
     if agent == "dm":
         rows = _rows(
             """select id, text from outreach_outreachmessage where status = 'SENT' and sent_at >= %s and sent_at < %s and text <> ''
-               order by (id * 2654435761) % 1000003 limit %s""",
+               order by (id * 2654435761) %% 1000003 limit %s""",
             [s, e, SAMPLE],
         )
         return [(f"msg:{i}", t) for i, t in rows]
     if agent == "home_posts":
         rows = _rows(
             """select id, texts ->> version::text from home_homefeedpost where status = 'sent' and sent_at >= %s and sent_at < %s
-               order by (id * 2654435761) % 1000003 limit %s""",
+               order by (id * 2654435761) %% 1000003 limit %s""",
             [s, e, SAMPLE],
         )
         return [(f"post:{i}", t) for i, t in rows if t]
@@ -99,7 +99,7 @@ def sample_items(agent: str, s, e) -> list[tuple[str, str]]:
         rows = _rows(
             """select id, concat('state=', state, ' score=', coalesce(iranian_score, 0), ' reason: ', judge_reason)
                from outreach_outreachgroup where judged_at >= %s and judged_at < %s and judge_reason <> ''
-               order by (id * 2654435761) % 1000003 limit %s""",
+               order by (id * 2654435761) %% 1000003 limit %s""",
             [s, e, SAMPLE],
         )
         return [(f"group:{i}", t) for i, t in rows]

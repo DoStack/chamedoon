@@ -79,6 +79,11 @@ class JudgeTests(TestCase):
         Label.objects.create(score=self._score("r", 5), agent="dm", verdict="good")
         self.assertFalse(judge.is_trusted("dm"))
 
+    def test_sample_queries_run_for_every_judged_agent(self):
+        now = timezone.now()
+        for agent in judge.RUBRICS:
+            self.assertEqual(judge.sample_items(agent, now - timedelta(days=7), now), [])
+
     def test_model_failure_degrades_without_raising(self):
         with mock.patch.object(judge, "sample_items", return_value=[("1", "salam")]), mock.patch("ai.openrouter.complete", return_value=_result("", ok=False)):
             out = judge.judge_agent("dm", self.week, timezone.now(), timezone.now())
