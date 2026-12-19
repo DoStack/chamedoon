@@ -20,7 +20,7 @@ from adminyar.adgroups import report, winner, yieldviews
 from home.feedposts import stats
 from home.models import FeedPostStatus
 from outreach.accounts import JOB_FIELDS
-from pulse import group_agent, people, sources_page
+from pulse import evaluator_page, group_agent, people, sources_page
 from pulse.adgroups_page import KIND_LABEL
 from pulse.agent_page import _clip, mask
 from pulse.db import one, rows, value
@@ -29,7 +29,7 @@ from pulse.views import TZ, Window, _local, _proxy_user, _render, staff_only
 
 CONSOLE = "/admin/pulse/console/"
 ACT_PATH = "/admin/outreach-console/act/"
-PAGES = {"console", "console_agents", "console_agent", "console_messages", "console_groups", "console_sources", "console_posts"}
+PAGES = {"console", "console_agents", "console_agent", "console_messages", "console_groups", "console_sources", "console_posts", "console_evaluator"}
 LIMIT = 100
 
 SAID = {"ok": "Done", "noop": "Nothing changed", "err": "Refused"}
@@ -57,6 +57,8 @@ WHAT = {
     "source_allow": "Allow source",
     "source_off": "Force source off",
     "scout_set": "Scout setting",
+    "eval_label": "Label",
+    "eval_stop": "Stop change",
 }
 CODES = {
     "expired": "the form is older than 2 hours, reload the page",
@@ -538,3 +540,14 @@ def posts(request):
 
 
 __all__ = ["overview", "agents", "agent_detail", "messages", "groups", "posts", "mask"]
+
+
+# ---------------------------------------------------------------- evaluator
+
+
+@staff_only
+def evaluator(request):
+    agent = request.GET.get("agent", "")
+    if not evaluator_page.has_tables():
+        return _console(request, "console_evaluator.html", "console_evaluator", "Evaluator", ready=False)
+    return _console(request, "console_evaluator.html", "console_evaluator", "Evaluator", ready=True, **evaluator_page.context(agent))

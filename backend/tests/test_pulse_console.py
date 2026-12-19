@@ -65,6 +65,7 @@ class PulseConsoleTests(TestCase):
             (console_pages.agents, "/admin/pulse/console/agents/"),
             (console_pages.messages, "/admin/pulse/console/messages/"),
             (console_pages.sources, "/admin/pulse/console/sources/"),
+            (console_pages.evaluator, "/admin/pulse/console/evaluator/"),
             (console_pages.groups, "/admin/pulse/console/groups/"),
             (console_pages.groups, "/admin/pulse/console/groups/?type=ad"),
             (console_pages.groups, f"/admin/pulse/console/groups/?type=outside&history={self.group.id}"),
@@ -76,6 +77,23 @@ class PulseConsoleTests(TestCase):
             body = response.content.decode()
             self.assertNotIn(EVIL, body, path)
             self.assertNotIn("data-refresh=\"1\"", body, path)
+
+    def test_evaluator_page_shows_labels_buttons_and_escapes_text(self) -> None:
+        from evaluator.models import Change, JudgeScore, Scorecard
+        from evaluator.run import week_key
+
+        week = week_key(timezone.now())
+        Scorecard.objects.create(agent="dm", week_start=week, kpis={"reply_rate": 12.5}, prior={"reply_rate": 10.0}, main_kpi="reply_rate")
+        Scorecard.objects.create(agent="instagram", week_start=week, na="No data yet")
+        JudgeScore.objects.create(agent="dm", week_start=week, ref="1", text=EVIL, scores={"natural": 4})
+        change = Change.objects.create(agent="group_scout", week_start=week, kind="scout_keywords", title=EVIL, status=Change.RUNNING)
+        body = self.page(console_pages.evaluator, "/admin/pulse/console/evaluator/").content.decode()
+        self.assertNotIn(EVIL, body)
+        self.assertIn('name="action" value="eval_label"', body)
+        self.assertIn(f'name="target" value="{change.pk}"', body)
+        self.assertIn("reply rate", body)
+        body = self.page(console_pages.evaluator, "/admin/pulse/console/evaluator/", self.reader).content.decode()
+        self.assertNotIn('name="action"', body)
 
     def test_messages_page_has_working_buttons(self) -> None:
         body = self.page(console_pages.messages, "/admin/pulse/console/messages/").content.decode()
