@@ -313,8 +313,15 @@ class JudgeTests(TestCase):
 
     def test_pending_skips_unread_and_awaiting_read(self):
         candidate("unreadaa", read={})
+        SourceCandidate.objects.create(username="nullread", state=CandidateState.FOUND)  # what find.add() creates: read_data NULL
         candidate("awaitaaa", read={"joined": True, "awaiting_read": True})
         self.assertEqual(judge.pending(self.row), [])
+
+    def test_planner_reads_candidates_with_null_read_data(self):
+        from outreach.scout import planner
+
+        cand = SourceCandidate.objects.create(username="nullread", state=CandidateState.FOUND)
+        self.assertEqual([c.pk for c in planner._unread(NOW)], [cand.pk])
 
     def test_private_preview_pass_needs_join_not_trial(self):
         cand = candidate("privateg", read={"preview_only": True, "messages": []})
