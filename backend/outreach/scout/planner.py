@@ -66,7 +66,7 @@ def covered_by_city() -> dict[str, int]:
 
 
 def _unread(at: datetime):
-    waiting = SourceCandidate.objects.filter(state=CandidateState.FOUND, forced_off=False).filter(Q(read_data={}) | Q(read_data__awaiting_read=True))
+    waiting = SourceCandidate.objects.filter(state=CandidateState.FOUND, forced_off=False).filter(Q(read_data__isnull=True) | Q(read_data={}) | Q(read_data__awaiting_read=True))
     busy = OutreachGroupAction.objects.filter(kind=GroupActionKind.SCOUT_READ, status__in=LIVE).values_list("text", flat=True)
     busy_ids = set()
     for text in busy:

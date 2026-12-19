@@ -140,6 +140,8 @@ def pending(row: OutreachSettings, limit: int = 20):
     out = []
     for candidate in found[: limit * 5]:  # the key tests run here: a SQL exclude on a missing JSON key drops the row too
         data = candidate.read_data or {}
+        if not data:  # never read yet (NULL or {}): the planner reads it first
+            continue
         if data.get("need_join") or data.get("awaiting_read"):
             continue
         out.append(candidate)
