@@ -42,7 +42,7 @@ def next_join(account: str, now: datetime | None = None) -> AdMember | None:
 
     now = now or timezone.now()
     state = AdLaneState.load()
-    if account == state.account or account not in ACCOUNTS or plan.can_work(account, state, now):
+    if account == state.account or account not in ACCOUNTS or plan.can_work(account, state, now, joining=True):
         return None
     mine = AdMember.objects.filter(account=account)
     if mine.filter(tried_at__gte=_day_start(now)).count() >= JOIN_PER_DAY:

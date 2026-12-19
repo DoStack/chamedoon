@@ -302,6 +302,7 @@ class AdForward(models.Model):
     error = models.CharField(max_length=160, blank=True)
     forward = models.OneToOneField(ForwardLog, null=True, blank=True, on_delete=models.SET_NULL, related_name="ad_plan")
     tries = models.JSONField(default=list, blank=True, help_text="Every attempt of this day: [{account, kind, at, error}]. A retry reuses this row, so a day never sends twice.")
+    skips = models.JSONField(default=list, blank=True, help_text="When no account could send: [{account, status: tried|skipped|ok, why}] for every ad account, as of the last look.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

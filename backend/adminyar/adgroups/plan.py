@@ -33,7 +33,11 @@ USED = (AdForwardStatus.PENDING, AdForwardStatus.CLAIMED, AdForwardStatus.SENT)
 GAP_LOOSE = timedelta(minutes=10)  # when the day is running out the gaps shrink to this (the claim gap still keeps forwards apart)
 LATE_PLAN = timedelta(minutes=10)  # nothing is planned or retried inside the last minutes of a group's window
 BLOCK_DAYS = 14  # an account that cannot write in a group is tried there again after this
-FALLBACK_PER_DAY = 1  # sara / saeid: at most one ad forward a day each
+FALLBACK_PER_DAY = 1  # every account but the lane account: at most one ad forward a day each
+# A pause with one of these reasons comes from first messages to strangers (DM). It does not stop a forward into a group the account already
+# joined (Mohammad 2026-12-19: when an account is paused, the others try; and a DM-only pause must not keep that account out). A pause for
+# console pause, an ad-lane stop (a write error in a group), a lane stop or "group posting held" still stops the group forwards.
+DM_ONLY_HOLDS = ("PEER_FLOOD", "PEER_FLOOD_FREE", "FLOOD_WAIT")
 # the media each kind carries (CONTENT-SPEC 2.1, 2.3, 2.5): a group that refuses it never gets that kind
 KIND_MEDIA = {"single": "photo", "three": "photo", "demand": "text", "weekly": "video", "country": "video"}
 MEDIA_WORDS = {"videos": {"video"}, "video": {"video"}, "roundvideos": {"video"}, "photos": {"photo"}, "photo": {"photo"}, "plain": {"text"}, "text": {"text"},
@@ -153,8 +157,9 @@ def window_open(group: TargetGroup, day, now: datetime) -> bool:
 
 
 # --- accounts: holds, blocks, daily cap ---------------------------------------------------
-def account_hold(account: str, state: AdLaneState, now: datetime) -> str:
-    """"" when the account may forward now, else why not (hold, disabled, logged out)."""
+def account_hold(account: str, state: AdLaneState, now: datetime, joining: bool = False) -> str:
+    """"" when the account may forward now, else why not (hold, disabled, logged out). A DM-only pause (DM_ONLY_HOLDS) does not stop forwards;
+    it still stops joining a new group (`joining`)."""
     if account == state.account and state.account_stop_until and state.account_stop_until > now:
         return f"{account} hold until {state.account_stop_until:%Y-%m-%d %H:%M} UTC"
     from outreach.models import OutreachAccount
@@ -166,7 +171,7 @@ def account_hold(account: str, state: AdLaneState, now: datetime) -> str:
         return f"{account} is switched off"
     if not row.session_ok:
         return f"{account} is logged out"
-    if row.paused_until and row.paused_until > now:
+    if row.paused_until and row.paused_until > now and (joining or (row.pause_reason or "") not in DM_ONLY_HOLDS):
         return f"{account} paused until {row.paused_until:%Y-%m-%d %H:%M} UTC ({row.pause_reason or 'pause'})"
     held = group_post_held(row, now)
     if held:
@@ -234,14 +239,56 @@ def account_load(account: str, due: datetime, exclude_pk: int | None = None) -> 
     return fallback_used_today(account, due, exclude_pk)
 
 
+def failed_today(row: AdForward | None) -> dict[str, str]:
+    """{account: error} of the accounts that already failed with a write error in this group's day row. Never tried again the same day
+    (a media refusal is not one: that account still tries another post kind)."""
+    from adminyar.adgroups import results
+
+    out: dict[str, str] = {}
+    for t in (row.tries or []) if row is not None else []:
+        error = str(t.get("error", ""))
+        if results.code_of(error) in (*results.ACCOUNT_FAILS, *results.ACCOUNT_STOPS):
+            out[str(t.get("account", ""))] = error[:40]
+    return out
+
+
+def account_report(group: TargetGroup, state: AdLaneState, now: datetime, row: AdForward | None = None) -> list[dict]:
+    """Every ad account, one line each: {account, status, why}. status: "tried" (it failed here today), "skipped" (it could not take the send),
+    "ok" (it could). Stored on a send that found no account, so Pulse can say who was tried and why each one was left out."""
+    from adminyar.adgroups import ACCOUNTS
+
+    members, blocked, failed = set(members_of(group, state)), blocked_accounts(group, now), failed_today(row)
+    out = []
+    for account in ACCOUNTS:
+        if account in failed:
+            out.append({"account": account, "status": "tried", "why": failed[account]})
+        elif account not in members:
+            out.append({"account": account, "status": "skipped", "why": "not a member of the group"})
+        elif account in blocked:
+            out.append({"account": account, "status": "skipped", "why": f"blocked in the group: {blocked[account]}"})
+        else:
+            hold = account_hold(account, state, now)
+            if hold:
+                out.append({"account": account, "status": "skipped", "why": hold})
+            elif account != state.account and fallback_used_today(account, now, row.pk if row else None) >= FALLBACK_PER_DAY:
+                out.append({"account": account, "status": "skipped", "why": f"daily cap reached ({FALLBACK_PER_DAY} a day, already forwarded today)"})
+            else:
+                out.append({"account": account, "status": "ok", "why": ""})
+    return out
+
+
 def eligible_accounts(group: TargetGroup, state: AdLaneState, now: datetime, row: AdForward | None = None) -> tuple[list[str], list[str]]:
     """(accounts that may send into this group now, why the others cannot)."""
     blocked = blocked_accounts(group, now)
+    failed = failed_today(row)
     ok: list[str] = []
     reasons: list[str] = []
     for account in members_of(group, state):
         if account in blocked:
             reasons.append(f"{account}: {blocked[account]}")
+            continue
+        if account in failed:
+            reasons.append(f"{account}: tried today, {failed[account]}")
             continue
         hold = account_hold(account, state, now)
         if hold:
@@ -356,9 +403,14 @@ def plan_day(now: datetime | None = None) -> list[AdForward]:
             else:
                 rebalance(existing, group, state, now)
             continue
-        account, _why = pick_account(group, state, now)
+        account, why = pick_account(group, state, now)
         if not account:
-            continue  # a hold or no free account: planned again when it ends, while the window is open
+            # a hold or no free account: planned again when it frees up, while the window is open. Once the window is open the miss
+            # is written down (a failed, retryable row) so the Forwards page says who was tried and why each was skipped.
+            if local >= start and members_of(group, state):
+                AdForward.objects.create(group=group, channel=group.channel, kind="", message_ids=[], day=day, due_at=now, account=state.account,
+                                         status=AdForwardStatus.FAILED, done_at=now, error=f"no account: {why}"[:160], skips=account_report(group, state, now))
+            continue
         kind, ids = _kind_for(group, state, now, day, planned.get(day, []))
         if not kind:
             continue
@@ -386,7 +438,7 @@ def lane_open(state: AdLaneState, now: datetime) -> str:
     return ""
 
 
-def can_work(account: str, state: AdLaneState, now: datetime) -> str:
+def can_work(account: str, state: AdLaneState, now: datetime, joining: bool = False) -> str:
     """"" when this account may take an ad task now, else why not. Replaces lane_open for the fallback accounts."""
     if not state.enabled:
         return "lane off"
@@ -396,7 +448,7 @@ def can_work(account: str, state: AdLaneState, now: datetime) -> str:
 
     if account not in ACCOUNTS:
         return "not an ad account"
-    return account_hold(account, state, now)
+    return account_hold(account, state, now, joining)
 
 
 def has_due(account: str, now: datetime | None = None) -> bool:

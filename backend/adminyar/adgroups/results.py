@@ -158,6 +158,11 @@ def mark_account(group: TargetGroup, account: str, code: str, now: datetime) -> 
     row = OutreachAccount.objects.filter(name=account).first()
     if code == "banned" and row is not None and pl.group_post_held(row, now):
         return  # a held account is refused everywhere by Telegram (USER_BANNED_IN_CHANNEL): that says nothing about this group
+    if code == "banned" and row is not None and row.paused_until and row.paused_until > now and (row.pause_reason or "") in pl.DM_ONLY_HOLDS:
+        # a DM-limited account that is now refused in a group: the account is restricted, not this group. Stop its group sends for the day.
+        stop_account(f"{account} refused in a group while DM-limited ({now:%Y-%m-%d}): ad forwards stop for the day", now,
+                     pl.toronto_day_range(now)[1] - now, account=account)
+        return
     blocked = dict(group.ad_blocked or {})
     blocked[account] = f"{now:%Y-%m-%d}:{code.replace('_', ' ')}"
     group.ad_blocked = blocked
@@ -188,6 +193,8 @@ def place(plan: AdForward, now: datetime, taken: list | None = None, planned: di
         if pl.all_blocked(group, state, now):
             stop_group(group, f"no account can write in the group: {pl.block_note(group, now)}", now)
             return "all accounts blocked"
+        plan.skips = pl.account_report(group, state, now, plan)
+        plan.save(update_fields=["skips"])
         return f"no account: {why}"[:160]
     tried = {t.get("kind") for t in plan.tries or [] if retry_class(str(t.get("error", ""))) == "media" or str(t.get("error", "")).startswith("source_gone")}
     kind, ids = pl._kind_for(group, state, now, day, (planned or {}).get(day, []), frozenset(tried))

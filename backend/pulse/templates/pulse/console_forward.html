@@ -14,6 +14,7 @@
   {% if f.gone_at %}<dt>Gone</dt><dd>{{ f.gone_at }}</dd>{% endif %}
   {% if f.reactions is not None or f.replies is not None %}<dt>Reactions · replies</dt><dd>{{ f.reactions|default_if_none:"—" }} · {{ f.replies|default_if_none:"—" }}</dd>{% endif %}
   {% if f.error %}<dt>Error</dt><dd>{{ f.error }}</dd>{% endif %}
+  {% for t in f.skips %}<dt>{{ t.account }}</dt><dd><span class="pill {% if t.status == 'tried' %}bad{% else %}warn{% endif %}">{{ t.status }}</span> <span dir="auto">{{ t.why }}</span></dd>{% endfor %}
 </dl></div></div>
 <div class="card c6"><header><h2>Post views</h2>{% if now_at %}<span class="sp"></span><span class="muted">now = {{ now_at }}</span>{% endif %}</header><div class="body">
   {% for label, v, pct, is_now in steps %}<div class="hr"><span class="n">{{ label }}</span><span class="rate"><i><b style="width:{{ pct }}%{% if is_now %};background:var(--accent){% endif %}"></b></i></span><span class="t">{{ v|default_if_none:"…"|intcomma }}</span></div>{% endfor %}
