@@ -22,12 +22,12 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="homelisting",
             name="geo_precision",
-            field=models.CharField(blank=True, help_text="house: street and number. postcode: a full Canadian postcode. Blank: no pin.", max_length=8),
+            field=models.CharField(blank=True, db_default="", default="", help_text="house: street and number. postcode: a full Canadian postcode. Blank: no pin.", max_length=8),
         ),
         migrations.AddField(
             model_name="homelisting",
             name="geo_text",
-            field=models.CharField(blank=True, help_text="The address or postcode the pin came from, as the post wrote it.", max_length=120),
+            field=models.CharField(blank=True, db_default="", default="", help_text="The address or postcode the pin came from, as the post wrote it.", max_length=120),
         ),
         migrations.AddField(
             model_name="homelisting",
