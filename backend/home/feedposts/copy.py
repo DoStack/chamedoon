@@ -178,7 +178,8 @@ def when_for(post: HomeFeedPost, now: datetime | None = None) -> str:
 
 
 def footer(post: HomeFeedPost) -> str:
-    return f"@{post.channel.username} · {FOOTER_BOT}"
+    """The two mentions, each on its own line (Mohammad 2026-12-19)."""
+    return f"@{post.channel.username}\n{FOOTER_BOT}"
 
 
 def render(post: HomeFeedPost, version: int | None = None) -> str:

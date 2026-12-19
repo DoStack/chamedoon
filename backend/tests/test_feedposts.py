@@ -175,7 +175,7 @@ class TextTests(Cases):
         post = self.post(item, version=1)
         out = copy.render(post)
         self.assertIn(f'<a href="{start.url("Toronto", post.pk, 1)}">', out)
-        self.assertTrue(out.endswith("@chamedoon_toronto_khane · @chamedoon_home_bot"))
+        self.assertTrue(out.endswith("\n\n@chamedoon_toronto_khane\n@chamedoon_home_bot"))
         post.photos = []
         self.assertNotIn("<a href", copy.render(post))
         self.assertIn("hp_toronto_", start.param("Toronto", post.pk, 2))
