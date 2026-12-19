@@ -170,7 +170,7 @@ where f.status in ('sent', 'failed') and coalesce(f.done_at, f.due_at) >= %(sinc
   and (%(q)s = '' or g.username ilike %(like)s or g.title ilike %(like)s)
 """
 FORWARD_COLS = """
-f.id, f.account, f.kind, f.status, f.error, f.tries, f.group_message_id, f.message_ids, coalesce(f.done_at, f.due_at) at,
+f.id, f.account, f.kind, f.status, f.error, f.tries, f.skips, f.group_message_id, f.message_ids, coalesce(f.done_at, f.due_at) at,
 g.id group_id, g.username group_username, g.title group_title, g.chat_id group_chat_id, c.username channel,
 l.stay_1h, l.stay_24h, l.stay_72h, l.gone_at, l.alive, l.reactions, l.replies, l.views_start, v.stages, v.now_at,
 post.id post_id, post.texts, post.version, post.photos
@@ -246,6 +246,8 @@ def _shape(r: dict) -> dict:
         last = "72h" if r["stay_72h"] else "24h" if r["stay_24h"] else "1h" if r["stay_1h"] else ""
         r["stay"], r["stay_pill"] = (f"✓ {last}", "ok") if last else ("…", "n")
     r["tries"] = [t for t in _list(r.get("tries")) if isinstance(t, dict)]
+    r["skips"] = [t for t in _list(r.get("skips")) if isinstance(t, dict) and t.get("status") != "ok"] if r["status"] == "failed" else []
+    r["skip_text"] = "; ".join(f"{t.get('account')}: {t.get('why')}" for t in r["skips"])
     return r
 
 

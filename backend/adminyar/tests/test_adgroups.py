@@ -260,10 +260,11 @@ class WinnerTests(TestCase):
         self.group = ad_group("grp_w", self.ch)
         lane_on()
         self.start = NOW - timedelta(days=10)
+        self.seq = iter(range(10_000))  # unique message ids (was hash(kind), which collides on some PYTHONHASHSEEDs)
 
     def log(self, kind, day, gain, alive=True, n=0):
         at = self.start + timedelta(days=day, minutes=n)
-        return ForwardLog.objects.create(group=self.group, group_message_id=1000 + day * 10 + n + hash(kind) % 7, source="ad", account="monis", channel=self.ch, channel_message_id=1,
+        return ForwardLog.objects.create(group=self.group, group_message_id=1000 + next(self.seq), source="ad", account="monis", channel=self.ch, channel_message_id=1,
                                          kind=kind, posted_at=at, views_start=100, views_24h=100 + gain if alive else None, alive=alive)
 
     def fill(self, per_kind: dict):
@@ -778,7 +779,7 @@ class ResilienceTests(TestCase):
     def test_held_account_is_never_forced(self):
         from outreach.models import OutreachAccount
 
-        OutreachAccount.objects.filter(name="sara").update(paused_until=NOW + timedelta(days=2), pause_reason="PEER_FLOOD")
+        OutreachAccount.objects.filter(name="sara").update(paused_until=NOW + timedelta(days=2), pause_reason="ad_lane_stop")
         made = plan.plan_day(NOW)
         self.assertNotIn("sara", self.accounts(made))
         self.assertIsNone(plan.claim_next("sara", NOW + timedelta(hours=4)))
@@ -851,7 +852,7 @@ class JoinTests(TestCase):
         from outreach.models import OutreachAccount
 
         OutreachAccount.objects.filter(name="sara").update(paused_until=NOW + timedelta(days=1), pause_reason="PEER_FLOOD")
-        self.assertIsNone(joins.next_join("sara", NOW))
+        self.assertIsNone(joins.next_join("sara", NOW))  # a DM limit still stops joining new groups
 
     def test_banned_and_no_write_groups_are_skipped(self):
         for g in self.groups[:5]:
@@ -922,3 +923,94 @@ class HeldAccountTests(TestCase):
 
     def test_non_group_account_is_not_held_by_this_rule(self):
         self.assertEqual(plan.group_post_held(__import__("outreach.models", fromlist=["OutreachAccount"]).OutreachAccount.objects.get(name="fateme"), NOW), "")
+
+
+class DmHoldTests(TestCase):
+    """2026-12-19: a DM-only pause (PEER_FLOOD, FLOOD_WAIT) does not keep an account out of group forwards it is due for; a write error does."""
+
+    def setUp(self):
+        patcher = mock.patch.object(_limits, "post_block", _REAL_POST_BLOCK)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.ch = channel()
+        feed_post(self.ch, "single", 11)
+        feed_post(self.ch, "three", 12)
+        self.groups = [ad_group(f"dm_{i}", self.ch) for i in range(3)]
+        lane_on()
+        team("monis", "fateme", "niloofar", "sara", "saeid")
+        for g in self.groups:
+            member(g, "fateme", "niloofar")
+
+    def pause(self, name, reason):
+        from outreach.models import OutreachAccount
+
+        OutreachAccount.objects.filter(name=name).update(paused_until=NOW + timedelta(days=1), pause_reason=reason)
+
+    def test_dm_pause_does_not_hold_forwards(self):
+        for reason in ("PEER_FLOOD", "PEER_FLOOD_FREE", "FLOOD_WAIT"):
+            self.pause("fateme", reason)
+            self.assertEqual(plan.account_hold("fateme", AdLaneState.load(), NOW), "", reason)
+
+    def test_other_pauses_still_hold(self):
+        for reason in ("ad_lane_stop", "console: stopped", ""):
+            self.pause("fateme", reason)
+            self.assertIn("paused until", plan.account_hold("fateme", AdLaneState.load(), NOW), reason)
+
+    def test_dm_pause_still_stops_joins(self):
+        self.pause("fateme", "PEER_FLOOD")
+        self.assertIn("paused until", plan.account_hold("fateme", AdLaneState.load(), NOW, joining=True))
+
+    def test_monis_dm_paused_sends_its_due_forward(self):
+        self.pause("monis", "PEER_FLOOD_FREE")
+        made = plan.plan_day(NOW)
+        self.assertTrue(made)
+        self.assertIn("monis", {r.account for r in made})
+        row = [r for r in made if r.account == "monis"][0]
+        self.assertEqual(plan.claim_next("monis", row.due_at + timedelta(minutes=1)).pk, row.pk)
+
+    def test_held_sara_and_saeid_stay_out_even_when_dm_paused(self):
+        self.pause("sara", "PEER_FLOOD")
+        self.assertIn("group posting held", plan.account_hold("sara", AdLaneState.load(), NOW))
+        self.assertIn("group posting held", plan.account_hold("saeid", AdLaneState.load(), NOW))
+
+    def test_write_error_stops_the_account_and_passes_the_send(self):
+        group = self.groups[0]
+        row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="fateme")
+        out = results.report_forward(row, ok=False, error="peer_flood", now=NOW)
+        self.assertNotEqual(out.account, "fateme")
+        self.assertIn("paused until", plan.account_hold("fateme", AdLaneState.load(), NOW))
+        again = results.place(out, NOW) if out.status != AdForwardStatus.PENDING else ""
+        self.assertEqual(again, "")
+        out.refresh_from_db()
+        self.assertNotEqual(out.account, "fateme")  # never the same account in the same group the same day
+
+    def test_banned_while_dm_limited_is_an_account_stop_not_a_group_ban(self):
+        self.pause("fateme", "PEER_FLOOD")
+        group = self.groups[0]
+        row = AdForward.objects.create(group=group, channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.CLAIMED, claimed_at=NOW, account="fateme")
+        results.report_forward(row, ok=False, error="banned", now=NOW)
+        group.refresh_from_db()
+        self.assertNotIn("fateme", group.ad_blocked or {})
+        self.assertEqual(AdMember.objects.get(group=group, account="fateme").state, "member")
+        self.assertIn("paused until", plan.account_hold("fateme", AdLaneState.load(), NOW))
+
+    def test_missed_send_says_who_was_tried_and_why(self):
+        from outreach.models import OutreachAccount
+
+        state = AdLaneState.load()
+        state.account_stop_until = NOW + timedelta(days=1)
+        state.stop_reason = "monis limited"
+        state.save()
+        OutreachAccount.objects.filter(name="fateme").update(paused_until=NOW + timedelta(days=1), pause_reason="ad_lane_stop")
+        AdForward.objects.create(group=self.groups[1], channel=self.ch, kind="single", message_ids=[11], day=NOW.date(), due_at=NOW, status=AdForwardStatus.SENT, account="niloofar", done_at=NOW)
+        plan.plan_day(NOW)
+        row = AdForward.objects.get(group=self.groups[0], day=NOW.date())
+        self.assertEqual(row.status, AdForwardStatus.FAILED)
+        self.assertTrue(row.error.startswith("no account"))
+        by = {s["account"]: s for s in row.skips}
+        self.assertEqual(set(by), {"monis", "sara", "saeid", "fateme", "niloofar"})
+        self.assertIn("hold until", by["monis"]["why"])
+        self.assertEqual(by["niloofar"]["status"], "skipped")
+        self.assertIn("daily cap", by["niloofar"]["why"])
+        self.assertIn("paused until", by["fateme"]["why"])
+        self.assertIn("not a member", by["sara"]["why"])
