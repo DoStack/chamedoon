@@ -21,7 +21,27 @@
     <input type="number" name="value" min="0" max="10000" aria-label="New value" required><input type="text" name="why" placeholder="Reason" required><button class="btn" type="submit">Change</button></form>{% endif %}
 </div></div>
 
-<div class="card"><header><h2>Last 14 days</h2></header><div class="body"><div class="ch" id="ch-daily"></div></div></div>
+<div class="card"><header><h2>Messages per day</h2></header><div class="body"><div class="ch" id="ch-daily"></div></div></div>
+
+<div class="kpis">
+  <span class="kpi"><span class="l">Forwards</span><span class="v">{{ history.totals.forwards }}</span></span>
+  <span class="kpi"><span class="l">DMs sent</span><span class="v">{{ history.totals.dms }}</span></span>
+  <span class="kpi"><span class="l">Replies</span><span class="v">{{ history.totals.replies }}</span></span>
+  <span class="kpi"><span class="l">Joins</span><span class="v">{{ history.totals.joins }}</span></span>
+  <span class="kpi"><span class="l">Holds</span><span class="v">{{ history.totals.holds }}</span></span>
+</div>
+<div class="grid">
+<div class="card c5"><header><h2>Day by day</h2></header>
+  <div class="tw"><table><thead><tr><th>Day</th><th class="r">Forwards</th><th class="r">DMs</th><th class="r">Replies</th><th class="r">Joins</th><th class="r">Holds</th><th class="r">Problems</th></tr></thead><tbody>
+  {% for d in history.days %}<tr class="click" onclick="location.href='{{ d.link }}'"><td><a class="rowlink" href="{{ d.link }}">{{ d.label }}</a></td><td class="r">{{ d.forwards }}</td><td class="r">{{ d.dms }}</td><td class="r">{{ d.replies }}</td><td class="r">{{ d.joins }}</td>
+    <td class="r">{% if d.holds %}<span class="pill warn">{{ d.holds }}</span>{% else %}0{% endif %}</td><td class="r">{% if d.problems %}<span class="pill bad">{{ d.problems }}</span>{% else %}0{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">Nothing in this range.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card c7"><header><h2>Timeline</h2><span class="sp"></span><a href="/admin/pulse/console/activity/?actor={{ a.name }}&{{ range_param }}">All</a></header><div class="body"><ul class="tl">
+  {% for t in history.timeline %}{% if t.day %}<span class="day">{{ t.day }}</span>{% endif %}<li class="{% if t.pill == 'bad' %}bad{% elif t.agent == 'dm' %}db{% endif %}"><span class="t">{{ t.time }}</span><span class="dot"></span>
+    <span class="e"><b>{{ t.action }}</b> <span dir="auto">{{ t.target_label }}</span> <span class="pill {{ t.pill }}">{{ t.outcome }}</span><small>{{ t.agent_label }}{% if t.numbers %} · {{ t.numbers }}{% endif %}{% if t.reason %} · <span dir="auto">{{ t.reason|truncatechars:120 }}</span>{% endif %}</small></span>
+    {% if t.link %}<a class="tg" href="{{ t.link }}" target="_blank" rel="noopener">↗</a>{% endif %}</li>
+  {% empty %}<li><span></span><span></span><span class="muted">Nothing in this range.</span></li>{% endfor %}</ul></div></div>
+</div>
 
 <div class="card"><header><h2>Events</h2></header>
   <div class="tw"><table><thead><tr><th>When</th><th>Code</th><th>Who</th><th>Detail</th></tr></thead><tbody>

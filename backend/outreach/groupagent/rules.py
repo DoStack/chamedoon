@@ -58,6 +58,11 @@ def prefilter(title: str, about: str, *, members: int, msgs_24h: int | None, meg
 
 def score(group: OutreachGroup, *, msgs_24h: int | None, sample: list[str]) -> int:
     """0 to 100: size, activity, Persian talk, our city named."""
+    return min(100, sum(score_parts(group, msgs_24h=msgs_24h, sample=sample).values()))
+
+
+def score_parts(group: OutreachGroup, *, msgs_24h: int | None, sample: list[str]) -> dict[str, int]:
+    """The rules score in its parts (size up to 40, activity 25, Persian talk 15, our city named 20), kept with each decision."""
     members = max(int(group.members or 0), 0)
     size = min(40, max(0, int(14 * math.log10(max(members, 1)) - 14))) if members else 0
     active = 0 if not msgs_24h else 25 if msgs_24h >= 50 else 18 if msgs_24h >= 15 else 10 if msgs_24h >= 5 else 4
@@ -66,7 +71,7 @@ def score(group: OutreachGroup, *, msgs_24h: int | None, sample: list[str]) -> i
     persian = 15 if letters and len(PERSIAN.findall(text)) / len(letters) >= 0.7 else 0
     where = f"{group.title} {group.about}".lower()
     city = 20 if any(name.lower() in where for name in city_names(group.city)) else 0
-    return min(100, size + active + persian + city)
+    return {"size": size, "activity": active, "persian": persian, "city": city}
 
 
 SYSTEM = (

@@ -54,7 +54,7 @@ def parse(text: str) -> dict:
 
 def _line(item: dict) -> str:
     text = " ".join(str(item.get("text") or "").split())[:MESSAGE_CHARS]
-    return f"[{item.get('at', '')}] {text}"
+    return f"[{item.get('date') or item.get('at') or ''}] {text}"
 
 
 def prompt(candidate: SourceCandidate, at: datetime) -> str:

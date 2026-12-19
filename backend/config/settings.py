@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "home_api.apps.HomeApiConfig",
     "aisearch.apps.AisearchConfig",
     "adminyar.apps.AdminyarConfig",
+    "activity.apps.ActivityConfig",
     "web.apps.WebConfig",
     "evaluator.apps.EvaluatorConfig",
 ]
@@ -394,6 +395,8 @@ OUTREACH_ENABLED = os.environ.get("OUTREACH_ENABLED", "false").lower() in {"1", 
 OUTREACH_SENDING_ENABLED = os.environ.get("OUTREACH_SENDING_ENABLED", "false").lower() in {"1", "true", "yes"}
 OUTREACH_ENABLED_KINDS = os.environ.get("OUTREACH_ENABLED_KINDS", "S1,S1B,P1,P1Q").strip()
 OUTREACH_VERCEL_SENDER = os.environ.get("OUTREACH_VERCEL_SENDER", "false").lower() in {"1", "true", "yes"}
+# Agents outside this app (Instagram agent on VM 101, host-health script) send their events to /api/internal/agent-events/ with this.
+AGENT_EVENTS_SECRET = os.environ.get("AGENT_EVENTS_SECRET", "").strip()
 OUTREACH_SERVICE_SECRET = os.environ.get("OUTREACH_SERVICE_SECRET", "").strip()
 # Fallback when OUTREACH_SERVICE_SECRET is unset: SHA-256 of the worker's secret. Only the hash is public.
 OUTREACH_SERVICE_SECRET_SHA256 = os.environ.get(

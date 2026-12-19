@@ -111,12 +111,23 @@ def judge(group: OutreachGroup, data: dict, *, msgs_24h: int | None, now: dateti
     alive = bool(isinstance(days, (int, float)) and days <= ALIVE_DAYS) if days is not None else bool(msgs_24h)
     can_post = "closed" if data.get("can_send") is False else got["can_post"]
     sample = [str(item) for item in (data.get("sample") or [])][:40]
-    total = round(0.5 * got["iranian"] + 0.5 * rules.score(group, msgs_24h=msgs_24h, sample=sample))
+    parts = rules.score_parts(group, msgs_24h=msgs_24h, sample=sample)
+    rules_score = min(100, sum(parts.values()))
+    total = round(0.5 * got["iranian"] + 0.5 * rules_score)
     group.iranian_score, group.can_post, group.competitor = got["iranian"], can_post, got["competitor"]
     group.alive, group.topic, group.judge_reason = alive, got["topic"], got["reason"]
     group.score, group.judged_at = total, now
     group.save(update_fields=["iranian_score", "can_post", "competitor", "alive", "topic", "judge_reason", "score", "judged_at"])
-    return {**got, "can_post": can_post, "alive": alive, "score": total}
+    return {**got, "can_post": can_post, "alive": alive, "score": total, "rules_score": rules_score, "parts": parts}
+
+
+def record_of(result: dict, why: str) -> dict:
+    """What a judged decision keeps: score, its parts and the gate result, as they were at that moment (shown in the console)."""
+    return {
+        "score": result["score"], "iranian": result["iranian"], "rules_score": result.get("rules_score"), "parts": result.get("parts") or {},
+        "can_post": result["can_post"], "competitor": result["competitor"], "alive": result["alive"], "topic": result["topic"],
+        "min_iranian": MIN_IRANIAN, "min_score": limits.MIN_SCORE_TO_JOIN, "gate": "pass" if not why else "fail",
+    }
 
 
 def gate(result: dict) -> str:

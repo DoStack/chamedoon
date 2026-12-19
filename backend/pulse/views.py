@@ -196,7 +196,7 @@ def _render(request, template: str, page: str, title: str, charts: dict | None =
             "ph": posthog.project_url(),
             "waiting_badge": _waiting_count(),
             "doubt_badge": value("select count(*) from home_homelisting where needs_review and status='active'"),
-            "auto_refresh": page not in {"posts", "post", "user", "users", "console_agent", "console_agents", "console_messages", "console_groups", "console_posts", "console_sources", "console_evaluator", "console"},
+            "auto_refresh": page not in {"posts", "post", "user", "users", "console_agent", "console_agents", "console_messages", "console_groups", "console_posts", "console_sources", "console", "console_activity", "console_forwards", "console_evaluator"},
         }
     )
     return render(request, f"pulse/{template}", context)

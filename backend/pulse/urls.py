@@ -1,6 +1,6 @@
 from django.urls import path
 
-from pulse import adgroups_page, agent_page, console_pages, feedposts_page, views
+from pulse import activity_pages, adgroups_page, agent_page, console_pages, feedposts_page, views
 
 app_name = "pulse"
 urlpatterns = [
@@ -25,6 +25,9 @@ urlpatterns = [
     path("admin/pulse/console/sources/", console_pages.sources, name="console_sources"),
     path("admin/pulse/console/evaluator/", console_pages.evaluator, name="console_evaluator"),
     path("admin/pulse/console/posts/", console_pages.posts, name="console_posts"),
+    path("admin/pulse/console/activity/", activity_pages.activity, name="console_activity"),
+    path("admin/pulse/console/forwards/", activity_pages.forwards, name="console_forwards"),
+    path("admin/pulse/console/forwards/<int:pk>/", activity_pages.forward_detail, name="console_forward"),
     path("admin/pulse/promo/", views.promo, name="promo"),
     path("admin/pulse/pipeline/", views.pipeline, name="pipeline"),
     path("admin/pulse/posts/", views.posts, name="posts"),

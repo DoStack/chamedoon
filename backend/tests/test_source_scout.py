@@ -317,6 +317,10 @@ class JudgeTests(TestCase):
         candidate("awaitaaa", read={"joined": True, "awaiting_read": True})
         self.assertEqual(judge.pending(self.row), [])
 
+    def test_prompt_carries_the_worker_message_date(self):
+        cand = candidate("datedaaa", read={"messages": [{"text": "اجاره", "date": "2026-12-18T10:00:00+00:00"}]})
+        self.assertIn("[2026-12-18T10:00:00+00:00]", judge.prompt(cand, NOW))
+
     def test_planner_reads_candidates_with_null_read_data(self):
         from outreach.scout import planner
 
