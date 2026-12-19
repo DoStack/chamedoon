@@ -16,7 +16,7 @@ from adminyar.models import AdminUser, ForwardLog, PostViewSnapshot, TargetGroup
 from home import bot as home_bot
 from home.content import schedule
 from home.entry import record_open
-from home.feedposts import ab, check, copy, first, gate, pick, plan, send, start, stats
+from home.feedposts import ab, check, copy, first, gate, pick, plan, retone, send, start, stats
 from home.models import (
     FeedPostKind,
     FeedPostStatus,
@@ -196,6 +196,120 @@ class TextTests(Cases):
         dem = copy.demand("Berlin", 70)
         self.assertIn("۷۰", dem["1"])
         self.assertIn("۷۰", dem["2"])
+
+
+class NewsToneTests(Cases):
+    BANNED = ("برخوردیم", "پیدا کردیم", "دیدیم", "پیدا می‌شه")
+
+    def post(self, item, **extra) -> HomeFeedPost:
+        return HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[item.pk], texts=copy.single(item), facts=copy.facts_of(item),
+                                           link_label=copy.LINK_LABEL[FeedPostKind.SINGLE], photos=["u1", "u2"], **extra)
+
+    def home(self, n, **kw):
+        return Cases.home(self, n, **kw)
+
+    def texts(self) -> list[str]:
+        homes = [self.home(i, area=a) for i, a in ((1, "North York"), (2, "Scarborough"), (3, "Etobicoke"))]
+        out = [*copy.single(homes[0]).values(), *copy.three(homes).values(), *copy.demand("Berlin", 58).values()]
+        return out
+
+    def test_no_discovery_wording_and_brand_has_kasra(self) -> None:
+        for text in self.texts():
+            for word in self.BANNED:
+                self.assertNotIn(word, text)
+            self.assertNotIn("چمدون خانه", text)
+        for text in self.texts()[:-2]:
+            self.assertIn("چمدونِ خانه", text)
+
+    def test_single_is_headline_details_when_cta(self) -> None:
+        item = self.home(1)
+        one, two = copy.single(item)["1"].splitlines(), copy.single(item)["2"].splitlines()
+        self.assertEqual(one[0], "واحد خوش‌قیمت نورث یورک")
+        self.assertTrue(two[0].startswith("واحد خوش‌قیمت نورث یورک، ماهی "))
+        for lines in (one, two):
+            self.assertEqual(lines[-2], "{when} در چمدونِ خانه ثبت شده.")
+            self.assertEqual(lines[-1], "برای دیدن این آگهی و بهترین آگهی‌های خونه در تورنتو از چمدونِ خانه استفاده کنید.")
+
+    def test_three_and_demand_state_the_fact(self) -> None:
+        homes = [self.home(i, area=a) for i, a in ((1, "North York"), (2, "Scarborough"), (3, "Etobicoke"))]
+        one = copy.three(homes)["1"].splitlines()
+        self.assertTrue(one[0].startswith("سه واحد خوش‌قیمت تورنتو"))
+        self.assertEqual(one[-2], "{when} در چمدونِ خانه ثبت شده‌ان.")
+        self.assertIn("بهترین آگهی‌های خونه در تورنتو از چمدونِ خانه", one[-1])
+        self.assertTrue(copy.demand("Berlin", 58)["1"].startswith("این هفته ۵۸ نفر تو برلین دنبال خونه‌ان."))
+        self.assertTrue(copy.demand("Berlin", 58)["2"].startswith("این هفته ۵۸ نفر تو برلین دنبال خونه‌ان."))
+
+    def test_cta_names_the_channel_city_not_the_suburb(self) -> None:
+        item = self.home(1, area="Thornhill")
+        HomeListing.objects.filter(pk=item.pk).update(city="Richmond Hill")
+        item.refresh_from_db()
+        self.assertIn("خونه در تورنتو از", copy.single(item, "Toronto")["1"])
+        self.assertIn("خونه در تورنتو از", copy.three([item, item, item], "Toronto")["2"])
+
+    def test_when_word_follows_the_real_posting_time(self) -> None:
+        tz = schedule.tz_of(self.channel)
+        now = timezone.now()
+        self.assertEqual(copy.when_text([now - timedelta(minutes=5)], now, tz), "امروز")
+        self.assertEqual(copy.when_text([now - timedelta(days=2)], now, tz), "این هفته")
+        self.assertEqual(copy.when_text([now - timedelta(days=10)], now, tz), "هفته‌ی گذشته")
+        self.assertEqual(copy.when_text([now, now - timedelta(days=3)], now, tz), "این هفته")
+        self.assertEqual(copy.when_text([], now, tz), "اخیراً")
+
+    def test_render_fills_the_when_word_and_old_posts_are_untouched(self) -> None:
+        item = self.home(1)
+        post = self.post(item, version=1)
+        out = copy.render(post)
+        self.assertNotIn("{when}", out)
+        self.assertRegex(out, r"(امروز|این هفته|هفته‌ی گذشته) در چمدونِ خانه ثبت شده\.")
+        post.facts = {}  # an older draft without a posting time
+        self.assertIn("اخیراً در چمدونِ خانه ثبت شده.", copy.render(post))
+        post.texts = {"1": "متن قدیمی", "2": "x"}
+        self.assertIn("متن قدیمی", copy.render(post))
+
+
+class RetoneTests(Cases):
+    OLD = {"1": "به این آگهی برخوردیم", "2": "پیدا کردیم"}
+
+    def test_waiting_posts_are_rewritten_and_sent_ones_are_not(self) -> None:
+        item = self.home(1)
+        base = dict(channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[item.pk], texts=self.OLD, facts={"place": "x", "price": "y"}, photos=["a", "b"])
+        draft = HomeFeedPost.objects.create(**base, status=FeedPostStatus.DRAFT)
+        ok = HomeFeedPost.objects.create(**base, status=FeedPostStatus.APPROVED, version=2)
+        sent = HomeFeedPost.objects.create(**base, status=FeedPostStatus.SENT)
+        gone = HomeFeedPost.objects.create(**{**base, "listing_ids": [999999]}, status=FeedPostStatus.DRAFT)
+        demand = HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.DEMAND, texts=self.OLD, facts={"seekers": 58, "days": 7}, status=FeedPostStatus.DRAFT)
+        done, skipped = retone.retone_waiting()
+        self.assertEqual((done, skipped), ([draft.pk, ok.pk, demand.pk], [gone.pk]))
+        for post in (draft, ok, demand, gone, sent):
+            post.refresh_from_db()
+        self.assertNotIn("برخوردیم", draft.texts["1"])
+        self.assertIn("{when}", draft.texts["1"])
+        self.assertEqual((ok.version, ok.status, ok.photos), (2, FeedPostStatus.APPROVED, ["a", "b"]))
+        self.assertIn("posted_at", ok.facts)
+        self.assertEqual(draft.facts["place"], copy.facts_of(item)["place"])
+        self.assertTrue(demand.texts["1"].startswith("این هفته ۵۸ نفر"))
+        self.assertEqual(gone.texts, self.OLD)
+        self.assertEqual(sent.texts, self.OLD)
+        self.assertEqual(retone.retone_waiting()[0], [draft.pk, ok.pk, demand.pk])  # idempotent
+
+    def test_three_is_rewritten_with_each_posting_time(self) -> None:
+        homes = [self.home(i, area=a) for i, a in ((1, "North York"), (2, "Scarborough"), (3, "Etobicoke"))]
+        post = HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.THREE, listing_ids=[h.pk for h in homes], texts=self.OLD, facts={}, status=FeedPostStatus.DRAFT)
+        self.assertTrue(retone.retone(post))
+        post.refresh_from_db()
+        self.assertEqual(len(post.facts["listings"]), 3)
+        self.assertTrue(all("posted_at" in f for f in post.facts["listings"]))
+        self.assertNotIn("{when}", copy.render(post))
+
+    def test_command_dry_run_rolls_back(self) -> None:
+        item = self.home(1)
+        post = HomeFeedPost.objects.create(channel=self.channel, kind=FeedPostKind.SINGLE, listing_ids=[item.pk], texts=self.OLD, facts={}, status=FeedPostStatus.DRAFT)
+        out = StringIO()
+        from django.core.management import call_command
+        call_command("feedpost_retone", "--dry-run", stdout=out)
+        post.refresh_from_db()
+        self.assertEqual(post.texts, self.OLD)
+        self.assertIn(str(post.pk), out.getvalue())
 
 
 class StartTests(Cases):
