@@ -265,6 +265,22 @@ class OutreachSettings(models.Model):
         default=False, help_text="P3 (numbers), P5 (still available?) and the contact notice, to people who chatted or signed up. Off: none."
     )
     agent_model = models.CharField(max_length=96, blank=True, help_text="OmniRoute model or combo for the agent. Blank: the server default.")
+    # Source scout (brief 2026-12-18): finds housing sources, judges them read-only, trials them, keeps or drops them by numbers.
+    scout_enabled = models.BooleanField(default=False)
+    scout_paused_until = models.DateTimeField(null=True, blank=True, help_text="The judge endpoint failed: the scout waits until this time. Crawl and review go on.")
+    scout_pause_reason = models.CharField(max_length=200, blank=True)
+    scout_search_at = models.DateTimeField(null=True, blank=True)
+    scout_trials_per_day = models.PositiveSmallIntegerField(default=3)
+    scout_max_trials = models.PositiveSmallIntegerField(default=15)
+    scout_trial_review_pct = models.PositiveSmallIntegerField(default=20, help_text="Trial sources get at most this share of the posts sent to review in one batch.")
+    scout_judge_tokens_per_day = models.PositiveIntegerField(default=400000)
+    scout_judge_model = models.CharField(max_length=96, default="chamedoon-agent")
+    scout_trial_days = models.PositiveSmallIntegerField(default=7)
+    scout_keep_per_week = models.PositiveSmallIntegerField(default=5, help_text="A trial source stays when it gives at least this many unique accepted listings a week.")
+    scout_max_reject_pct = models.PositiveSmallIntegerField(default=70, help_text="...and review rejects less than this share of its posts.")
+    scout_dead_days = models.PositiveSmallIntegerField(default=14)
+    scout_recheck_days = models.PositiveSmallIntegerField(default=60)
+    scout_joins_per_day = models.PositiveSmallIntegerField(default=1)
     transcript_chat_id = models.BigIntegerField(
         null=True, blank=True, help_text="Private group that sees every chat. The housing bot must be a member."
     )
@@ -617,6 +633,9 @@ class GroupActionKind(models.TextChoices):
     ASK_ADMIN = "ask_admin", "Ask admin"
     ADMIN_CHECK = "admin_check", "Read admin answer"
     CHECK = "check", "Check post"
+    SCOUT_SEARCH = "scout_search", "Source scout: search"
+    SCOUT_READ = "scout_read", "Source scout: read"
+    SCOUT_JOIN = "scout_join", "Source scout: join"
     LEAVE = "leave", "Leave group"
     REACT = "react", "React to a message"
     RECOMMEND = "recommend", "Channel recommendations"
@@ -671,3 +690,92 @@ class OutreachFunnel(OutreachMessage):
         proxy = True
         verbose_name = "outreach funnel"
         verbose_name_plural = "outreach funnel"
+
+
+class CandidateState(models.TextChoices):
+    FOUND = "found", "Found"
+    JUDGING = "judging", "Waiting for the judge"
+    PASSED = "passed", "Passed the judge"
+    FAILED = "failed", "Failed the judge"
+    TRIAL = "trial", "Trial"
+    ACTIVE = "active", "Active"
+    OFF = "off", "Off"
+    SKIPPED = "skipped", "Skipped"
+
+
+class SourceCandidate(models.Model):
+    """A Telegram chat the source scout found. Every decision about it is kept as a SourceEvent with its reason."""
+
+    username = models.CharField(max_length=64, blank=True, db_index=True)
+    invite_hash = models.CharField(max_length=80, blank=True)
+    tg_id = models.BigIntegerField(null=True, blank=True)
+    title = models.CharField(max_length=200, blank=True)
+    about = models.TextField(blank=True)
+    city = models.CharField(max_length=64, blank=True, db_index=True)
+    members = models.PositiveIntegerField(default=0)
+    found_by = models.CharField(max_length=40, db_index=True, help_text="search, snowball, handoff, web or seed.")
+    found_detail = models.CharField(max_length=200, blank=True)
+    state = models.CharField(max_length=10, choices=CandidateState.choices, default=CandidateState.FOUND, db_index=True)
+    reason = models.CharField(max_length=300, blank=True)
+    judge = models.JSONField(null=True, blank=True)
+    read_data = models.JSONField(null=True, blank=True, help_text="What the worker read: title, about, pinned, members, last 200 messages, default rights.")
+    judge_tokens = models.PositiveIntegerField(default=0)
+    source = models.ForeignKey("home.HomeSource", null=True, blank=True, on_delete=models.SET_NULL, related_name="candidates")
+    trial_started_at = models.DateTimeField(null=True, blank=True)
+    off_at = models.DateTimeField(null=True, blank=True)
+    recheck_at = models.DateTimeField(null=True, blank=True)
+    coverage_pct = models.PositiveSmallIntegerField(null=True, blank=True)
+    forced_off = models.BooleanField(default=False, help_text="Set from the console: never trial or recheck.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self) -> str:
+        return f"@{self.username}" if self.username else (self.title or f"#{self.pk}")
+
+
+class SourceEvent(models.Model):
+    """The timeline: every state change of a candidate or source with who and why, and every scout setting change."""
+
+    candidate = models.ForeignKey(SourceCandidate, null=True, blank=True, on_delete=models.CASCADE, related_name="events")
+    kind = models.CharField(max_length=24, db_index=True)
+    from_state = models.CharField(max_length=16, blank=True)
+    to_state = models.CharField(max_length=16, blank=True)
+    reason = models.CharField(max_length=400, blank=True)
+    actor = models.CharField(max_length=64, default="scout")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+class ScoutKeywords(models.Model):
+    """The per-city search matrix. Claude rebuilds it weekly; each build is a new version, the newest active one is used."""
+
+    version = models.PositiveIntegerField(db_index=True)
+    matrix = models.JSONField(default=dict, help_text="{city: [queries]}")
+    note = models.CharField(max_length=300, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version"]
+
+
+class ScoutDaily(models.Model):
+    """One row per day: the funnel numbers and the judge tokens spent (the daily cap reads this)."""
+
+    day = models.DateField(unique=True)
+    found = models.PositiveIntegerField(default=0)
+    judged = models.PositiveIntegerField(default=0)
+    passed = models.PositiveIntegerField(default=0)
+    trials = models.PositiveIntegerField(default=0)
+    kept = models.PositiveIntegerField(default=0)
+    dropped = models.PositiveIntegerField(default=0)
+    joins = models.PositiveIntegerField(default=0)
+    tokens = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-day"]

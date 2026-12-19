@@ -129,6 +129,15 @@ def review_order(posts) -> list[HomePost]:
     return ordered + old
 
 
+def trial_review_room(limit: int) -> int:
+    """How many model calls of one review cycle trial sources may use: the admin share, never above the hard 20%."""
+    from outreach.scout.caps import HARD_TRIAL_REVIEW_PCT
+    from outreach.models import OutreachSettings
+
+    pct = min(max(int(OutreachSettings.load().scout_trial_review_pct or 0), 0), HARD_TRIAL_REVIEW_PCT)
+    return (limit * pct) // 100
+
+
 def review_pending(*, limit: int, stop_at: float | None = None) -> dict:
     """Reposts and noise are settled by rule first, then up to `limit` posts go to the model,
     several at a time. Only the HTTP calls run in threads; every database write stays here."""
@@ -139,11 +148,17 @@ def review_pending(*, limit: int, stop_at: float | None = None) -> dict:
     accepted = rejected = reposts = errors = done = 0
     waiting: list[HomePost] = []
     gate = conf.review_gate_on()
+    trial_room = trial_review_room(limit)
     for post in review_order(pending_posts()[:QUICK_SCAN]):
         if stop_at is not None and time.monotonic() + REVIEW_RESERVE_SECONDS >= stop_at:
             break
         verdict = review_module.precheck(post, gate=gate)
         if verdict is None:
+            if post.source.trial:
+                # source scout: trial sources never take more than their share of the model calls; the post stays NEW for the next cycle
+                if trial_room <= 0:
+                    continue
+                trial_room -= 1
             waiting.append(post)
             if len(waiting) >= limit:
                 break

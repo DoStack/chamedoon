@@ -168,6 +168,11 @@ class AgentHistoryViewTests(TestCase):
                                        status=OutreachStatus.SENT, sent_at=timezone.now() - timedelta(hours=2))
         g = OutreachGroup.objects.create(username="scouted", state=GroupState.FOUND)
         decide.move(g, GroupState.CHECKING, "judged", judge={"score": 81, "iranian": 90, "parts": {"size": 30, "activity": 18, "persian": 15, "city": 0}, "gate": "pass"})
+        from outreach.models import SourceCandidate, SourceEvent
+
+        cand = SourceCandidate.objects.create(username="toronto_rent_new", city="Toronto", found_by="search")
+        SourceEvent.objects.create(candidate=cand, kind="trial", from_state="found", to_state="trial", reason="unique 40%")
+        view.rebuild(connection)
         AgentEvent.objects.create(ts=timezone.now() - timedelta(hours=1), agent="host_health", actor="bigde-vps", action="alert", outcome="alert", reason="<script>x</script>")
 
     def page(self, fn, path, *args):
@@ -179,7 +184,7 @@ class AgentHistoryViewTests(TestCase):
             c.execute("select agent, action, outcome, link from agent_activity order by agent, action")
             found = c.fetchall()
         agents = {r[0] for r in found}
-        self.assertTrue({"adlane", "dm", "group_scout", "home_posts", "host_health"} <= agents)
+        self.assertTrue({"adlane", "dm", "group_scout", "source_scout", "home_posts", "host_health"} <= agents)
         fw = next(r for r in found if r[0] == "adlane" and r[1] == "forward")
         self.assertEqual(fw[3], "https://t.me/adg/777")
         self.assertEqual(next(r for r in found if r[0] == "home_posts")[3], "https://t.me/c_to/55")

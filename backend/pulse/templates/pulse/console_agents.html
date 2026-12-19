@@ -13,4 +13,13 @@
     <td class="acts">{% if a.enabled %}{% act "account_set" a.name "Off" "warn" field="enabled" value="off" why="from agents list" %}{% else %}{% act "account_set" a.name "On" "" field="enabled" value="on" why="from agents list" %}{% endif %}</td></tr>
   {% empty %}<tr><td colspan="7" class="empty">No accounts.</td></tr>{% endfor %}</tbody></table></div>
 </div>
+{% if scout %}<div class="card"><header><h2>Source scout</h2><span class="sp"></span><span class="pill {% if scout.state == 'on' %}ok{% else %}warn{% endif %}">{{ scout.state }}</span></header>
+  <div class="body">{% act "switch" "scout" "Turn on" "on" value="on" %}{% act "switch" "scout" "Turn off" "warn" value="off" %}
+    <a href="/admin/pulse/console/sources/">Sources</a></div>
+  <div class="tw"><table><tbody>
+  {% for key, label, val, low, high in scout_settings %}<tr><td>{{ label }}</td><td class="r">{{ val }}</td>
+    <td class="acts"><form method="post" action="{{ act_url }}" class="cf">{% console_fields "scout_set" key %}<input type="number" name="value" min="{{ low }}" max="{{ high }}" value="{{ val }}" style="width:6.5em" required><button class="btn" type="submit">Set</button></form></td></tr>{% endfor %}
+  </tbody></table></div>
+  <footer><span class="src">Today: found {{ scout.today.found|default:0 }}, judged {{ scout.today.judged|default:0 }}, trials {{ scout.today.trials|default:0 }}, tokens {{ scout.today.tokens|default:0|intcomma }}. Trials running {{ scout.trials_now }}.</span></footer>
+</div>{% endif %}
 {% endblock %}

@@ -64,6 +64,7 @@ class PulseConsoleTests(TestCase):
             (console_pages.overview, "/admin/pulse/console/"),
             (console_pages.agents, "/admin/pulse/console/agents/"),
             (console_pages.messages, "/admin/pulse/console/messages/"),
+            (console_pages.sources, "/admin/pulse/console/sources/"),
             (console_pages.groups, "/admin/pulse/console/groups/"),
             (console_pages.groups, "/admin/pulse/console/groups/?type=ad"),
             (console_pages.groups, f"/admin/pulse/console/groups/?type=outside&history={self.group.id}"),

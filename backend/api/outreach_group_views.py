@@ -27,7 +27,10 @@ def outreach_group_next(request: Request) -> Response:
     account = OutreachAccount.objects.filter(name=str(_payload(request).get("account") or "")).first()
     if account is None:
         return Response({"task": None})
-    action = planner.next_task(account)
+    # the source scout first: its readers need not have the group job on; it has its own caps and switch
+    from outreach.scout import planner as scout_planner
+
+    action = scout_planner.next_task(account) or planner.next_task(account)
     if action is None:
         return Response({"task": None})
     group = action.group

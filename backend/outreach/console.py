@@ -32,7 +32,7 @@ BOOL_FIELDS = ("enabled", "flood_hold_next_morning", *JOB_FIELDS)
 INT_FIELDS = tuple(name for name in TRACKED_FIELDS if name not in BOOL_FIELDS)
 MAX_INT = 10_000
 MAX_PAUSE_HOURS = 24 * 14
-SWITCHES = ("outreach", "dms", "groups", "posts", "ads")
+SWITCHES = ("outreach", "dms", "groups", "posts", "ads", "scout")
 
 
 class ConsoleError(Exception):
@@ -69,6 +69,10 @@ PERMS = {
     "post_skip": "home.change_homefeedpost",
     "post_again": "home.change_homefeedpost",
     "forward_stop": "adminyar.change_adforward",
+    "source_stop": "outreach.change_sourcecandidate",
+    "source_allow": "outreach.change_sourcecandidate",
+    "source_off": "outreach.change_sourcecandidate",
+    "scout_set": "outreach.change_outreachsettings",
     "switch": "outreach.change_outreachsettings",  # plus the switch's own permission, see SWITCH_PERMS
 }
 SWITCH_PERMS = {
@@ -77,6 +81,7 @@ SWITCH_PERMS = {
     "groups": "outreach.change_outreachsettings",
     "posts": "home.change_homesettings",
     "ads": "adminyar.change_adlanestate",
+    "scout": "outreach.change_outreachsettings",
 }
 
 
@@ -402,6 +407,8 @@ def switch(user, target: str, params: dict) -> Result:
         obj, field, new = OutreachSettings.load(), "sending_enabled", on
     elif target == "groups":
         obj, field, new = OutreachSettings.load(), "groups_enabled", on
+    elif target == "scout":
+        obj, field, new = OutreachSettings.load(), "scout_enabled", on
     elif target == "posts":
         from home.models import HomeSettings
 
@@ -414,11 +421,112 @@ def switch(user, target: str, params: dict) -> Result:
         return Result(0, "same")
     setattr(obj, field, new)
     obj.save(update_fields=[field])
+    if target == "scout":
+        from outreach.scout import caps
+
+        if on:  # switching on clears an old judge-endpoint pause
+            obj.scout_paused_until, obj.scout_pause_reason = None, ""
+            obj.save(update_fields=["scout_paused_until", "scout_pause_reason"])
+        caps.log(None, "switch", f"scout {'on' if on else 'off'}", actor=_who(user))
     _audit(user, obj, f"switch {target} {'on' if on else 'off'} ({field} = {new})")
     return Result(1)
 
 
+# ---------------------------------------------------------------- source scout
+
+SCOUT_SETTINGS = {  # field -> (lowest, highest). The highest of the first four is the brief's hard cap: a setting can lower it, never raise it.
+    "scout_trials_per_day": (0, 3),
+    "scout_max_trials": (0, 15),
+    "scout_trial_review_pct": (0, 20),
+    "scout_joins_per_day": (0, 1),
+    "scout_judge_tokens_per_day": (0, 5_000_000),
+    "scout_trial_days": (1, 30),
+    "scout_keep_per_week": (0, 1000),
+    "scout_max_reject_pct": (1, 100),
+    "scout_dead_days": (1, 90),
+    "scout_recheck_days": (1, 365),
+}
+
+
+def _candidate(target: str):
+    from outreach.models import SourceCandidate
+
+    return _get(SourceCandidate, target)
+
+
+def source_stop(user, target: str, params: dict) -> Result:
+    """Take a source out of the feed now. The scout does not look at it again until an admin allows it."""
+    from outreach.models import CandidateState
+    from outreach.scout import trial
+
+    candidate = _candidate(target)
+    if candidate.state == CandidateState.OFF:
+        return Result(0, "same")
+    who, why = _who(user), _why(params, required=False)
+    trial.switch_off(candidate, f"stopped by {who}" + (f": {why}" if why else ""), recheck=False, actor=who)
+    _audit(user, candidate, f"source stop {candidate.username or candidate.invite_hash}")
+    return Result(1)
+
+
+def source_off(user, target: str, params: dict) -> Result:
+    """Force off: the source stays off and the scout never rechecks it."""
+    from outreach.scout import trial
+
+    candidate = _candidate(target)
+    if candidate.forced_off:
+        return Result(0, "same")
+    who, why = _who(user), _why(params, required=False)
+    trial.switch_off(candidate, f"forced off by {who}" + (f": {why}" if why else ""), recheck=False, actor=who, forced=True)
+    _audit(user, candidate, f"source force-off {candidate.username or candidate.invite_hash}")
+    return Result(1)
+
+
+def source_allow(user, target: str, params: dict) -> Result:
+    """Let the scout look at a stopped, failed or forced-off source again: it is read and judged from the start, and goes through the trial like any other."""
+    from outreach.models import CandidateState
+    from outreach.scout import caps
+
+    candidate = _candidate(target)
+    if candidate.state in (CandidateState.FOUND, CandidateState.JUDGING, CandidateState.PASSED, CandidateState.TRIAL, CandidateState.ACTIVE) and not candidate.forced_off:
+        return Result(0, "same")
+    who = _who(user)
+    candidate.forced_off, candidate.recheck_at, candidate.read_data = False, None, {}
+    candidate.save(update_fields=["forced_off", "recheck_at", "read_data", "updated_at"])
+    caps.move(candidate, CandidateState.FOUND, f"allowed again by {who}", kind="allow", actor=who)
+    _audit(user, candidate, f"source allow {candidate.username or candidate.invite_hash}")
+    return Result(1)
+
+
+def scout_set(user, target: str, params: dict) -> Result:
+    """target: one of SCOUT_SETTINGS. value: a whole number inside its range. Logged with old and new value."""
+    from outreach.scout import caps
+
+    if target not in SCOUT_SETTINGS:
+        raise ConsoleError("bad_target")
+    raw = str(params.get("value", "")).strip()
+    if not raw.lstrip("-").isdigit():
+        raise ConsoleError("bad_value")
+    low, high = SCOUT_SETTINGS[target]
+    value = int(raw)
+    if not low <= value <= high:
+        raise ConsoleError("bad_value")
+    row = OutreachSettings.load()
+    old = getattr(row, target)
+    if old == value:
+        return Result(0, "same")
+    setattr(row, target, value)
+    row.save(update_fields=[target])
+    who = _who(user)
+    caps.log(None, "setting", f"{target}: {old} to {value}", actor=who)
+    _audit(user, row, f"scout setting {target} {old} -> {value}")
+    return Result(1)
+
+
 HANDLERS = {
+    "source_stop": source_stop,
+    "source_allow": source_allow,
+    "source_off": source_off,
+    "scout_set": scout_set,
     "account_set": account_set,
     "account_pause": account_pause,
     "account_resume": account_resume,

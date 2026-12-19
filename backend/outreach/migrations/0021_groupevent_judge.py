@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("outreach", "0017_group_scout")]
+    dependencies = [("outreach", "0020_scout_action_kinds")]
     operations = [
         migrations.AddField(
             model_name="outreachgroupevent",

@@ -17,9 +17,9 @@ def drop_view(apps, schema_editor):
 class Migration(migrations.Migration):
     initial = True
     dependencies = [
-        ("outreach", "0018_groupevent_judge"),
+        ("outreach", "0021_groupevent_judge"),
         ("adminyar", "0010_forward_stay_checks"),
-        ("home", "0054_pulse_ro_feed_posts_on"),
+        ("home", "0055_source_scout"),
     ]
     operations = [
         migrations.CreateModel(

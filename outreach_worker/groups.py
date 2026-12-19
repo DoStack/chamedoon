@@ -427,6 +427,10 @@ async def run_react(client: TelegramClient, task: dict) -> tuple[bool, dict, str
 
 async def run_task(client: TelegramClient, task: dict, me_id: int) -> tuple[bool, dict, str]:
     kind = task["kind"]
+    if kind.startswith("scout_"):
+        import scout  # source scout: the same worker loop, its own tasks
+
+        return await scout.run_task(client, task)
     if kind == "search":
         return await run_search(client, task)
     if kind == "read":

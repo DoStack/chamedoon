@@ -22,6 +22,7 @@ urlpatterns = [
     path("admin/pulse/console/agents/<str:name>/", console_pages.agent_detail, name="console_agent"),
     path("admin/pulse/console/messages/", console_pages.messages, name="console_messages"),
     path("admin/pulse/console/groups/", console_pages.groups, name="console_groups"),
+    path("admin/pulse/console/sources/", console_pages.sources, name="console_sources"),
     path("admin/pulse/console/posts/", console_pages.posts, name="console_posts"),
     path("admin/pulse/console/activity/", activity_pages.activity, name="console_activity"),
     path("admin/pulse/console/forwards/", activity_pages.forwards, name="console_forwards"),
