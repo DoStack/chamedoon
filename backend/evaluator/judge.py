@@ -48,7 +48,7 @@ SYSTEM = (
 
 
 def model_name() -> str:
-    return getattr(settings, "EVALUATOR_MODEL", "") or "anthropic/claude-sonnet-5.5"
+    return getattr(settings, "EVALUATOR_MODEL", "") or "claude-sonnet-5-5"
 
 
 def weekly_cap() -> Decimal:
