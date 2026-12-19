@@ -151,8 +151,13 @@ def absorb(plan: AdForward, now: datetime, fresh: bool = False) -> None:
 
 def mark_account(group: TargetGroup, account: str, code: str, now: datetime) -> None:
     """This account cannot use this group: blocked for BLOCK_DAYS (banned: for good, the member row says so)."""
+    from adminyar.adgroups import plan as pl
     from adminyar.models import AdMember
+    from outreach.models import OutreachAccount
 
+    row = OutreachAccount.objects.filter(name=account).first()
+    if code == "banned" and row is not None and pl.group_post_held(row, now):
+        return  # a held account is refused everywhere by Telegram (USER_BANNED_IN_CHANNEL): that says nothing about this group
     blocked = dict(group.ad_blocked or {})
     blocked[account] = f"{now:%Y-%m-%d}:{code.replace('_', ' ')}"
     group.ad_blocked = blocked

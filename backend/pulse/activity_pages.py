@@ -197,6 +197,26 @@ def _post_text(r: dict) -> str:
     return str(texts.get(str(r.get("version") or 1)) or next(iter(texts.values()), "") or "")
 
 
+REASONS = {
+    "banned": "Telegram refused the account (banned or held from posting)",
+    "cannot_write": "account cannot write in the group",
+    "not_member": "account is not a member",
+    "muted": "account is muted in the group",
+    "peer_flood": "PEER_FLOOD: account limited",
+    "flood": "flood wait",
+    "slow_mode": "group slow mode",
+}
+
+
+def _reason(error) -> str:
+    """The failure of a forward in plain words: the stored error text, with the common worker codes spelled out."""
+    text = str(error or "").strip()
+    if not text:
+        return "failed, no reason stored"
+    code = text.split(":", 1)[0].strip().lower()
+    return f"{REASONS[code]} [{text}]" if code in REASONS else text
+
+
 def _shape(r: dict) -> dict:
     st = _metrics(r.get("stages"))
     r["stages"] = st
@@ -219,6 +239,7 @@ def _shape(r: dict) -> dict:
     r["g"] = {k: (max(st[k] - before, 0) if before is not None and st.get(k) is not None else None) for k in ("1h", "24h", "72h")}
     if r["status"] == "failed":
         r["stay"], r["stay_pill"] = "failed", "bad"
+        r["reason"] = _reason(r.get("error"))
     elif r["gone_at"] or r["alive"] is False:
         r["stay"], r["stay_pill"] = "deleted", "bad"
     else:
