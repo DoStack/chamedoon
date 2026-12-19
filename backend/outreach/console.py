@@ -73,6 +73,8 @@ PERMS = {
     "source_allow": "outreach.change_sourcecandidate",
     "source_off": "outreach.change_sourcecandidate",
     "scout_set": "outreach.change_outreachsettings",
+    "eval_label": "evaluator.add_label",
+    "eval_stop": "evaluator.change_change",
     "switch": "outreach.change_outreachsettings",  # plus the switch's own permission, see SWITCH_PERMS
 }
 SWITCH_PERMS = {
@@ -522,7 +524,46 @@ def scout_set(user, target: str, params: dict) -> Result:
     return Result(1)
 
 
+# ---------------------------------------------------------------- evaluator
+
+
+def eval_label(user, target: str, params: dict) -> Result:
+    """Mohammad's good/bad on one judged item. Saying it again changes the answer."""
+    from evaluator.models import JudgeScore, Label
+
+    score = _get(JudgeScore, target)
+    verdict = str(params.get("value", ""))
+    if verdict not in ("good", "bad"):
+        raise ConsoleError("bad_value")
+    who = _who(user)
+    label, created = Label.objects.get_or_create(score=score, defaults={"agent": score.agent, "verdict": verdict, "labeled_by": who})
+    if not created:
+        if label.verdict == verdict:
+            return Result(0, "same")
+        label.verdict, label.labeled_by = verdict, who
+        label.save(update_fields=["verdict", "labeled_by"])
+    return Result(1)
+
+
+def eval_stop(user, target: str, params: dict) -> Result:
+    """Roll back one running evaluator change (target = its id), or all of them (target = all)."""
+    from evaluator import changes
+    from evaluator.models import Change
+
+    who = _who(user)
+    if target == "all":
+        count = changes.stop_all(f"stopped by {who}")
+        return Result(count, "" if count else "same")
+    change = _get(Change, target)
+    if change.status != Change.RUNNING:
+        return Result(0, "same")
+    changes.rollback(change, f"stopped by {who}")
+    return Result(1)
+
+
 HANDLERS = {
+    "eval_label": eval_label,
+    "eval_stop": eval_stop,
     "source_stop": source_stop,
     "source_allow": source_allow,
     "source_off": source_off,
