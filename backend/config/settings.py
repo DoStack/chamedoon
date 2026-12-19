@@ -355,7 +355,7 @@ OPENROUTER_APP_TITLE = os.environ.get("OPENROUTER_APP_TITLE", "Chamedoon").strip
 OPENROUTER_TIMEOUT_SECONDS = int(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "15") or "15")
 OPENROUTER_MAX_TOKENS = int(os.environ.get("OPENROUTER_MAX_TOKENS", "800") or "800")
 # Agent evaluator (weekly): model through the router, weekly cap in USD, price per million tokens for the ledger.
-EVALUATOR_MODEL = os.environ.get("EVALUATOR_MODEL", "anthropic/claude-sonnet-5.5").strip()
+EVALUATOR_MODEL = os.environ.get("EVALUATOR_MODEL", "claude-sonnet-5-5").strip()
 EVALUATOR_WEEKLY_USD = float(os.environ.get("EVALUATOR_WEEKLY_USD", "5") or "5")
 EVALUATOR_PRICE_IN = float(os.environ.get("EVALUATOR_PRICE_IN", "3") or "3")
 EVALUATOR_PRICE_OUT = float(os.environ.get("EVALUATOR_PRICE_OUT", "15") or "15")
