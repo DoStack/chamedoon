@@ -121,6 +121,12 @@ class PhotoSerializer(serializers.Serializer):
     thumb = serializers.CharField()
 
 
+class ListingPinSerializer(serializers.Serializer):
+    lat = serializers.FloatField()
+    lng = serializers.FloatField()
+    precision = serializers.ChoiceField(choices=[("house", "house"), ("postcode", "postcode")], help_text="house: street and number. postcode: a full Canadian postcode.")
+
+
 class PublicListingSerializer(PublicCardSerializer):
     """The detail screen. `id` can differ from the requested id: a merged listing shows the one it became."""
 
@@ -132,6 +138,7 @@ class PublicListingSerializer(PublicCardSerializer):
     )
     full_text = serializers.CharField(allow_blank=True, required=False, help_text="The post's own words for «متن کامل»: contact replaced by «(در بخش تماس)», emoji runs and blank lines tidied. Empty: hide the section.")
     can_confirm = serializers.BooleanField(help_text="Offer the availability question. me/listings/{id}/ answers for the owner too.")
+    pin = ListingPinSerializer(allow_null=True, help_text="The exact spot, only when the post gives a street number or a full postcode. Null: show no map button and say nothing.")
     poster_count = serializers.IntegerField(allow_null=True, help_text="This advertiser's live listings. Null: no author known, so hide the row.")
     deposit_amount = serializers.FloatField(allow_null=True)
     deposit_months = serializers.FloatField(allow_null=True)
@@ -233,6 +240,7 @@ class DeepLinkSerializer(serializers.Serializer):
     src = serializers.CharField(allow_blank=True, help_text="Pass to the exchange as `src`, so the first one is stored once.")
     legacy_path = serializers.CharField(allow_blank=True)
     path = serializers.CharField(allow_blank=True, help_text="Where the app goes, with the link's filters: for `city` when the city is known, and for `page`. Blank otherwise.")
+    map = serializers.BooleanField(default=False, help_text="For `listing`: open its map (the bot's «روی نقشه»). The app opens the detail instead when the listing has no pin.")
 
 
 class PrefsSerializer(serializers.ModelSerializer):

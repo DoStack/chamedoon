@@ -710,6 +710,7 @@ def resolve_start(value: str) -> dict:
         "src": "",
         "legacy_path": "",
         "path": "",
+        "map": False,
     }
     value = (value or "").strip()
     if not value or value == "home":
@@ -779,6 +780,7 @@ def resolve_start(value: str) -> dict:
             result["path"] = deeplink.list_path(result["city_slug"], result["filters"])
     if start.listing:
         from_listing(start.listing)
+        result["map"] = start.map
         if result["listing_state"] == GONE:
             result["country"] = start.country
     return result

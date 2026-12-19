@@ -83,7 +83,10 @@ export function answer(method: string, pathname: string): MockResponse {
   if (id) {
     const found = allCards().find((card) => card.id === id)
     if (!found) return coded(404, 'listing_gone')
-    return viewer ? ok({ is_owner: false, review_state: 'live', listing: listing(found) }) : ok(listing(found))
+    // `?tgpin`: the listing has an exact spot (home/geo.py), so the detail shows «نقشه».
+    // answer() also runs in Node for the e2e mocks, where there is no location.
+    const extra = typeof location !== 'undefined' && new URLSearchParams(location.search).has('tgpin') ? { pin: { lat: 43.6441, lng: -79.3894, precision: 'house' as const } } : {}
+    return viewer ? ok({ is_owner: false, review_state: 'live', listing: listing(found, extra) }) : ok(listing(found, extra))
   }
   return coded(404, 'not_found')
 }
