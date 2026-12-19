@@ -20,14 +20,16 @@ from adminyar.models import AdForward, AdForwardStatus, AdForwardView, TargetGro
 STAGES = {"1h": timedelta(hours=1), "6h": timedelta(hours=6), "24h": timedelta(hours=24), "72h": timedelta(hours=72)}
 LATE = {"1h": timedelta(hours=3), "6h": timedelta(hours=8), "24h": timedelta(hours=12), "72h": timedelta(hours=24)}  # a stage later than this is skipped
 ORDER = ("before", "1h", "6h", "24h", "72h")
+NOW = "now"  # the post's views today: read again once a day for 7 days, then once a week until 30 days (overwritten each time)
+NOW_DAILY, NOW_UNTIL = timedelta(days=7), timedelta(days=30)
 BEST = ("24h", "6h", "1h")  # the stage a group's yield is read at: 24 h, else the latest earlier one
 
 
 def next_task(account: str, now: datetime | None = None) -> dict | None:
     """The oldest stage of a sent forward of this account that is due and not read yet."""
     now = now or timezone.now()
-    rows = (AdForward.objects.filter(status=AdForwardStatus.SENT, account=account, done_at__gte=now - timedelta(hours=100))
-            .select_related("channel").prefetch_related("view_stages").order_by("done_at"))
+    rows = list(AdForward.objects.filter(status=AdForwardStatus.SENT, account=account, done_at__gte=now - NOW_UNTIL)
+                .select_related("channel").prefetch_related("view_stages").order_by("done_at"))
     for row in rows:
         ids = [int(i) for i in (row.message_ids or []) if i]
         if not ids or not row.channel.username:
@@ -37,11 +39,34 @@ def next_task(account: str, now: datetime | None = None) -> dict | None:
             due = row.done_at + wait
             if stage not in have and due <= now <= due + LATE[stage]:
                 return {"id": row.pk, "stage": stage, "channel": {"username": row.channel.username, "tg_id": row.channel.chat_id}, "message_id": ids[0]}
+    for row in rows:  # fixed stages first, then the "now" refresh
+        ids = [int(i) for i in (row.message_ids or []) if i]
+        if ids and row.channel.username and now_due(row, now):
+            return {"id": row.pk, "stage": NOW, "channel": {"username": row.channel.username, "tg_id": row.channel.chat_id}, "message_id": ids[0]}
     return None
+
+
+def now_due(row: AdForward, now: datetime) -> bool:
+    age = now - row.done_at
+    if age < timedelta(hours=24) or age > NOW_UNTIL:  # the fixed stages cover the first day
+        return False
+    last = next((v.taken_at for v in row.view_stages.all() if v.stage == NOW), None)
+    if last is None:
+        return True
+    return now - last >= (timedelta(hours=24) if age <= NOW_DAILY else timedelta(days=7))
 
 
 def record(row: AdForward, stage: str, *, views: int | None = None, forwards: int | None = None, error: str = "") -> AdForwardView | None:
     """One reading. The first reading of a stage stays (a repeat is ignored)."""
+    if stage == NOW:
+        obj = AdForwardView.objects.filter(ad_forward=row, stage=NOW).first()
+        if obj is None:
+            return AdForwardView.objects.create(ad_forward=row, stage=NOW, views=views, forwards=forwards, error=error[:60])
+        if views is not None:  # a failed read keeps the last good number
+            obj.views, obj.forwards = views, forwards
+        obj.error, obj.taken_at = error[:60], timezone.now()
+        obj.save(update_fields=["views", "forwards", "error", "taken_at"])
+        return obj
     if stage not in ORDER:
         return None
     obj, _ = AdForwardView.objects.get_or_create(ad_forward=row, stage=stage, defaults={"views": views, "forwards": forwards, "error": error[:60]})

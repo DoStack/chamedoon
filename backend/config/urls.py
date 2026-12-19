@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path, re_path
 
+from activity.views import agent_events
 from config import unfold_auth  # noqa: F401  registers Unfold staff User/Group admin
 from config.admin_login_guard import install as install_admin_login_guard
 from config.admin_views import install_admin_dashboard
@@ -17,6 +18,8 @@ urlpatterns = [
     # The Outreach console's only write endpoint (config/console_views.py). Above the admin so the admin does not take it.
     path("admin/outreach-console/act/", console_act),
     path("admin/", admin.site.urls),
+    # Events from agents outside this app (Instagram on VM 101, host health); secret header, see activity/views.py.
+    path("api/internal/agent-events/", agent_events),
     # Web access (stats, browser sign-in): its own routes, matched before the housing API's catch-all.
     path("", include("web.urls")),
     path("api/v1/", include("home_api.urls")),

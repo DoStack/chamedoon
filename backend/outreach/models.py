@@ -613,6 +613,7 @@ class OutreachGroupEvent(models.Model):
     reason = models.CharField(max_length=300)
     seen = models.TextField(blank=True)
     actor = models.CharField(max_length=64, blank=True, help_text="`rule:<name>` or an admin's username.")
+    judge = models.JSONField(null=True, blank=True, help_text="When the decision came from the judge: total score, its parts and the gate, as they were then.")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

@@ -327,6 +327,11 @@ class ApiTests(TestCase):
         self.ch = channel()
         feed_post(self.ch, "single", 11)
         self.group = ad_group("grp_api", self.ch)
+        # The send window closes in the evening on the group's clock: pick a clock where the real now is open and its date is UTC's.
+        from adminyar.adgroups.plan import WINDOW_END
+
+        self.group.ad_tz = "UTC" if datetime.now(UTC).hour < WINDOW_END - 1 else "Etc/GMT+5"
+        self.group.save(update_fields=["ad_tz"])
         lane_on()
 
     def post(self, path, data=None):

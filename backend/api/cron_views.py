@@ -113,6 +113,9 @@ def market_convert_cron(request: Request) -> Response:
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     run = convert_stored_posts(days=_lookback_days(request))
+    from activity import crawl as crawl_log
+
+    crawl_log.convert_run(run)
     return Response(_cron_run_payload(run, "convert"), status=status.HTTP_200_OK)
 
 

@@ -264,9 +264,10 @@ def report_forward(plan: AdForward, *, ok: bool, message_id: int | None = None, 
 
 # --- checks of forwards already sent ------------------------------------------------
 def due_checks(now: datetime | None = None, account: str = ACCOUNT) -> list[tuple[ForwardLog, str]]:
-    """(forward, "1h" | "24h") that this account's worker should look at now: sent by the lane from this account, not yet checked at that age."""
+    """(forward, "1h" | "24h" | "72h") that this account's worker should look at now: sent by the lane from this account, not yet checked at
+    that age. A copy already found gone is not looked at again (its gone_at says when)."""
     now = now or timezone.now()
-    rows = ForwardLog.objects.filter(source="ad", account=account, posted_at__gte=now - timedelta(days=3)).select_related("group", "channel").order_by("posted_at")
+    rows = ForwardLog.objects.filter(source="ad", account=account, posted_at__gte=now - timedelta(hours=96)).select_related("group", "channel").order_by("posted_at")
     out = []
     for row in rows:
         age = now - row.posted_at
@@ -274,8 +275,10 @@ def due_checks(now: datetime | None = None, account: str = ACCOUNT) -> list[tupl
             continue
         if row.stay_1h is None and age >= timedelta(hours=1) and age < timedelta(hours=12):
             out.append((row, "1h"))
-        elif row.views_24h is None and age >= timedelta(hours=24):
+        elif row.views_24h is None and timedelta(hours=24) <= age < timedelta(hours=72):
             out.append((row, "24h"))
+        elif row.stay_72h is None and row.alive is not False and timedelta(hours=72) <= age < timedelta(hours=96):
+            out.append((row, "72h"))
     return out[:5]
 
 
@@ -284,8 +287,10 @@ def report_check(row: ForwardLog, when: str, *, alive: bool, views: int | None =
     """Worker's look at the forwarded copy. Gone -> the group stops (rule: forward deleted)."""
     now = now or timezone.now()
     update: dict = {"checked_at": now, "check_note": "" if alive else "gone"}
-    if when == "1h":
-        update["stay_1h"] = alive
+    if when in ("1h", "24h", "72h"):
+        update[f"stay_{when}"] = alive
+    if not alive and row.gone_at is None:
+        update["gone_at"] = now
     if alive:
         update["alive"] = True
         if reactions is not None:
